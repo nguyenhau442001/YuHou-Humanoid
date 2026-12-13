@@ -46,7 +46,7 @@ ROS 2, RViz2 and the macOS / Ubuntu setup: [Getting started](docs/getting_starte
 | [`software/firmware/`](software/firmware/stm32f411/README.md) | STM32F411 FreeRTOS firmware, 200 Hz control loop and safety supervisor |
 | [`software/core/`](software/core/) | Hardware-independent real-time C++ (trajectories, safety, protocol) |
 | [`software/ros2/src/`](software/README.md) | ROS 2 Jazzy packages: control, description, perception, interfaces |
-| [`software/ai/`](software/ai/README.md) | RL policies, observation space, benchmarks; MuJoCo twins in [`sim/mujoco/`](software/ai/sim/mujoco/README.md) |
+| [`software/ai/`](software/ai/README.md) | RL policies, observation space, benchmarks; MuJoCo twins in [`sim/mujoco/`](software/ai/sim/mujoco/README.md), dynamics in [`sim/pinocchio/`](software/ai/sim/pinocchio/README.md) |
 | [`design/`](design/README.md) | Industrial design, Blender models, shell concepts |
 | [`docs/`](docs/) | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/DECISIONS.md), engineering reports |
 | [`docs/learn/`](docs/learn/README.md) | Học lại từ gốc: short lessons (Vietnamese) on YuHou-01, each a script to run, the result and why |

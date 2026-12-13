@@ -1,6 +1,7 @@
 # software/ai: RL locomotion and simulation
 
-Policies, observation and action spaces, benchmarks and training loops for YuHou-00. The MuJoCo twins live in [`sim/mujoco/`](sim/mujoco/README.md).
+Policies, observation and action spaces, benchmarks and training loops for YuHou-00. The MuJoCo twins live in [`sim/mujoco/`](sim/mujoco/README.md); Pinocchio (CoM, Jacobians, inverse dynamics on the
+same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 
 
 > **Status 2026-11-19: no trained policy.** Every policy below was trained on the retired 303 mm / 536 g twin and

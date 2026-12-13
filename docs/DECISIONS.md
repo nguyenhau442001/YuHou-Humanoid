@@ -15,6 +15,19 @@ Template:
 
 ---
 
+## 2026-12-13 — YuHou-00 in Pinocchio, checked against MuJoCo and the gait's statics
+- **Chose:** `sim/pinocchio/yuhou00_pin.py` loads the same `yuhou00_cad.urdf` into Pinocchio (free-flyer base): CoM,
+  frame Jacobians, mass matrix, RNEA and one-foot contact statics. `check_pinocchio.py` compares it with MuJoCo at
+  50 random poses (mass, CoM, sole poses and Jacobians, mass matrix, RNEA: all within 1e-8) and with
+  `yuhou00_gait.Model.hold_torques` at 413 single-support instants of the demo plan (3e-15 N·m).
+- **Why:** The servo sag feed-forward and the servo sizing rest on the gait's hand-written statics; Pinocchio checks
+  them, and the MuJoCo twin's rigid-body model, independently. It is also the base for model-based control later
+  (whole-body IK, inverse-dynamics feed-forward, centroidal MPC), which MuJoCo does not offer as an API.
+- **Dropped:** Pinocchio as a third simulator (no contact solver; Drake already gives a second engine); replacing
+  the gait's statics with Pinocchio (the ROS node would need `pin` on the robot); a separate URDF for Pinocchio.
+- **Files:** `software/ai/sim/pinocchio/`, `humanoid_control/test/test_yuhou00_pinocchio.py`, `Makefile`,
+  `.github/workflows/mechanical.yaml`, `README.md`, `software/ai/README.md`
+
 ## 2026-12-13 — Leg servo sizing script with `--check`
 - **Chose:** `software/ai/sim/mujoco/servo_sizing.py`: needed torque per leg joint = 2.5 x the larger of the static
   hold torque over every instant of the demo plan (with and without the 0.20 rad pelvis lean) and the MuJoCo walk p99,
