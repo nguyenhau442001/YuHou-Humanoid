@@ -96,10 +96,11 @@ task, diffs under ~200 lines, commit and push only after the owner approves the 
 6. **Sim:** anything that moves the robot runs in the MuJoCo twin.
 
 ### Git:
-- **Claude commits only after the owner approves.** First show the review package (`AGENTS.md` §1.1 item 3):
-  what changes, the solution and the alternative dropped, the full diff with check results, and the proposed
-  message. Commit after an explicit "ok, commit", staging files by name; any further edit needs a new approval.
-- **Claude never pushes** (`git push`, `git add .`, `git add -A`, `rm -rf` stay blocked in `.claude/settings.json`).
+- **Claude commits and pushes after the owner approves.** First show the review package (`AGENTS.md` §1.1 item 3):
+  what changes, the size (files and lines added/removed per `git diff --stat`, one line per file on what changed
+  in it), the solution and the alternative dropped, the full diff with check results, and the proposed
+  message. Commit and push after an explicit "ok, commit", staging files by name; any further edit needs a new approval.
+- `git add .`, `git add -A`, and `rm -rf` stay blocked in `.claude/settings.json`.
 - Commit messages: English, Conventional Commits `<type>(<optional-scope>): <description>`,
   types `feat`, `fix`, `docs`, `ci`, `chore`, `test`, `refactor`.
 
