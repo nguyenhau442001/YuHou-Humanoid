@@ -39,6 +39,7 @@ install(PROGRAMS
   scripts/yuhou00_playback.py
   scripts/yuhou00_mujoco_bridge.py
   scripts/yuhou00_rl_node.py
+  scripts/yuhou00_teleop.py
   scripts/train_yuhou00_ppo.py
   scripts/benchmark_yuhou00_sim.py
   scripts/model_registry.py
@@ -67,6 +68,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_yuhou00_playback test/test_yuhou00_playback.py TIMEOUT 120)
   ament_add_pytest_test(test_yuhou00_mujoco test/test_yuhou00_mujoco.py TIMEOUT 300)
   ament_add_pytest_test(test_yuhou00_rl test/test_yuhou00_rl.py TIMEOUT 120)
+  ament_add_pytest_test(test_yuhou00_teleop test/test_yuhou00_teleop.py TIMEOUT 60)
 endif()
 
 ament_export_include_directories(include)

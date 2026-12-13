@@ -27,6 +27,19 @@ Template:
 - **Files:** `software/ai/sim/mujoco/servo_sizing.py`, `software/ros2/src/humanoid_control/test/test_servo_sizing.py`,
   `software/ai/sim/mujoco/README.md`, `docs/DECISIONS.md`
 
+## 2026-12-11 — Drive YuHou-00 in MuJoCo without ROS; a stop freezes the reference gait
+- **Chose:** `software/ai/sim/mujoco/yuhou00_drive.py`: teleop (`yuhou00_teleop.Teleop`, gamepad through SDL2 or
+  the viewer's arrow keys) -> command -> `PolicyRunner` with `--model`, else the residual base with zero action
+  (`io.ActionMap`, the reference gait) -> `YuHou00Sim`. With the reference gait a zero command freezes the gait clock
+  and holds the pose; moving again resumes it.
+- **Why:** No policy is trained on the CAD twin yet, and the residual base is what a policy adds to, so both modes
+  share one pipeline. The gait is quasi-static (CoM over the support at every instant): frozen mid-step the twin
+  turns 0.5 deg in 3 s; jumping to the standing pose drags the split feet, 9-11 deg of yaw per stop.
+- **Dropped:** Standing pose on stop as in `yuhou00_rl_node.py` (the yaw above); blending to it over 0.6 s, with or
+  without finishing the step (still 3-11 deg); extending the old `yuhou00_visualizer.py` (its 0.2 m/s keys are 10x
+  the trained range); key-hold driving (the MuJoCo viewer reports presses, not releases).
+- **Files:** `software/ai/sim/mujoco/yuhou00_drive.py`, `software/ros2/src/humanoid_control/test/test_yuhou00_drive.py`
+
 ## 2026-12-11 — One robot to build: YuHou-00 at 1/3 scale, with YuHou-01's waist, arms and look
 - **Chose:** YuHou-00 (570 mm, hobby servos) is the main robot; the 1.74 m YuHou-01 is archived as the reference
   design. YuHou-00 takes from YuHou-01: waist yaw (+1 servo), 4-DoF arms (+1 shoulder yaw each) and the Mico shell
