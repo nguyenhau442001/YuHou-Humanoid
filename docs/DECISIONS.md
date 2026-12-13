@@ -282,3 +282,14 @@ Template:
 - **Dropped:** a push on the torso top (the existing benchmark pushes base_link: same point, comparable); a 90 deg
   turn (the reference gait plans 60 deg at most).
 - **Files:** `software/ai/sim/foot_benchmark_yuhou00.py`
+
+## 2026-12-13 — YuHou-00 sole 120 mm, inner toe and heel corners chamfered 15 mm
+- **Chose:** `leg.SOLE` length 96 -> 120 mm, ankle axes unchanged (2 x 12 mm front and back); 45 deg 15 mm chamfer on
+  the inner (-y) toe and heel corners of the foot plate and the TPU sole; the two inner sole screws move to 18 mm from
+  the toe/heel and 6 mm from the inner edge. FSRs follow the length (x = ±44). Twin 1737 g (+17), CoM 257 mm.
+- **Why:** In the foot benchmark 120 mm takes 4.9/5.1 N forward/back pushes instead of 3.8/4.1 (+27%) and 140 mm
+  touches the other foot in a turn. Without the chamfer `check.py` two_legs finds the feet overlapping (106 mm3) with
+  one hip yawed 30 deg toe-out; 10 mm still touches (2 mm3), 15 mm clears.
+- **Dropped:** 140 mm (foot contact in turns); narrowing the check to 20 deg yaw (no margin over the gait's 15);
+  a shorter sole (gives back the push margin). The twin's contact box stays a full 120 mm box (corners: 2 x 112 mm2).
+- **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, meshes, MJCF, servo loads, docs

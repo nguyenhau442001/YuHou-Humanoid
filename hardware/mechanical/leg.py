@@ -52,11 +52,14 @@ SOLE_PLATE = 3.0
 TPU_SOLE = 3.0
 # foot outline under the ankle axes: v3 76 x 38 centred; v4 covers the outboard ankle-roll servo and keeps the
 # inner edge 10 mm inside the pocket face
-SOLE = (dict(length=96.0, width=PB0 + PB1 + 12.0, x=0.0, y=(PB1 - PB0 - 8.0) / 2) if V4
+SOLE = (dict(length=120.0, width=PB0 + PB1 + 12.0, x=0.0, y=(PB1 - PB0 - 8.0) / 2) if V4
         else dict(length=76.0, width=38.0, x=0.0, y=0.0))
 # FSR 402 (Interlink datasheet, ASSUMED): disc Ø18.28, 0.46-0.55 thick, tail 56 long; toe and heel under the plate,
 # tails out along +y (outboard) to the leg harness; a TPU puck Ø10 x 0.3 on the sole presses the active area
 FSR_X = (SOLE["length"] / 2 - 16.0, -(SOLE["length"] / 2 - 16.0))
+# 45° chamfer on the inner toe and heel corners: with the 120 mm sole the two feet otherwise meet when one hip yaws
+# 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears). The inner sole screws move in past the cut.
+SOLE_CHAMFER = 15.0 if V4 else 0.0
 FSR_POCKET = (18.8, 0.6)       # diameter, depth in the plate underside
 FSR_TAIL = (8.4, 0.6)          # channel width, depth
 FSR_PUCK = (10.0, 0.3)
@@ -92,6 +95,28 @@ AR = A - ANKLE_ROLL_DOWN
 def bx(x, y, z):
     sz = [hi - lo for lo, hi in (x, y, z)]
     return cq.Solid.makeBox(*sz, cq.Vector(x[0], y[0], z[0]))
+
+
+def sole_outline(z):
+    """Sole plate outline (x0, x1, y0, y1) and a box over z with the inner (-y) toe and heel corners chamfered."""
+    x0, x1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
+    y0, y1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
+    body = bx((x0, x1), (y0, y1), z)
+    c = SOLE_CHAMFER
+    for xc, sx in ((x0, 1), (x1, -1)):
+        if c > 0:
+            pts = [(xc - sx, y0 - 1), (xc + sx * (c + 1), y0 - 1), (xc - sx, y0 + c + 1)]
+            tri = cq.Workplane("XY").workplane(offset=z[0] - 1).polyline(pts).close().extrude(z[1] - z[0] + 2)
+            body = body.cut(tri.val())
+    return (x0, x1, y0, y1), body
+
+
+def sole_screws():
+    """Sole screw points: outer corners 7 mm in; inner ones 18 mm in from the toe/heel, clear of the chamfer."""
+    x0, x1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
+    y0, y1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
+    ix, iy = (18.0, 6.0) if SOLE_CHAMFER > 0 else (7.0, 7.0)
+    return [(x0 + ix, y0 + iy), (x1 - ix, y0 + iy), (x0 + 7, y1 - 7), (x1 - 7, y1 - 7)]
 
 
 def rotated(shape, axis_pt, axis, deg):
@@ -327,15 +352,13 @@ class Leg:
         hp_x = sorted(p[0] for p in jr.a_range(LP.HP))
         ip_x = sorted(p[0] for p in jr.a_range(jr.IP))
         st = self.sole_top
-        sx0, sx1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
-        sy0, sy1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
-        plate = bx((sx0, sx1), (sy0, sy1), (st - SOLE_PLATE, st))
+        (_, _, _, sy1), plate = sole_outline((st - SOLE_PLATE, st))
         front = bx((hp_x[1] - ARM, hp_x[1]), (-LP.HORN_R, LP.HORN_R), (st - 0.01, AR))
         back = bx((ip_x[0], ip_x[0] + ARM), (-LP.IDLER_R, LP.IDLER_R), (st - 0.01, AR))
         body = fuse(plate, front, back, jr.horn_disc(), jr.idler_disc())
         # sole: 4 × M2 inserts from below, at the corners
         spec = hw.HOLES["ins_m2"]
-        for i, (px, py) in enumerate([(sx0 + 7, sy0 + 7), (sx1 - 7, sy0 + 7), (sx0 + 7, sy1 - 7), (sx1 - 7, sy1 - 7)]):
+        for i, (px, py) in enumerate(sole_screws()):
             z0 = st - SOLE_PLATE
             body = body.cut(cq.Solid.makeCylinder(spec.d / 2, spec.depth - 1.0, cq.Vector(px, py, z0)))
             self.extra_holes.append(J.Hole("foot", f"sole.ins{i + 1}", "ins_m2", "INS-M2 + M2x4 (TPU sole)",
@@ -352,11 +375,9 @@ class Leg:
         return body
 
     def _sole(self):
-        sx0, sx1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
-        sy0, sy1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
         z0 = self.sole_top - SOLE_PLATE - TPU_SOLE
-        s = bx((sx0, sx1), (sy0, sy1), (z0, z0 + TPU_SOLE))
-        for i, (px, py) in enumerate([(sx0 + 7, sy0 + 7), (sx1 - 7, sy0 + 7), (sx0 + 7, sy1 - 7), (sx1 - 7, sy1 - 7)]):
+        _, s = sole_outline((z0, z0 + TPU_SOLE))
+        for i, (px, py) in enumerate(sole_screws()):
             s = s.cut(cq.Solid.makeCylinder(1.15, TPU_SOLE + 1, cq.Vector(px, py, z0 - 0.5)))
             s = s.cut(cq.Solid.makeCylinder(2.1, 2.0, cq.Vector(px, py, z0 - 0.01)))
             self.extra_holes.append(J.Hole("sole", f"sole.screw{i + 1}", "clr_m2", "M2x4 from below, head sunk 2",
