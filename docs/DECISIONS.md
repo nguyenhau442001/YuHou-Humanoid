@@ -265,3 +265,11 @@ Template:
   so the figures are files referenced as images, still embedded by md_html.py).
 - **Files:** `software/ai/sim/mujoco/{yuhou01c2_mjcf.py,yuhou01c2.xml,yuhou01c2_loco.xml}`, `docs/learn/`,
   `docs/engineering/md_html.py`, `README.md`
+
+## 2026-12-13 — Braking out of a turn stays on the turn plan
+- **Chose:** `ActionMap.gait_command()`: once the reference gait is turning, it stays on `gait.turn()` while |wz| ramps
+  down to the 0.2 W_REF stop, instead of dropping to `walk_continuous()` below 0.5 W_REF.
+- **Why:** That switch jumped the leg targets ~15 deg in one control tick; the twin fell in 6 of 20 turn-stops with
+  every foot length (96/120/140 mm). With the hold: 0 of 120, peak pitch 1 deg instead of 3.5.
+- **Dropped:** a longer foot (the falls do not depend on it); a slower stick ramp (still crosses the switch).
+- **Files:** `software/ros2/src/humanoid_control/scripts/yuhou00_policy_io.py`, its test
