@@ -6,7 +6,7 @@ on:
     paths: ["hardware/mechanical/**", "mechanical/**", "docs/mechanical/**",
             "software/ros2/src/humanoid_control/scripts/yuhou00_gait.py",
             "software/ros2/src/humanoid_control/scripts/yuhou00_mujoco.py",
-            "software/ai/sim/mujoco/**",
+            "software/ai/sim/mujoco/**", "software/ai/sim/pinocchio/**",
             "software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf",
             ".github/workflows/mechanical.yaml"]
   pull_request:
@@ -52,6 +52,9 @@ jobs:
 
       - name: The demo walks, turns and waves on the CAD robot in MuJoCo
         run: python software/ai/sim/mujoco/check_mujoco.py --no-write
+
+      - name: Pinocchio matches MuJoCo and the gait's statics on the CAD robot
+        run: python software/ai/sim/pinocchio/check_pinocchio.py
 
       - name: YuHou-01 model (yuhou01.xml) matches its spec and holds its poses
         run: |

@@ -17,6 +17,7 @@ test:
 		--extend-ignore=W503
 	$(RUN) python docs/engineering/gen_docs.py --check
 	$(RUN) python scripts/check_readme.py
+	$(RUN) python software/ai/sim/pinocchio/check_pinocchio.py
 	$(RUN) python $(SIM)/yuhou01c2_mjcf.py --check
 	$(RUN) python $(SIM)/yuhou01c2_loco_mjcf.py --check
 	$(RUN) python $(SIM)/collision_guard_yuhou01.py --rev c2
