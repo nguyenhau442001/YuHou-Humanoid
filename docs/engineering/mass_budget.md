@@ -9,7 +9,7 @@ Tables between `gen:` markers are written by `python docs/engineering/gen_docs.p
 them by hand; CI fails if they drift.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `4428aa936064`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `1c9c2de99a32`
 <!-- /gen:stamp -->
 
 ## Current configuration
@@ -17,12 +17,12 @@ Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_des
 <!-- gen:summary -->
 | Quantity | Value |
 | --- | ---: |
-| Total | **1720 g** |
+| Total | **1736 g** |
 | Height (floor to the top of the head) | 570 mm |
-| CoM above the floor (straight legs) | 260 mm |
+| CoM above the floor (straight legs) | 257 mm |
 | CoM x / y from the middle of the hip points | 0.6 / -0.1 mm |
-| Whole-body inertia about CoM (roll, pitch, yaw) | 46.33 / 43.73 / 3.31 ×10⁻³ kg·m² |
-| LIPM time constant √(z/g) | 163 ms |
+| Whole-body inertia about CoM (roll, pitch, yaw) | 47.45 / 44.86 / 3.39 ×10⁻³ kg·m² |
+| LIPM time constant √(z/g) | 162 ms |
 <!-- /gen:summary -->
 
 Mass figures that still appear in older documents describe robots that will not be built:
@@ -38,10 +38,10 @@ Mass figures that still appear in older documents describe robots that will not 
 | Group | g | Share |
 | --- | ---: | ---: |
 | Servos (with horn and screw allowance) | 755.6 | 44% |
-| Printed frame | 740.5 | 43% |
-| Electronics and sensors | 95.5 | 6% |
+| Printed frame | 748.9 | 43% |
+| Electronics and sensors | 95.5 | 5% |
 | Battery 2S | 57.0 | 3% |
-| TPU soles | 39.1 | 2% |
+| TPU soles | 47.3 | 3% |
 | Wiring | 30.0 | 2% |
 | Metal parts | 2.2 | 0% |
 <!-- /gen:groups -->
@@ -65,7 +65,7 @@ side mirrors left.
 | `l_hip_pitch_link` | 119.0 | -2.8 / 1.0 / -91.7 | 136,817 / 117,343 / 34,730 |
 | `l_knee_link` | 37.6 | 6.5 / 5.2 / -56.9 | 67,427 / 49,497 / 24,293 |
 | `l_ankle_pitch_link` | 168.1 | 1.7 / 6.7 / -10.5 | 116,330 / 102,466 / 42,794 |
-| `l_ankle_roll_link` | 45.7 | 0.0 / 5.0 / -23.6 | 13,898 / 37,561 / 45,445 |
+| `l_ankle_roll_link` | 54.0 | 0.0 / 5.9 / -24.0 | 15,744 / 60,999 / 70,561 |
 <!-- /gen:links -->
 
 ## Assumptions to check on the bench

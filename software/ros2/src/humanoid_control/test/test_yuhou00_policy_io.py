@@ -47,6 +47,17 @@ def test_action_map_residual_follows_the_gait():
     assert one[knee] - q[knee] == pytest.approx(io.ACTION_SCALE, abs=1e-5)     # the gait IK is solved to ~1e-6
 
 
+def test_braking_out_of_a_turn_stays_on_the_turn_plan():
+    am = io.ActionMap(residual=True, action_filter=0.0)
+    leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
+    am(np.zeros(32), 9.0, np.array([0.0, 0.0, 0.75 * io.W_REF]))
+    t, braking = 9.02, np.array([0.0, 0.0, 0.3 * io.W_REF])
+    q = am(np.zeros(32), t, braking)
+    assert np.allclose(q[leg], io.reference(t, [0.0, 0.0, io.W_REF]), atol=1e-5)
+    am.reset()                                            # from standing the same command walks in place
+    assert np.allclose(am(np.zeros(32), t, braking)[leg], io.reference(t, braking), atol=1e-5)
+
+
 def test_reference_roll_is_the_planned_lean():
     q = gait.single_support("l")
     assert io.pelvis_roll(q) == pytest.approx(-gait.LEAN, abs=1e-3)     # left side down: roll about x < 0

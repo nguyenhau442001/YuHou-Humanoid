@@ -165,9 +165,20 @@ class ActionMap:
         self.residual, self.straight_line = residual, straight_line
         self.filtered = None
         self.ref_roll = 0.0       # pelvis roll (rad, about x) the reference gait plans at the last call
+        self.turning = False      # the reference is on its turn plan
 
     def reset(self):
         self.filtered = None
+        self.turning = False
+
+    def gait_command(self, command):
+        """The command the reference gait sees. Braking out of a turn (|wz| ramping down through 0.5 W_REF toward
+        the 0.2 W_REF stop) stays on the turn plan: switching to the walk plan there jumps the leg targets ~15 deg
+        and the robot falls in about 1 stop in 3 (foot-length benchmark, 2026-12-13)."""
+        vx, vy, wz = (float(c) for c in command)
+        slow = abs(vx) < 0.25 * V_REF
+        self.turning = slow and (abs(wz) > 0.5 * W_REF or (self.turning and abs(wz) > 0.2 * W_REF))
+        return (vx, vy, math.copysign(W_REF, wz)) if self.turning else (vx, vy, wz)
 
     def __call__(self, action, t, command):
         a = np.clip(np.asarray(action, float), -1.0, 1.0)
@@ -176,7 +187,7 @@ class ActionMap:
             a = self.filtered
         q = self.q_nominal.copy()
         if self.residual:
-            base = reference(t, command, self.straight_line)
+            base = reference(t, self.gait_command(command), self.straight_line)
             self.ref_roll = pelvis_roll(dict(zip(LEG_JOINTS, base)))
         else:
             base = q[self.idx["leg"]]

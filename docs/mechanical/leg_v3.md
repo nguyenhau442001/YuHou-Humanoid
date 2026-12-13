@@ -19,7 +19,7 @@ the hip point H on the hip-pitch axis, x forward, y outboard, z up, leg straight
 | Hip yaw horn plate (underside) above H | 51.88 | 35.33 |
 | Pelvis floor (top of `hip_mount`) above H | 89.58 | 73.03 |
 | Leg centre lines | y = ±32.95 | ±28.0 |
-| Sole | 96 × 56.4 | 76 × 38 |
+| Sole | 120 × 56.4 | 76 × 38 |
 
 Where those come from: every joint has the servo shaft on the joint axis, a horn plate on one side and an
 MR63ZZ idler on the other, so the stack across a joint is fixed by the servo and the bearing (table below).
@@ -51,8 +51,8 @@ Printed parts:
 
 | Part | Material | Volume (cm³) | Mass, solid (g) | Print orientation | Drawing |
 | --- | --- | --- | --- | --- | --- |
-| `foot` | PLA | 21.1 | 26.2 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
-| `sole` | TPU 95A | 16.2 | 19.6 | flat, 3 walls, 30 % gyroid | [drawing](drawings/sole.png) |
+| `foot` | PLA | 24.5 | 30.4 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
+| `sole` | TPU 95A | 19.5 | 23.7 | flat, 3 walls, 30 % gyroid | [drawing](drawings/sole.png) |
 | `ankle_block` | PLA | 33.6 | 41.7 | as the hip block: −y face down | [drawing](drawings/ankle_block.png) |
 | `shin` | PLA | 30.3 | 37.6 | lying on its −y side: all four plate holes print round | [drawing](drawings/shin.png) |
 | `thigh` | PLA | 45.9 | 56.9 | lying on its −y side (idler plate down): both bearing seats print as round holes | [drawing](drawings/thigh.png) |
@@ -60,7 +60,7 @@ Printed parts:
 | `yaw_bracket` | PLA | 15.7 | 19.5 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
 | `thrust_ring` | PLA | 3.9 | 4.8 | thrust face down on the bed (smooth face against the yaw bracket) | [drawing](drawings/thrust_ring.png) |
 | `hip_mount` | PLA | 10.5 | 13.0 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
-| **Total** | | 208.9 | **258.5** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
+| **Total** | | 215.6 | **266.8** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
 
 Bought parts (servos: 4 × DS3218, 1 × DS3225 and the hip-yaw MG90S, which sits in `hip_mount`):
 
@@ -96,12 +96,12 @@ is for checking a print and for pressing the inserts in the right place.
 | H2 | `ankle_roll.bearing` | 6.05 | 4.8 | (-26.4, +0.0, +0.0) | +x | MR63ZZ + W3 + M3x10 button head (idler) |
 | H3 | `ankle_roll.horn1` | 1.60 | 2.4 | (+28.4, +0.0, -9.0) | +x | ST2x3 through the horn (plate to horn) |
 | H4 | `ankle_roll.horn2` | 1.60 | 2.4 | (+28.4, +0.0, +9.0) | +x | ST2x3 through the horn (plate to horn) |
-| H5 | `fsr1` | 18.80 | 0.6 | (+32.0, +0.0, -26.5) | +z | FSR 402 pocket, tail out to +y (obs[50..53]) |
-| H6 | `fsr2` | 18.80 | 0.6 | (-32.0, +0.0, -26.5) | +z | FSR 402 pocket, tail out to +y (obs[50..53]) |
-| H7 | `sole.ins1` | 3.20 | 3.0 | (-41.0, -15.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
-| H8 | `sole.ins2` | 3.20 | 3.0 | (+41.0, -15.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
-| H9 | `sole.ins3` | 3.20 | 3.0 | (-41.0, +27.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
-| H10 | `sole.ins4` | 3.20 | 3.0 | (+41.0, +27.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
+| H5 | `fsr1` | 18.80 | 0.6 | (+44.0, +0.0, -26.5) | +z | FSR 402 pocket, tail out to +y (obs[50..53]) |
+| H6 | `fsr2` | 18.80 | 0.6 | (-44.0, +0.0, -26.5) | +z | FSR 402 pocket, tail out to +y (obs[50..53]) |
+| H7 | `sole.ins1` | 3.20 | 3.0 | (-42.0, -16.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
+| H8 | `sole.ins2` | 3.20 | 3.0 | (+42.0, -16.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
+| H9 | `sole.ins3` | 3.20 | 3.0 | (-53.0, +27.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
+| H10 | `sole.ins4` | 3.20 | 3.0 | (+53.0, +27.2, -26.5) | +z | INS-M2 + M2x4 (TPU sole) |
 
 ### `sole` · origin: ankle roll axis
 
@@ -109,10 +109,10 @@ is for checking a print and for pressing the inserts in the right place.
 
 | # | Hole | Ø | Depth | Position (x, y, z) | Direction | For |
 | --- | --- | --- | --- | --- | --- | --- |
-| H1 | `sole.screw1` | 2.30 | through | (-41.0, -15.2, -29.5) | +z | M2x4 from below, head sunk 2 |
-| H2 | `sole.screw2` | 2.30 | through | (+41.0, -15.2, -29.5) | +z | M2x4 from below, head sunk 2 |
-| H3 | `sole.screw3` | 2.30 | through | (-41.0, +27.2, -29.5) | +z | M2x4 from below, head sunk 2 |
-| H4 | `sole.screw4` | 2.30 | through | (+41.0, +27.2, -29.5) | +z | M2x4 from below, head sunk 2 |
+| H1 | `sole.screw1` | 2.30 | through | (-42.0, -16.2, -29.5) | +z | M2x4 from below, head sunk 2 |
+| H2 | `sole.screw2` | 2.30 | through | (+42.0, -16.2, -29.5) | +z | M2x4 from below, head sunk 2 |
+| H3 | `sole.screw3` | 2.30 | through | (-53.0, +27.2, -29.5) | +z | M2x4 from below, head sunk 2 |
+| H4 | `sole.screw4` | 2.30 | through | (+53.0, +27.2, -29.5) | +z | M2x4 from below, head sunk 2 |
 
 ### `ankle_block` · origin: point A
 
