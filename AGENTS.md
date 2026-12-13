@@ -13,9 +13,11 @@ Two layers: **control** (the agent cannot do damage) and **understanding** (the 
    (Claude Code: plan mode, `Shift+Tab`). A wrong direction is stopped at the plan, not at the diff.
 2. **One task, one branch, small diffs.** Never work on `main`. Keep each diff under ~200 changed lines;
    if a task needs more, split it and say so in the plan.
-3. **Agents commit and push only after the owner approves the change.** Before a commit the agent shows
+3. **Agents commit and push after the owner approves the change.** Before a commit the agent shows
    the owner a review package:
    - **What changes:** the files and behaviour touched, in a few lines.
+   - **Size:** how many files and lines change (from `git diff --stat`: files changed, lines added and
+     removed), with one line per file saying what changed in it.
    - **Solution:** how it works, why this way, and at least one alternative dropped.
    - **Diff:** the full `git diff` of exactly what will be committed, plus the check results (item 4).
    - **Message:** the proposed commit message (§1.3).
