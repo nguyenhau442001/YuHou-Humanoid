@@ -15,6 +15,18 @@ Template:
 
 ---
 
+## 2026-12-13 — Leg servo sizing script with `--check`
+- **Chose:** `software/ai/sim/mujoco/servo_sizing.py`: needed torque per leg joint = 2.5 x the larger of the static
+  hold torque over every instant of the demo plan (with and without the 0.20 rad pelvis lean) and the MuJoCo walk p99,
+  today and with +110 g on the torso; `--check` fails under a 1.10 margin on the 6 V catalogue stall. Result: hip roll
+  needs 19.6 kg.cm (DS3218 margin 1.02, short; DS3225 1.12), knee 19.8 (DS3225 1.11), the rest above 1.6.
+- **Why:** The 11/12 estimate (18.4 / 19.6) assumed no lean; the planned gait's lean drops the hip roll hold to 5.8 but
+  an RL policy may not lean, so both count. The 10 % margin covers stall ratings not measured yet (`hw.UNMEASURED`).
+- **Dropped:** p99 peaks against 1/3 stall (thermal is RMS, `torque_validation.md`); scaling every torque by total
+  mass (the lean puts the extra mass on the knee, not the hip roll).
+- **Files:** `software/ai/sim/mujoco/servo_sizing.py`, `software/ros2/src/humanoid_control/test/test_servo_sizing.py`,
+  `software/ai/sim/mujoco/README.md`, `docs/DECISIONS.md`
+
 ## 2026-12-11 — One robot to build: YuHou-00 at 1/3 scale, with YuHou-01's waist, arms and look
 - **Chose:** YuHou-00 (570 mm, hobby servos) is the main robot; the 1.74 m YuHou-01 is archived as the reference
   design. YuHou-00 takes from YuHou-01: waist yaw (+1 servo), 4-DoF arms (+1 shoulder yaw each) and the Mico shell

@@ -29,6 +29,7 @@ command carries the static servo sag (hold torque / `SERVO_KP`, ×`SAG_FF`).
 ```zsh
 python3 sim/mujoco/yuhou00_mjcf.py            # regenerate yuhou00.xml after gen_urdf.py changed the URDF (--check in CI)
 python3 sim/mujoco/check_mujoco.py          # headless demo: fell or not, distance, heading, servo loads -> servo_loads.csv
+python3 sim/mujoco/servo_sizing.py --check  # leg servos: needed torque (x2.5, today and +110 g) vs stall, exit 1 if short
 mjpython sim/mujoco/yuhou00_viewer.py --physics
 python3 sim/mujoco/yuhou00_viewer.py --png yuhou00.png
 
