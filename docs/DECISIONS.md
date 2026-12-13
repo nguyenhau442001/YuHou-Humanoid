@@ -273,3 +273,12 @@ Template:
   every foot length (96/120/140 mm). With the hold: 0 of 120, peak pitch 1 deg instead of 3.5.
 - **Dropped:** a longer foot (the falls do not depend on it); a slower stick ramp (still crosses the switch).
 - **Files:** `software/ros2/src/humanoid_control/scripts/yuhou00_policy_io.py`, its test
+
+## 2026-12-13 — Foot-length benchmark in the twin
+- **Chose:** `software/ai/sim/foot_benchmark_yuhou00.py`: 96/120/140 mm soles, ankle axes fixed, two groups (A: contact
+  box only; B: + printed sole mass, 0.41 g/mm per foot), static stand, 100 ms push sweep on base_link (+x/-x),
+  walk-stop and turn-stop through Teleop's ramp, 20 seeded trials per condition, the same seeds for every foot.
+- **Why:** Choose the sole from measured fall limits, not from the static tip angle alone.
+- **Dropped:** a push on the torso top (the existing benchmark pushes base_link: same point, comparable); a 90 deg
+  turn (the reference gait plans 60 deg at most).
+- **Files:** `software/ai/sim/foot_benchmark_yuhou00.py`
