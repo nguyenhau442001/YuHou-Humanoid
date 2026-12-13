@@ -35,8 +35,7 @@ import yuhou00_drive as drv  # noqa: E402
 import yuhou00_mujoco as mm  # noqa: E402
 import yuhou00_teleop as tele  # noqa: E402
 
-LENGTHS = (96, 120, 140)               # mm; 96 = today's CAD sole (leg.SOLE)
-BASE_HALF = 0.048
+LENGTHS = (96, 120, 140)               # mm; the CAD sole (leg.SOLE) is 120 since 2026-12-13, 96 before
 SOLE_G_PER_MM = 56.4 * (3 * 1.24e-3 + 3 * 1.21e-3)   # PLA plate + TPU sole, g per mm of length
 PUSH_S = 0.10
 HOLD_S = 6.0
@@ -45,16 +44,17 @@ STAND_Z = None
 
 def model_xml(length_mm, group):
     spec = mujoco.MjSpec.from_string(mm.cad_mjcf())
-    dl = (length_mm / 1000.0 - 2 * BASE_HALF) / 2           # added at each end
     for s in "lr":
         body = spec.body(f"{s}_ankle_roll_link")
         box = [g for g in body.geoms if g.type == mujoco.mjtGeom.mjGEOM_BOX][0]
-        box.size = [BASE_HALF + dl, box.size[1], box.size[2]]
-        if group == "B" and dl > 0:
+        base_half = box.size[0]                              # the CAD sole, as the twin was generated
+        dl = (length_mm / 1000.0 - 2 * base_half) / 2        # added at each end
+        box.size = [base_half + dl, box.size[1], box.size[2]]
+        if group == "B" and dl > 0:                          # a shorter sole keeps the CAD sole's mass
             m = SOLE_G_PER_MM * dl * 1000 / 1000.0          # kg per end
             bottom = box.pos[2] - box.size[2]
             for k, sx in enumerate((1, -1)):
-                x = box.pos[0] + sx * (BASE_HALF + dl / 2)
+                x = box.pos[0] + sx * (base_half + dl / 2)
                 b = body.add_body(name=f"{s}_sole_ext{k}", pos=[x, box.pos[1], bottom + 0.003])
                 b.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[dl / 2, box.size[1], 0.003], mass=m,
                            contype=0, conaffinity=0, group=4)  # inertia from the slab; no contact (the box has it)
