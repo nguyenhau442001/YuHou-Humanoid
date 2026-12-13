@@ -15,6 +15,19 @@ Template:
 
 ---
 
+## 2026-12-13 — YuHou-00 in Pinocchio, checked against MuJoCo and the gait's statics
+- **Chose:** `sim/pinocchio/yuhou00_pin.py` loads the same `yuhou00_cad.urdf` into Pinocchio (free-flyer base): CoM,
+  frame Jacobians, mass matrix, RNEA and one-foot contact statics. `check_pinocchio.py` compares it with MuJoCo at
+  50 random poses (mass, CoM, sole poses and Jacobians, mass matrix, RNEA: all within 1e-8) and with
+  `yuhou00_gait.Model.hold_torques` at 413 single-support instants of the demo plan (3e-15 N·m).
+- **Why:** The servo sag feed-forward and the servo sizing rest on the gait's hand-written statics; Pinocchio checks
+  them, and the MuJoCo twin's rigid-body model, independently. It is also the base for model-based control later
+  (whole-body IK, inverse-dynamics feed-forward, centroidal MPC), which MuJoCo does not offer as an API.
+- **Dropped:** Pinocchio as a third simulator (no contact solver; Drake already gives a second engine); replacing
+  the gait's statics with Pinocchio (the ROS node would need `pin` on the robot); a separate URDF for Pinocchio.
+- **Files:** `software/ai/sim/pinocchio/`, `humanoid_control/test/test_yuhou00_pinocchio.py`, `Makefile`,
+  `.github/workflows/mechanical.yaml`, `README.md`, `software/ai/README.md`
+
 ## 2026-12-11 — One robot to build: YuHou-00 at 1/3 scale, with YuHou-01's waist, arms and look
 - **Chose:** YuHou-00 (570 mm, hobby servos) is the main robot; the 1.74 m YuHou-01 is archived as the reference
   design. YuHou-00 takes from YuHou-01: waist yaw (+1 servo), 4-DoF arms (+1 shoulder yaw each) and the Mico shell
