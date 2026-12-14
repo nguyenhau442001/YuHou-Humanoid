@@ -364,3 +364,10 @@ Template:
   max of both geoms).
 - **Files:** `humanoid_control/scripts/{yuhou00_rl_env,yuhou00_mujoco,sim_realism,train_yuhou00_ppo}.py`,
   `humanoid_control/test/test_yuhou00_rl.py`, `software/ai/README.md`
+
+## 2026-12-14 — RL forward-progress reward capped at the command
+- **Chose:** `r_vel_forward` clips progress (v / command) at 1.0 instead of 1.5.
+- **Why:** The stage-1 policy (flat floor, 4.5M steps) walked 1.65 V_REF on a 1.05 V_REF command: the bonus for
+  running past the command outweighed the tracking term it lost.
+- **Dropped:** Dropping the progress term (it helps the policy start walking from the reference's 0.65 V_REF).
+- **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
