@@ -390,3 +390,15 @@ Template:
   advantage of every late-episode step toward cautious, end-of-episode behaviour.
 - **Dropped:** Episodes long enough that the cut does not matter (500 steps at γ = 0.99 is only ~5 horizons).
 - **Files:** `humanoid_control/scripts/{yuhou00_rl_env,train_yuhou00_ppo}.py`, `humanoid_control/test/test_yuhou00_rl.py`
+
+## 2026-12-14 — Omnidirectional RL commands: stride from vx everywhere, right turn = mirrored left turn
+- **Chose:** The residual reference always takes its stride from the commanded vx (0 walks in place, negative walks
+  back), and a negative turn command plays the left turn mirrored left <-> right (`yuhou00_policy_io.mirror`).
+  Commands off the straight track: 40 % walk forward/back, 20 % walk while turning, 20 % turn in place either way,
+  10 % sidestep, 10 % stand. The straight-track yaw lock applies only under 0.1 W_REF.
+- **Why:** Off the straight track the reference walked a full forward stride for every command, backward and stop
+  included, and could only turn left. With zero action it now walks back 163 mm, turns -33° as it turns +31°, and
+  stays up for 500 steps in every command class; the mirror matches the walk's own half-cycle within 0.002 rad.
+- **Dropped:** A planned right turn in `yuhou00_gait` (more plan code; the mirror is exact for a symmetric robot);
+  references for sidestep and walk-while-turning (the policy learns them as residuals).
+- **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`, `humanoid_control/test/test_yuhou00_policy_io.py`
