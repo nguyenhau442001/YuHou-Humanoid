@@ -620,7 +620,10 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1):
         scenes = None
     ret, length = np.zeros(n), np.zeros(n, dtype=int)
     while True:
-        cmd, data = conn.recv()
+        try:
+            cmd, data = conn.recv()
+        except (EOFError, KeyboardInterrupt):     # the trainer is gone: leave quietly
+            return
         if cmd == "reset":
             ret[:], length[:] = 0.0, 0
             obs = [o for sc in scenes for o in sc.reset()] if scenes else [e.reset() for e in envs]
