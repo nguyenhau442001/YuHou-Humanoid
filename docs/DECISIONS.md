@@ -318,3 +318,22 @@ Template:
 - **Dropped:** 140 mm (foot contact in turns); narrowing the check to 20 deg yaw (no margin over the gait's 15);
   a shorter sole (gives back the push margin). The twin's contact box stays a full 120 mm box (corners: 2 x 112 mm2).
 - **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, meshes, MJCF, servo loads, docs
+
+## 2026-12-14 — YuHou-00 elbow: U forearm with an idler, centred under the upper arm
+- **Chose:** the elbow gets the MR63ZZ idler on the outer side with the leg gap (`J.LEG_GAP` 4.6, the one-piece U
+  comes off the spline once the idler screw is out); the forearm is a U (horn plate inside, idler plate outside)
+  bridged 30 mm below the axis, its bar and mitten centred under the upper arm; the bridge's front top edge is
+  chamfered 40 deg between the plates. The skin's elbow and forearm pieces move to y 86 (the upper arm's centre).
+  Twin 1748 g (+12).
+- **Why:** The single-sided forearm hung 21 mm inside the upper arm and the skin showed the kink. A bridge right under
+  the servo (~21 mm) hits the upper arm bar from ~30 deg of flex; at 30 mm with the chamfer the whole -130..0 range
+  clears (1.3 mm at -130, checked every 5 deg; `robot.py` 0 collisions, all screws reachable, servo slides out).
+  Inner face unchanged (y 64.5): hip clearance unchanged. Each elbow is 11 mm wider outside (y 102.2 -> 113.1).
+- **Dropped:** a bent single-sided bar (still a cantilever, hits the case in flex); moving the upper arm in (defeats
+  the A-pose hip clearance); a flipped servo (offset moves outside); the default 0.8 mm gap (U cannot leave the spline).
+- **Gait:** with the new arm mass the gait's CoM loop (`yuhou00_gait.whole_body`, warm-started) converges more slowly
+  and stopping at a 1 um step left the legs up to 7e-5 rad apart depending on the call history
+  (`test_braking_out_of_a_turn_stays_on_the_turn_plan` failed). It now stops at 0.01 um, 60 iterations at most
+  (31 used): 1.5e-7 rad. The demo walk and the drive check are unchanged (363 mm, +61.6 deg; +59 mm, not fallen).
+- **Files:** `hardware/mechanical/body.py`, `skin.py`, `gen_manual.py`, `yuhou00_gait.py`, regenerated URDF, elbow
+  meshes, MJCF, servo loads, docs

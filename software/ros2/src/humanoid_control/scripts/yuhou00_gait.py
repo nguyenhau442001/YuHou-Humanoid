@@ -193,7 +193,7 @@ def whole_body(com_xy, z, yaw, roll, feet, upper, guess=(0.0, 0.0)):
     feet = {side: (x, y, z, yaw)}. Returns (pelvis xy, q, fk, pelvis rotation)."""
     Rb = Rz(yaw) @ Rx(roll)
     bx, by = guess
-    for _ in range(20):
+    for _ in range(60):
         q = dict(upper)
         for s, (fx, fy, fz, fyaw) in feet.items():
             q.update(leg_q(s, Rb.T @ np.array([fx - bx, fy - by, fz - z]), fyaw - yaw, -roll))
@@ -201,7 +201,7 @@ def whole_body(com_xy, z, yaw, roll, feet, upper, guess=(0.0, 0.0)):
         c = Rb @ MODEL.com_of(T)
         ex, ey = com_xy[0] - bx - c[0], com_xy[1] - by - c[1]
         bx, by = bx + ex, by + ey
-        if abs(ex) + abs(ey) < 1e-6:
+        if abs(ex) + abs(ey) < 1e-8:          # tight: the result must not depend on the warm-start guess
             break
     return (bx, by), q, T, Rb
 
