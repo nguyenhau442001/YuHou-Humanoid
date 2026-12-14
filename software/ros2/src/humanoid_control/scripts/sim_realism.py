@@ -54,8 +54,10 @@ def play(prev, cmd, width):
 class Realism:
     """Servo, latency and sensor models of one environment. joints: names in actuator order (act_ids)."""
 
-    def __init__(self, model, joints, act_ids, w0, rng=np.random):
+    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None):
+        """bodies: the robot's body ids in a multi-robot scene (default: every body)."""
         self.act, self.rng, self.w0 = np.asarray(act_ids), rng, np.asarray(w0, dtype=float)
+        self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         model.dof_frictionloss[self.dof] = FRICTION * self.stall
@@ -68,14 +70,16 @@ class Realism:
         """New physics for an episode (on=False: the nominal model). Call before the environment's own changes."""
         r, n = self.rng, len(self.dof)
         for k, v in self.nominal.items():
-            getattr(model, k)[:] = v
+            idx = self.body if k.startswith("body_") else self.dof
+            getattr(model, k)[idx] = v[idx]
         kp = self.kp.copy()
         self.backlash, self.latency = BACKLASH, float(np.mean(LATENCY))
         if on:
-            s = r.uniform(*RAND["mass"], model.nbody)
-            model.body_mass[:] *= s
-            model.body_inertia[:] *= s[:, None]
-            model.body_ipos[:] += r.uniform(-RAND["com"], RAND["com"], (model.nbody, 3))
+            b = self.body
+            s = r.uniform(*RAND["mass"], len(b))
+            model.body_mass[b] *= s
+            model.body_inertia[b] *= s[:, None]
+            model.body_ipos[b] += r.uniform(-RAND["com"], RAND["com"], (len(b), 3))
             kp *= r.uniform(*RAND["kp"], n)
             model.dof_frictionloss[self.dof] *= r.uniform(*RAND["friction"], n)
             model.dof_damping[self.dof] *= r.uniform(*RAND["damping"], n)

@@ -134,12 +134,12 @@ def cad_mjcf(kp=KP, kv=KV, armature=ARMATURE, timestep=TIMESTEP, modelfiledir=No
     return build_mjcf(Path(CAD_URDF).read_text(), resolve, kp, kv, armature, timestep, modelfiledir=modelfiledir)
 
 
-def foot_forces(model, data):
+def foot_forces(model, data, prefix=""):
     """Normal contact force (N) under the left heel, left toe, right heel, right toe: the four FSR402 pads. A
     contact counts as toe when it is ahead of the ankle in the sole's own frame."""
     out = np.zeros(4)
-    feet = {model.body(f"{s}_ankle_roll_link").id: i for i, s in enumerate("lr")}
-    soles = [model.body(f"{s}_sole").id for s in "lr"]
+    feet = {model.body(f"{prefix}{s}_ankle_roll_link").id: i for i, s in enumerate("lr")}
+    soles = [model.body(f"{prefix}{s}_sole").id for s in "lr"]
     f6 = np.zeros(6)
     for k in range(data.ncon):
         c = data.contact[k]
@@ -154,12 +154,12 @@ def foot_forces(model, data):
     return out
 
 
-def tof_range(model, data, max_range=2.0):
+def tof_range(model, data, max_range=2.0, prefix=""):
     """VL53L0X distance (m) along tof_link's x axis, ignoring the head; max_range when nothing is hit."""
-    tof = model.body("tof_link").id
+    tof = model.body(prefix + "tof_link").id
     geom = np.zeros(1, dtype=np.int32)
     d = mujoco.mj_ray(model, data, data.xpos[tof], data.xmat[tof].reshape(3, 3)[:, 0], None, 1,
-                      model.body("head_pitch_link").id, geom)
+                      model.body(prefix + "head_pitch_link").id, geom)
     return float(d) if 0.0 <= d <= max_range else max_range
 
 
