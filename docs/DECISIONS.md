@@ -350,3 +350,17 @@ Template:
   and sensors are Python, not the physics); keeping the Gemini MCP (removed, not needed).
 - **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env,yuhou00_policy_io}.py`, `.gitignore`,
   `.mcp.json`, `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `software/ai/README.md`
+
+## 2026-12-14 — Several robots in one MuJoCo scene for RL (`--robots-per-env`)
+- **Chose:** `YuHou00Scene`: n robots (`r<k>_` names, `MjSpec.attach_body`, 1 m grid) in one model and MjData;
+  each is a `YuHou00Env` with its own qpos/qvel slice, episode, reset and per-robot randomization (masses, CoM,
+  servo gains, torque sag through `sim_realism.Realism(bodies=...)`). Floor friction and slope are the scene's,
+  redrawn every episode length. Every robot in every scene and worker feeds one PPO batch. Default stays 1.
+- **Why:** The owner asked for many robots per environment. A robot alone in a scene runs bit for bit like
+  `YuHou00Env` (test). Measured on the M4: physics per robot is flat (~60–70k robot-steps/s for 1–16 robots a
+  scene) and training throughput is ~7 % lower at 8 a scene (3.1k vs 3.3k steps/s): the per-robot Python (gait,
+  sensors, reward), not the physics, is the cost.
+- **Dropped:** Per-robot slope (gravity is global to a model); floor friction per robot (contact friction is the
+  max of both geoms).
+- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,yuhou00_mujoco,sim_realism,train_yuhou00_ppo}.py`,
+  `humanoid_control/test/test_yuhou00_rl.py`, `software/ai/README.md`

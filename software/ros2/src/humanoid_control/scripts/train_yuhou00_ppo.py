@@ -842,7 +842,7 @@ def train(args):
     vec_cls = env_mod.SubprocVectorYuHou00Env if args.workers > 0 else env_mod.VectorYuHou00Env
     vec_env = vec_cls(
         num_envs=num_envs,
-        **({"num_workers": args.workers} if args.workers > 0 else {}),
+        **({"num_workers": args.workers, "robots_per_env": args.robots_per_env} if args.workers > 0 else {}),
         domain_rand=args.domain_rand,
         perturb_prob=args.perturb_prob if args.domain_rand else 0.0,
         use_residual=args.residual,
@@ -1181,6 +1181,8 @@ def parse_args():
     parser.add_argument("--cpu", action="store_true", help="Force CPU training instead of MPS")
     parser.add_argument("--workers", type=int, default=8,
                         help="Environment worker processes (0: the old thread pool)")
+    parser.add_argument("--robots-per-env", type=int, default=1,
+                        help="Robots spawned in each MuJoCo scene (worker processes only); all feed one PPO batch")
     parser.add_argument("--save-interval", type=int, default=20,
                         help="Write runs/<version-tag>/ckpt_latest.pt and policy_latest.onnx every N iterations")
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")

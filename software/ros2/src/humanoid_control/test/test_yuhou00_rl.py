@@ -215,3 +215,32 @@ def test_titan_transformer_64in_32out():
     assert action.shape == (2, 32)
     assert log_prob.shape == (2,)
     assert value.shape == (2,)
+
+
+def test_scene_robot_matches_single_env(check_prerequisites):
+    """A robot alone in a YuHou00Scene runs the same episode as a YuHou00Env, bit for bit."""
+    kw = dict(use_residual=True, use_perception=True, straight_line=True)
+    single, scene = env_mod.YuHou00Env(**kw), env_mod.YuHou00Scene(1, **kw)
+    scene.reset()
+    np.random.seed(0)
+    o1 = single.reset(command=[env_mod.io.V_REF, 0.0, 0.0])
+    np.random.seed(0)
+    o2 = scene.envs[0].reset(command=[env_mod.io.V_REF, 0.0, 0.0])
+    assert np.array_equal(o1, o2)
+    rng = np.random.default_rng(1)
+    for _ in range(50):
+        a = rng.normal(0.0, 0.1, 32)
+        r1, r2 = single.step(a), scene.step([a])[0]
+        assert np.array_equal(r1[0], r2[0]) and r1[1] == r2[1]
+
+
+def test_scene_robots_are_independent(check_prerequisites):
+    """Four robots in one scene: resetting one leaves the others where they are."""
+    scene = env_mod.YuHou00Scene(4, use_residual=True, use_perception=True, straight_line=True)
+    scene.reset()
+    for _ in range(25):
+        scene.step([np.zeros(32)] * 4)
+    others = [scene.data.qpos[e.qa:e.qa + 7].copy() for e in scene.envs[1:]]
+    scene.envs[0].reset()
+    assert all(np.array_equal(q, scene.data.qpos[e.qa:e.qa + 7]) for q, e in zip(others, scene.envs[1:]))
+    assert scene.envs[0].step_count == 0 and scene.envs[1].step_count == 25

@@ -16,6 +16,8 @@ same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 > Training runs the envs in worker processes (`--workers`, default 8) and writes `runs/<tag>/ckpt_latest.pt`,
 > `policy_latest.onnx` (observation normalizer included) and `train_log.csv` every `--save-interval` iterations;
 > `--resume-checkpoint runs/<tag>/ckpt_latest.pt` continues a run, optimizer and normalizer included.
+> `--robots-per-env K` spawns K robots on a 1 m grid in each MuJoCo scene; all of them feed the same PPO batch (on
+> the M4 it is not faster: the per-robot Python, not the physics, is the cost).
 >
 > ```bash
 > python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch mlp --perception --residual --straight-line \

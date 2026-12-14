@@ -44,19 +44,71 @@ def build_yuhou00_model():
     return mujoco.MjModel.from_xml_string(xml), xml
 
 
+def slope_gravity():
+    """Gravity of a floor sloped up to +-10 deg about y."""
+    s_rad = np.radians(np.random.uniform(-10.0, 10.0))
+    return [-9.81 * np.sin(s_rad), 0.0, -9.81 * np.cos(s_rad)]
+
+
+def build_scene_model(n, spacing=1.0):
+    """n YuHou-00 robots (names r<k>_...) on one floor, a grid `spacing` m apart."""
+    xml = mm.cad_mjcf()
+    scene = mujoco.MjSpec.from_string(xml)
+    scene.delete(scene.body("base_link"))
+    cols = int(np.ceil(np.sqrt(n)))
+    for k in range(n):
+        robot = mujoco.MjSpec.from_string(xml)
+        robot.delete(robot.geom("floor"))
+        scene.worldbody.add_frame(pos=[(k % cols) * spacing, (k // cols) * spacing, 0.0]).attach_body(
+            robot.body("base_link"), f"r{k}_", "")
+    return scene.compile()
+
+
+class YuHou00Scene:
+    """n robots in one MuJoCo model and MjData, stepped together; each robot is a YuHou00Env (own episode, reset,
+    per-robot randomization). Floor friction and slope are the scene's, redrawn every max_episode_steps."""
+
+    def __init__(self, n, **kwargs):
+        self.model = build_scene_model(n)
+        self.data = mujoco.MjData(self.model)
+        self.envs = [YuHou00Env(model=self.model, data=self.data, prefix=f"r{k}_", **kwargs) for k in range(n)]
+        self.env0, self.steps = self.envs[0], 0
+
+    def reset(self):
+        mujoco.mj_resetData(self.model, self.data)
+        return [e.reset() for e in self.envs]
+
+    def step(self, actions):
+        e0 = self.env0
+        if e0.domain_rand and self.steps % e0.max_episode_steps == 0:
+            e0.set_friction(np.random.uniform(0.2, 1.2))
+            self.model.opt.gravity[:] = slope_gravity() if np.random.rand() < 0.30 else e0.orig_gravity
+        self.steps += 1
+        for e, a in zip(self.envs, actions):
+            e.act(a)
+        for _ in range(e0.decimation):
+            for e in self.envs:
+                e.substep()
+            mujoco.mj_step(self.model, self.data)
+        return [e.finish(a) for e, a in zip(self.envs, actions)]
+
+
 class YuHou00Env:
     """Single MuJoCo RL environment for YuHou-00 locomotion with disturbance rejection."""
 
     def __init__(self, model=None, decimation=20, max_episode_steps=500, action_scale=io.ACTION_SCALE,
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False, terrain_roughness=0.0,
-                 straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None):
+                 straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
+                 prefix="", data=None):
+        """prefix, data: one robot of a YuHou00Scene (names r<k>_..., the scene's shared MjData)."""
+        self.prefix, self.shared = prefix, data is not None
         if model is None:
             self.model, _ = build_yuhou00_model()
         else:
             self.model = model
 
-        self.data = mujoco.MjData(self.model)
+        self.data = data if self.shared else mujoco.MjData(self.model)
         self.decimation = decimation
         self.max_episode_steps = max_episode_steps
         self.action_scale = action_scale
@@ -89,19 +141,22 @@ class YuHou00Env:
         self.power, self.thermal, self.camera = io.PowerModel(), io.ThermalModel(), io.CameraProxy()
 
         # Cache IDs
-        m = self.model
-        self.base_id = m.body("base_link").id
-        self.sole_ids = [m.body(s).id for s in ("l_sole", "r_sole")]
-        self.all_joint_qadr = np.array([m.jnt_qposadr[m.joint(j).id] for j in gait.JOINTS])
-        self.leg_joint_qadr = np.array([m.jnt_qposadr[m.joint(j).id] for j in LEG_JOINTS])
-        self.leg_joint_dadr = np.array([m.jnt_dofadr[m.joint(j).id] for j in LEG_JOINTS])
-        self.leg_act_ids = np.array([m.actuator(j).id for j in LEG_JOINTS])
-        self.arm_6_act_ids = np.array([m.actuator(j).id for j in ARM_JOINTS])
-        self.neck_act_ids = np.array([m.actuator(j).id for j in NECK_JOINTS])
-        self.obs_arm_joint_qadr = np.array([m.jnt_qposadr[m.joint(j).id] for j in io.OBS_ARM_JOINTS])
-        self.all_act_ids = np.array([m.actuator(j).id for j in gait.JOINTS])
-        self.imu_site = m.site("imu").id
-        self.imu_sens = {n: slice(m.sensor_adr[m.sensor(n).id], m.sensor_adr[m.sensor(n).id] + 3)
+        m, P = self.model, prefix
+        base_jnt = m.joint(P + "floating_base").id
+        self.qa, self.va = int(m.jnt_qposadr[base_jnt]), int(m.jnt_dofadr[base_jnt])
+        self.origin = m.qpos0[self.qa:self.qa + 3].copy()             # spawn position in the scene
+        self.base_id = m.body(P + "base_link").id
+        self.sole_ids = [m.body(P + s).id for s in ("l_sole", "r_sole")]
+        self.all_joint_qadr = np.array([m.jnt_qposadr[m.joint(P + j).id] for j in gait.JOINTS])
+        self.leg_joint_qadr = np.array([m.jnt_qposadr[m.joint(P + j).id] for j in LEG_JOINTS])
+        self.leg_joint_dadr = np.array([m.jnt_dofadr[m.joint(P + j).id] for j in LEG_JOINTS])
+        self.leg_act_ids = np.array([m.actuator(P + j).id for j in LEG_JOINTS])
+        self.arm_6_act_ids = np.array([m.actuator(P + j).id for j in ARM_JOINTS])
+        self.neck_act_ids = np.array([m.actuator(P + j).id for j in NECK_JOINTS])
+        self.obs_arm_joint_qadr = np.array([m.jnt_qposadr[m.joint(P + j).id] for j in io.OBS_ARM_JOINTS])
+        self.all_act_ids = np.array([m.actuator(P + j).id for j in gait.JOINTS])
+        self.imu_site = m.site(P + "imu").id
+        self.imu_sens = {n: slice(m.sensor_adr[m.sensor(P + n).id], m.sensor_adr[m.sensor(P + n).id] + 3)
                          for n in ("imu_acc", "imu_gyro")}
         self.hip_roll_act = self.leg_act_ids[list(io.HIP_ROLL)]
 
@@ -128,7 +183,8 @@ class YuHou00Env:
         self.orig_forcerange = self.model.actuator_forcerange.copy()
 
         self.real = None if not (domain_rand if realism is None else realism) else sim_realism.Realism(
-            m, gait.JOINTS, self.all_act_ids, sim_realism.urdf_velocity(gait.URDF, gait.JOINTS))
+            m, [P + j for j in gait.JOINTS], self.all_act_ids, sim_realism.urdf_velocity(gait.URDF, gait.JOINTS),
+            bodies=[b for b in range(m.nbody) if m.body(b).name.startswith(P)] if P else None)
 
         # Disturbance state
         self.perturb_force = np.zeros(3, dtype=np.float64)
@@ -151,10 +207,14 @@ class YuHou00Env:
 
     def reset(self, command=None, height_offset=0.0, tilt_angle=None):
         """Reset environment to nominal standing pose with slight noise or disturbance."""
-        mujoco.mj_resetData(self.model, self.data)
+        qs, vs = slice(self.qa, self.qa + 7 + len(gait.JOINTS)), slice(self.va, self.va + 6 + len(gait.JOINTS))
+        if self.shared:                  # this robot only: the others in the scene keep walking
+            self.data.qpos[qs], self.data.qvel[vs], self.data.qacc_warmstart[vs] = self.model.qpos0[qs], 0.0, 0.0
+        else:
+            mujoco.mj_resetData(self.model, self.data)
 
         # Clear external forces
-        self.data.xfrc_applied[:] = 0.0
+        self.data.xfrc_applied[self.base_id] = 0.0
         self.perturb_force[:] = 0.0
         self.perturb_steps_left = 0
 
@@ -163,8 +223,8 @@ class YuHou00Env:
 
         # Domain randomization: randomize friction, drop height, and tilt impact
         if self.domain_rand:
-            rand_fric = np.random.uniform(0.2, 1.2)
-            self.set_friction(rand_fric)
+            if not self.shared:          # floor and gravity are the scene's: YuHou00Scene draws them
+                self.set_friction(np.random.uniform(0.2, 1.2))
             if height_offset == 0.0 and tilt_angle is None and np.random.rand() < 0.45:
                 height_offset = np.random.uniform(0.01, 0.06)
                 rand_pitch = np.random.uniform(-0.20, 0.20)
@@ -172,11 +232,8 @@ class YuHou00Env:
                 tilt_angle = (rand_pitch, rand_roll)
 
             # Slope incline domain randomization (up to +-10 deg)
-            if np.random.rand() < 0.30:
-                s_rad = np.radians(np.random.uniform(-10.0, 10.0))
-                self.model.opt.gravity[:] = [-9.81 * np.sin(s_rad), 0.0, -9.81 * np.cos(s_rad)]
-            else:
-                self.model.opt.gravity[:] = self.orig_gravity
+            if not self.shared:
+                self.model.opt.gravity[:] = slope_gravity() if np.random.rand() < 0.30 else self.orig_gravity
 
             # Base payload mass domain randomization (+0.05 to +0.25 kg)
             if np.random.rand() < 0.30:
@@ -186,9 +243,10 @@ class YuHou00Env:
 
             # Actuator torque sag domain randomization (75% to 100%)
             if np.random.rand() < 0.25:
-                self.model.actuator_forcerange[:] = self.orig_forcerange * np.random.uniform(0.75, 1.0)
+                self.model.actuator_forcerange[self.all_act_ids] = \
+                    self.orig_forcerange[self.all_act_ids] * np.random.uniform(0.75, 1.0)
             else:
-                self.model.actuator_forcerange[:] = self.orig_forcerange
+                self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
 
             # Non-flat terrain roughness (micro-bumps & cracks)
             if np.random.rand() < 0.45:
@@ -199,10 +257,11 @@ class YuHou00Env:
             # Obstacle hurdle crossings
             self.obstacle_active = bool(np.random.rand() < 0.45)
         else:
-            self.set_friction(self.default_friction)
-            self.model.opt.gravity[:] = self.orig_gravity
+            if not self.shared:
+                self.set_friction(self.default_friction)
+                self.model.opt.gravity[:] = self.orig_gravity
             self.model.body_mass[self.base_id] = self.orig_mass
-            self.model.actuator_forcerange[:] = self.orig_forcerange
+            self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
             self.obstacle_active = self.obstacle_rand
 
         # Set joint positions with small noise
@@ -222,14 +281,14 @@ class YuHou00Env:
             qx = sr * cy
             qy = cr * sy
             qz = -sr * sy
-            self.data.qpos[3:7] = [qw, qx, qy, qz]
+            self.data.qpos[self.qa + 3:self.qa + 7] = [qw, qx, qy, qz]
         else:
-            self.data.qpos[3:7] = [1.0, 0.0, 0.0, 0.0]
+            self.data.qpos[self.qa + 3:self.qa + 7] = [1.0, 0.0, 0.0, 0.0]
 
         # Settle height: soles flat on floor + optional drop height
         mujoco.mj_kinematics(self.model, self.data)
         lowest_sole = min(self.data.xpos[s][2] for s in self.sole_ids)
-        self.data.qpos[2] = -lowest_sole + 0.001 + height_offset
+        self.data.qpos[self.qa + 2] += -lowest_sole + 0.001 + height_offset
 
         self.data.ctrl[self.all_act_ids] = q
         mujoco.mj_forward(self.model, self.data)
@@ -284,20 +343,33 @@ class YuHou00Env:
             leg_q_err = q - self.leg_q_nominal
         t = self.step_count * self.control_dt
         if self.use_perception:
-            tof = mm.tof_range(self.model, d)
+            tof = mm.tof_range(self.model, d, prefix=self.prefix)
             bus_v, current = self.power.read(d.actuator_force[self.all_act_ids])
             return io.obs64(gravity, gyro, d.sensordata[self.imu_sens["imu_acc"]][2], leg_q_err, leg_dq,
                             d.qpos[self.obs_arm_joint_qadr], self.prev_action[:12], self.command, t,
-                            mm.foot_forces(self.model, d), tof, self.camera(tof), bus_v, current, self.thermal.temps)
+                            mm.foot_forces(self.model, d, self.prefix), tof, self.camera(tof), bus_v, current,
+                            self.thermal.temps)
         obs = [gravity, gyro, leg_q_err, leg_dq, self.prev_action[:12], self.command]
         if self.use_phase:
             obs.append(io.phase_vec(t))
         if self.use_fsr:
-            obs.append(io.fsr_vec(mm.foot_forces(self.model, d)))
+            obs.append(io.fsr_vec(mm.foot_forces(self.model, d, self.prefix)))
         return np.concatenate(obs).astype(np.float32)
 
     def step(self, action):
         """Execute one RL control step (decimated physics substeps)."""
+        self.act(action)
+        for _ in range(self.decimation):
+            self.substep()
+            mujoco.mj_step(self.model, self.data)
+        return self.finish(action)
+
+    def substep(self):
+        if self.real:
+            self.real.substep(self.model, self.data)
+
+    def act(self, action):
+        """Before the physics: disturbances and the joint targets of this control step."""
         raw_action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
 
         # Random kick disturbance during training
@@ -319,7 +391,7 @@ class YuHou00Env:
         if self.domain_rand or self.obstacle_rand or self.terrain_roughness > 0.0:
             if self.terrain_roughness > 0.0 and (self.step_count % 6 == 0):
                 z_jitter = float(np.random.uniform(-self.terrain_roughness, self.terrain_roughness))
-                self.data.qpos[2] = max(self.fall_height, self.data.qpos[2] + z_jitter)
+                self.data.qpos[self.qa + 2] = max(self.fall_height, self.data.qpos[self.qa + 2] + z_jitter)
 
             if getattr(self, "obstacle_active", False) and (self.step_count % 25 == 12):
                 l_z = self.data.xpos[self.sole_ids[0]][2]
@@ -328,7 +400,7 @@ class YuHou00Env:
                 hurdle_h = float(np.random.uniform(0.010, 0.018))
                 if swing_z < hurdle_h:
                     self.data.xfrc_applied[self.base_id, 0] -= float(np.random.uniform(1.0, 2.5))
-                    self.data.qpos[2] += 0.005
+                    self.data.qpos[self.qa + 2] += 0.005
 
         # 20 joint targets: the same mapping yuhou00_rl_node.py uses on the robot
         full_ctrl = self.action_map(raw_action, self.step_count * self.control_dt, self.command)
@@ -337,11 +409,11 @@ class YuHou00Env:
             self.real.command(self.data.time, full_ctrl)
         else:
             self.data.ctrl[self.all_act_ids] = full_ctrl
+        self.raw_action = raw_action
 
-        for _ in range(self.decimation):
-            if self.real:
-                self.real.substep(self.model, self.data)
-            mujoco.mj_step(self.model, self.data)
+    def finish(self, action):
+        """After the physics: sensors, reward, termination."""
+        raw_action = self.raw_action
         self.thermal.step(self.decimation * self.model.opt.timestep, self.data.actuator_force[self.hip_roll_act],
                           io.STALL_NM[[gait.JOINTS.index("l_hip_roll"), gait.JOINTS.index("r_hip_roll")]])
 
@@ -365,7 +437,7 @@ class YuHou00Env:
 
         info = {
             "base_z": base_z,
-            "forward_vel": self.data.qvel[0],
+            "forward_vel": self.data.qvel[self.va],
             "step_count": self.step_count,
             "proj_gravity_z": proj_gravity_z,
         }
@@ -377,9 +449,9 @@ class YuHou00Env:
             return -5.0
 
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
-        v_world = self.data.qvel[:3]
+        v_world = self.data.qvel[self.va:self.va + 3]
         v_base = r_mat.T @ v_world
-        omega_base = r_mat.T @ self.data.qvel[3:6]
+        omega_base = r_mat.T @ self.data.qvel[self.va + 3:self.va + 6]
 
         # Speeds are scored in units of the reference gait's own speed and turn rate (io.V_REF, io.W_REF):
         # the CAD robot walks quasi-statically, about 9 mm/s.
@@ -415,7 +487,7 @@ class YuHou00Env:
         r_upright = float(np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025))
 
         # 4. Straight-line tracking penalty (lock y = 0 and yaw = 0 unless turning/strafing)
-        base_y = float(self.data.xpos[self.base_id][1])
+        base_y = float(self.data.xpos[self.base_id][1] - self.origin[1])
         base_yaw = float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))
         if (getattr(self, "straight_line", False) or abs(self.command[2]) < 0.5 * io.W_REF) and \
                 abs(self.command[1]) < 0.2 * io.V_REF:
@@ -529,21 +601,34 @@ class VectorYuHou00Env:
         self.pool.shutdown(wait=True)
 
 
-def _worker(conn, n, kwargs, seed):
-    """Process hosting n environments; answers ("reset" | "step", actions) with stacked results."""
+def _worker(conn, n, kwargs, seed, robots_per_env=1):
+    """Process hosting n robots, robots_per_env to a scene; answers ("reset" | "step", actions) with stacked
+    results, robot by robot."""
     np.random.seed(seed)
-    _, xml = build_yuhou00_model()
-    envs = [YuHou00Env(model=mujoco.MjModel.from_xml_string(xml), **kwargs) for _ in range(n)]
+    if robots_per_env > 1:
+        scenes = [YuHou00Scene(len(c), **kwargs) for c in np.array_split(np.arange(n), -(-n // robots_per_env))]
+        envs = [e for sc in scenes for e in sc.envs]
+    else:
+        _, xml = build_yuhou00_model()
+        envs = [YuHou00Env(model=mujoco.MjModel.from_xml_string(xml), **kwargs) for _ in range(n)]
+        scenes = None
     ret, length = np.zeros(n), np.zeros(n, dtype=int)
     while True:
         cmd, data = conn.recv()
         if cmd == "reset":
             ret[:], length[:] = 0.0, 0
-            conn.send(np.stack([e.reset() for e in envs]))
+            obs = [o for sc in scenes for o in sc.reset()] if scenes else [e.reset() for e in envs]
+            conn.send(np.stack(obs))
         elif cmd == "step":
+            if scenes:
+                res, k = [], 0
+                for sc in scenes:
+                    res += sc.step(data[k:k + len(sc.envs)])
+                    k += len(sc.envs)
+            else:
+                res = [e.step(a) for e, a in zip(envs, data)]
             out, episodes = [], []
-            for i, (e, a) in enumerate(zip(envs, data)):
-                o, r, te, tr, _ = e.step(a)
+            for i, (e, (o, r, te, tr, _)) in enumerate(zip(envs, res)):
                 ret[i] += r
                 length[i] += 1
                 if te or tr:
@@ -559,11 +644,11 @@ def _worker(conn, n, kwargs, seed):
 
 
 class SubprocVectorYuHou00Env:
-    """num_envs environments spread over worker processes (no GIL: threads stall on the Python gait and
-    sensor code). step() auto-resets finished environments and returns finished episodes'
-    (return, length, terminated) as its info."""
+    """num_envs robots spread over worker processes, robots_per_env of them to a MuJoCo scene (processes, not
+    threads: threads stall on the Python gait and sensor code). Every robot's experience lands in one batch.
+    step() auto-resets finished robots and returns finished episodes' (return, length, terminated) as its info."""
 
-    def __init__(self, num_envs=16, num_workers=8, seed=0, **kwargs):
+    def __init__(self, num_envs=16, num_workers=8, seed=0, robots_per_env=1, **kwargs):
         import multiprocessing as mp
         ctx = mp.get_context("spawn")
         num_workers = min(num_workers, num_envs)
@@ -571,7 +656,7 @@ class SubprocVectorYuHou00Env:
         self.conns, self.procs = [], []
         for w, idx in enumerate(self.split):
             a, b = ctx.Pipe()
-            p = ctx.Process(target=_worker, args=(b, len(idx), kwargs, seed + w), daemon=True)
+            p = ctx.Process(target=_worker, args=(b, len(idx), kwargs, seed + w, robots_per_env), daemon=True)
             p.start()
             self.conns.append(a)
             self.procs.append(p)
