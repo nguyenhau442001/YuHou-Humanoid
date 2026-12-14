@@ -402,3 +402,13 @@ Template:
 - **Dropped:** A planned right turn in `yuhou00_gait` (more plan code; the mirror is exact for a symmetric robot);
   references for sidestep and walk-while-turning (the policy learns them as residuals).
 - **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`, `humanoid_control/test/test_yuhou00_policy_io.py`
+
+## 2026-12-14 — Reference gait tabulated once for training workers
+- **Chose:** `yuhou00_rl_env.reference_table` tabulates the residual reference for every command mode (both turns,
+  71 strides) over an episode (36.5k entries, 3.8 MB, ~20 s in parallel) into `software/ai/runs/cache/`, keyed on
+  the gait, policy-I/O and URDF contents; worker processes preload it. The in-process cache is a bounded dict.
+- **Why:** Each worker spent ~90 s of CPU warming the cache on the gait's FK/IK after every (re)start, and its
+  misses stalled the lockstep rollout. Table and lazy values agree within 1e-6 rad (the gait's warm start).
+- **Dropped:** Leaving it lazy (every restart pays again); offloading training to the GPU (measured: the 100k-param
+  MLP updates in 143 ms on the CPU and 211 ms on MPS, inference 27 vs 268 ms; ~90 % of an iteration is simulation).
+- **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`

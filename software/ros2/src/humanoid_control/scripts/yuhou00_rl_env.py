@@ -618,10 +618,39 @@ class VectorYuHou00Env:
         self.pool.shutdown(wait=True)
 
 
-def _worker(conn, n, kwargs, seed, robots_per_env=1):
+def reference_table(steps, dt):
+    """Path of the reference gait tabulated for every command mode over an episode, built (in parallel) the first
+    time: workers preload it instead of each spending ~90 s of CPU on the gait's FK/IK. Keyed on the gait,
+    policy I/O and URDF contents, so a changed gait builds a new table."""
+    import hashlib
+    from concurrent.futures import ProcessPoolExecutor
+    h = hashlib.sha1()
+    for f in (Path(gait.__file__), Path(io.__file__), Path(gait.URDF)):
+        h.update(f.read_bytes())
+    h.update(f"{steps} {dt}".encode())
+    path = REPO / "software" / "ai" / "runs" / "cache" / f"reference_{h.hexdigest()[:12]}.npz"
+    if not path.exists():
+        modes = io.reference_modes()
+        with ProcessPoolExecutor() as pool:
+            rows = list(pool.map(io.reference_rows, modes, [steps] * len(modes), [dt] * len(modes)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, modes=np.array([str(m) for m in modes]), base=np.stack([r[0] for r in rows]),
+                 roll=np.stack([r[1] for r in rows]), dt=dt)
+    return path
+
+
+def _load_reference_table(path):
+    t = np.load(path)
+    modes = [m if m.startswith("turn") else float(m) for m in t["modes"]]
+    io.preload_reference(modes, float(t["dt"]), t["base"], t["roll"])
+
+
+def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
     """Process hosting n robots, robots_per_env to a scene; answers ("reset" | "step", actions) with stacked
     results, robot by robot."""
     np.random.seed(seed)
+    if table:
+        _load_reference_table(table)
     if robots_per_env > 1:
         scenes = [YuHou00Scene(len(c), **kwargs) for c in np.array_split(np.arange(n), -(-n // robots_per_env))]
         envs = [e for sc in scenes for e in sc.envs]
@@ -678,15 +707,16 @@ class SubprocVectorYuHou00Env:
         import multiprocessing as mp
         ctx = mp.get_context("spawn")
         num_workers = min(num_workers, num_envs)
+        probe = YuHou00Env(**{k: v for k, v in kwargs.items() if k != "model"})
+        table = reference_table(probe.max_episode_steps, probe.control_dt) if probe.use_residual else None
         self.split = np.array_split(np.arange(num_envs), num_workers)
         self.conns, self.procs = [], []
         for w, idx in enumerate(self.split):
             a, b = ctx.Pipe()
-            p = ctx.Process(target=_worker, args=(b, len(idx), kwargs, seed + w, robots_per_env), daemon=True)
+            p = ctx.Process(target=_worker, args=(b, len(idx), kwargs, seed + w, robots_per_env, table), daemon=True)
             p.start()
             self.conns.append(a)
             self.procs.append(p)
-        probe = YuHou00Env(**{k: v for k, v in kwargs.items() if k != "model"})
         self.num_envs, self.obs_dim, self.act_dim = num_envs, probe.obs_dim, probe.act_dim
 
     def reset(self):
