@@ -1,6 +1,6 @@
 # CLAUDE.md — Master Orchestration & Engineering Guide for Synapse_Humanoid
 
-This document instructs Claude Code on operating protocols, repository architecture, and the master-worker delegation mechanism to Google Gemini.
+This document instructs Claude Code on operating protocols and repository architecture.
 
 ---
 
@@ -22,36 +22,7 @@ You are **Claude**, operating as the **Master Architect & Lead Engineer** for th
 
 ---
 
-## 🤖 2. Master-Worker Orchestration: Claude (Master) ➔ Gemini (Specialist)
-
-The repository provides a project-scoped MCP server (`tools/gemini_mcp/gemini_mcp.py`) exposing Google Gemini.
-
-### Available Gemini MCP Tools:
-- `mcp__gemini__ask_gemini(prompt, model)`: Single-shot deep reasoning, mathematical derivations, algorithmic questions.
-- `mcp__gemini__gemini_chat(messages, model)`: Multi-turn iterative brainstorming and design exploration.
-- `mcp__gemini__gemini_review_files(files, prompt, model)`: Deep cross-file code review strictly sandboxed within the repository.
-
-### Delegation Rules:
-| Scenario | Action | Tool to Use |
-| :--- | :--- | :--- |
-| **Complex Math & Kinematics** | Delegate to Gemini for matrix calculus, quaternion algebra, or reward shaping. | `mcp__gemini__ask_gemini` |
-| **Pre-Commit Safety Audit** | Have Gemini review C++ Core or STM32 Firmware for race conditions and joint limit breaches. | `mcp__gemini__gemini_review_files` |
-| **Two-Strike Debugging Rule** | If a bug or test failure persists after 2 attempts, consult Gemini with logs instead of guessing. | `mcp__gemini__gemini_chat` |
-| **Large Log Synthesis** | Use Gemini's 1M–2M token context window to synthesize benchmark logs and training trends. | `mcp__gemini__gemini_review_files` |
-
-### Master-to-Worker Prompt Structure:
-When delegating tasks to Gemini, structure your prompts with 4 sections:
-```text
-[CONTEXT]: Robot YuHou-00 (20-DoF, 12 leg servos MG92B, 0.34 Nm limit, 200 Hz loop).
-[FILES / INPUT]: Specific file paths or code snippets.
-[PROBLEM]: Exact question or algorithmic hurdle to solve.
-[OUTPUT FORMAT]: Mathematical proof, concise code snippet, or prioritized risk list.
-```
-*Note: Always critique and verify Gemini's advice before applying it. You remain solely responsible for the code written.*
-
----
-
-## 📐 3. Key Technical Specifications
+## 📐 2. Key Technical Specifications
 
 ### Observation Space (64 dims):
 The single source is `OBS_64_NAMES` in `software/ros2/src/humanoid_control/scripts/yuhou00_policy_io.py`; training
@@ -72,7 +43,7 @@ and the robot node both import it. Every entry maps to a BOM sensor:
 
 ---
 
-## ⚙️ 4. Verification & Git Workflow (MANDATORY)
+## ⚙️ 3. Verification & Git Workflow (MANDATORY)
 
 **The human-in-the-loop rules in `AGENTS.md` §1 override everything below and above: plan first, one branch per
 task, diffs under ~200 lines, commit and push only after the owner approves the review package, decisions logged in `docs/DECISIONS.md`.**
@@ -106,7 +77,7 @@ task, diffs under ~200 lines, commit and push only after the owner approves the 
 
 ---
 
-## 🧰 5. External Tools (reviewed, pinned)
+## 🧰 4. External Tools (reviewed, pinned)
 
 - **MuJoCo MCP** (`.mcp.json` → `mujoco`, Rongxuan-Zhou/mujoco-mcp-server pinned to commit `ce9bed8`, run with
   `mcp<2` because the upstream server does not run on the MCP SDK 2.x). Load the CAD twin with
