@@ -371,3 +371,14 @@ Template:
   running past the command outweighed the tracking term it lost.
 - **Dropped:** Dropping the progress term (it helps the policy start walking from the reference's 0.65 V_REF).
 - **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
+
+## 2026-12-14 — Domain-randomization curriculum for RL (`--dr-curriculum`)
+- **Chose:** One level in [0, 1] scales every domain randomization toward nominal (floor friction, slope, drop and
+  tilt, payload, torque sag, terrain, obstacles, pushes, battery, backward commands, and `sim_realism`'s mass, CoM,
+  gains, friction, backlash, latency). The trainer raises it by 0.1 when fewer than 20 % of the episodes in the
+  last 20 iterations ended in a fall; the level is logged and kept in the checkpoint. Level 1 is the old behaviour.
+- **Why:** At full randomization the reference gait falls in 10/10 episodes (0/10 at level 0.3, 5/10 at 0.6), and
+  the policy resumed from the flat-floor stage still fell in ~85 % of its episodes after 400 iterations.
+- **Dropped:** Enabling the randomizations one at a time (more flags, same effect); a fixed schedule by iteration
+  (ignores whether the policy keeps up).
+- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,sim_realism,train_yuhou00_ppo}.py`, `software/ai/README.md`
