@@ -9,7 +9,6 @@ MuJoCo) and deployment (yuhou00_rl_node.py, on ROS 2). numpy only, no MuJoCo, no
 
 Anything here that is not a measurement is an estimate marked as such; the P0 bench replaces it.
 """
-import functools
 import math
 from dataclasses import dataclass, field
 
@@ -151,14 +150,42 @@ def mirror(q):
             for j in LEG_JOINTS}
 
 
-@functools.lru_cache(maxsize=65536)
+_REF = {}           # (t, mode) -> (leg commands, pelvis roll); training revisits the same 50 Hz times every episode
+
+
 def _reference(t, mode):
-    """Leg commands and planned pelvis roll at t. Cached: training revisits the same 50 Hz times every episode."""
-    q = gait.turn(t) if mode == "turn" else mirror(gait.turn(t)) if mode == "turn_r" else \
-        gait.walk_continuous(t, step_len=mode)
-    base = np.array([q[j] for j in LEG_JOINTS])
-    base.flags.writeable = False
-    return base, pelvis_roll(dict(zip(LEG_JOINTS, base)))
+    """Leg commands and planned pelvis roll at t, cached (preloaded from a table in training)."""
+    hit = _REF.get((t, mode))
+    if hit is None:
+        if len(_REF) >= 200_000:          # the robot node's times never repeat: keep the cache bounded
+            _REF.clear()
+        q = gait.turn(t) if mode == "turn" else mirror(gait.turn(t)) if mode == "turn_r" else \
+            gait.walk_continuous(t, step_len=mode)
+        base = np.array([q[j] for j in LEG_JOINTS])
+        base.flags.writeable = False
+        hit = _REF[(t, mode)] = (base, pelvis_roll(dict(zip(LEG_JOINTS, base))))
+    return hit
+
+
+def reference_modes():
+    """Every mode a command can select: both turns and each stride _gait_mode can return."""
+    lo, hi = round(-gait.STEP / 0.002), round(1.5 * gait.STEP / 0.002)
+    return ["turn", "turn_r"] + [k * 0.002 for k in range(lo, hi + 1)]
+
+
+def reference_rows(mode, steps, dt):
+    """The reference at steps x dt (rounded like reference()): leg commands (steps, 12) and pelvis roll (steps,)."""
+    rows = [_reference(round(float(i * dt), 6), mode) for i in range(steps)]
+    return np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
+
+
+def preload_reference(modes, dt, base, roll):
+    """Fill the cache from a table of reference_rows for each mode."""
+    for mode, b, r in zip(modes, base, roll):
+        for i in range(len(b)):
+            row = b[i].copy()
+            row.flags.writeable = False
+            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]))
 
 
 def reference(t, command, straight_line=False):
