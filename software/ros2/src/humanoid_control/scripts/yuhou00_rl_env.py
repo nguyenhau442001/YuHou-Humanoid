@@ -434,7 +434,9 @@ class YuHou00Env:
             r_lat_vel = float(np.exp(-(((v_base[1] - self.command[1]) / io.V_REF) ** 2) / 0.25))
             p_lateral_vel = 1.0 * r_lat_vel
         else:
-            p_lateral_vel = -0.20 * (v_base[1] / io.V_REF) ** 2
+            # bounded: the gait's own weight shift sways the pelvis ~3 V_REF sideways, and an unbounded square
+            # of a fall's ~0.3 m/s (-200 a step) made dying early pay more than the -5 termination
+            p_lateral_vel = -0.5 * (1.0 - np.exp(-(v_base[1] / (3.0 * io.V_REF)) ** 2))
 
         p_action_rate = -0.08 * np.sum((action - self.prev_action) ** 2)
         p_action_mag = -0.05 * np.sum(action ** 2)
@@ -525,3 +527,72 @@ class VectorYuHou00Env:
 
     def close(self):
         self.pool.shutdown(wait=True)
+
+
+def _worker(conn, n, kwargs, seed):
+    """Process hosting n environments; answers ("reset" | "step", actions) with stacked results."""
+    np.random.seed(seed)
+    _, xml = build_yuhou00_model()
+    envs = [YuHou00Env(model=mujoco.MjModel.from_xml_string(xml), **kwargs) for _ in range(n)]
+    ret, length = np.zeros(n), np.zeros(n, dtype=int)
+    while True:
+        cmd, data = conn.recv()
+        if cmd == "reset":
+            ret[:], length[:] = 0.0, 0
+            conn.send(np.stack([e.reset() for e in envs]))
+        elif cmd == "step":
+            out, episodes = [], []
+            for i, (e, a) in enumerate(zip(envs, data)):
+                o, r, te, tr, _ = e.step(a)
+                ret[i] += r
+                length[i] += 1
+                if te or tr:
+                    episodes.append((ret[i], length[i], te))
+                    ret[i], length[i] = 0.0, 0
+                    o = e.reset()
+                out.append((o, r, te, tr))
+            conn.send((np.stack([x[0] for x in out]), np.array([x[1] for x in out], np.float32),
+                       np.array([x[2] for x in out]), np.array([x[3] for x in out]), episodes))
+        else:
+            conn.close()
+            return
+
+
+class SubprocVectorYuHou00Env:
+    """num_envs environments spread over worker processes (no GIL: threads stall on the Python gait and
+    sensor code). step() auto-resets finished environments and returns finished episodes'
+    (return, length, terminated) as its info."""
+
+    def __init__(self, num_envs=16, num_workers=8, seed=0, **kwargs):
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        num_workers = min(num_workers, num_envs)
+        self.split = np.array_split(np.arange(num_envs), num_workers)
+        self.conns, self.procs = [], []
+        for w, idx in enumerate(self.split):
+            a, b = ctx.Pipe()
+            p = ctx.Process(target=_worker, args=(b, len(idx), kwargs, seed + w), daemon=True)
+            p.start()
+            self.conns.append(a)
+            self.procs.append(p)
+        probe = YuHou00Env(**{k: v for k, v in kwargs.items() if k != "model"})
+        self.num_envs, self.obs_dim, self.act_dim = num_envs, probe.obs_dim, probe.act_dim
+
+    def reset(self):
+        for c in self.conns:
+            c.send(("reset", None))
+        return np.concatenate([c.recv() for c in self.conns])
+
+    def step(self, actions):
+        for c, idx in zip(self.conns, self.split):
+            c.send(("step", actions[idx]))
+        res = [c.recv() for c in self.conns]
+        return (np.concatenate([r[0] for r in res]), np.concatenate([r[1] for r in res]),
+                np.concatenate([r[2] for r in res]), np.concatenate([r[3] for r in res]),
+                [ep for r in res for ep in r[4]])
+
+    def close(self):
+        for c in self.conns:
+            c.send(("close", None))
+        for p in self.procs:
+            p.join(timeout=5)

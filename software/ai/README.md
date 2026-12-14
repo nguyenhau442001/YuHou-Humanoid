@@ -13,9 +13,13 @@ same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 > checks they match step for step). The INA226 and NTC inputs come from servo torque, FSR and ToF from MuJoCo
 > contacts and rays, and commands are in units of the reference gait's speed (about 9 mm/s). To retrain:
 >
+> Training runs the envs in worker processes (`--workers`, default 8) and writes `runs/<tag>/ckpt_latest.pt`,
+> `policy_latest.onnx` (observation normalizer included) and `train_log.csv` every `--save-interval` iterations;
+> `--resume-checkpoint runs/<tag>/ckpt_latest.pt` continues a run, optimizer and normalizer included.
+>
 > ```bash
-> python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch perceptive_titan --residual --domain-rand \
->     --iterations 500 --version-tag v17.0_cad --activate
+> python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch mlp --perception --residual --straight-line \
+>     --cpu --num-envs 64 --workers 9 --constant-lr --iterations 1000000 --version-tag s1_flat_straight
 > ros2 launch humanoid_description yuhou00_mujoco.launch.py      # then: ros2 run humanoid_control yuhou00_rl_node.py
 > ```
 

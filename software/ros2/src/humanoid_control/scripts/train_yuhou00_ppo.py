@@ -15,6 +15,8 @@ Usage:
         --version-tag v2.0_deep_500iter
 """
 import argparse
+import copy
+import csv
 import os
 from pathlib import Path
 import sys
@@ -770,20 +772,45 @@ def compute_gae(rewards, values, dones, next_value, gamma=0.99, lam=0.95):
     return advantages, returns
 
 
-def export_policy_onnx(model, save_path):
-    """Export the actor policy network to ONNX format."""
+class ObsNorm(nn.Module):
+    """Running mean / std of the raw observation; the exported ONNX applies it, so the node still feeds raw obs."""
+
+    def __init__(self, dim, clip=5.0):
+        super().__init__()
+        self.register_buffer("mean", torch.zeros(dim))
+        self.register_buffer("var", torch.ones(dim))
+        self.register_buffer("count", torch.tensor(1e-4))
+        self.clip = clip
+
+    @torch.no_grad()
+    def update(self, x):
+        b_mean, b_var, n = x.mean(0), x.var(0, unbiased=False), x.shape[0]
+        tot = self.count + n
+        delta = b_mean - self.mean
+        self.mean += delta * n / tot
+        self.var = (self.var * self.count + b_var * n + delta ** 2 * self.count * n / tot) / tot
+        self.count = tot
+
+    def forward(self, x):
+        return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
+
+
+def export_policy_onnx(model, save_path, obs_norm=None):
+    """Export the actor policy network (behind the observation normalizer, if any) to ONNX format."""
     save_path = Path(save_path)
     save_path.parent.mkdir(parents=True, exist_ok=True)
 
     class ActorWrapper(nn.Module):
-        def __init__(self, actor_mean):
+        def __init__(self, actor_mean, norm):
             super().__init__()
             self.actor = actor_mean
+            self.norm = norm if norm is not None else nn.Identity()
 
         def forward(self, obs):
-            return self.actor(obs)
+            return self.actor(self.norm(obs))
 
-    wrapper = ActorWrapper(model.actor_mean).cpu().eval()
+    wrapper = ActorWrapper(copy.deepcopy(model.actor_mean).cpu(),
+                           copy.deepcopy(obs_norm).cpu() if obs_norm is not None else None).eval()
     dummy_input = torch.zeros(1, model.obs_dim, dtype=torch.float32)
 
     torch.onnx.export(
@@ -812,8 +839,10 @@ def train(args):
         args.perception = True
         args.use_phase = True
 
-    vec_env = env_mod.VectorYuHou00Env(
+    vec_cls = env_mod.SubprocVectorYuHou00Env if args.workers > 0 else env_mod.VectorYuHou00Env
+    vec_env = vec_cls(
         num_envs=num_envs,
+        **({"num_workers": args.workers} if args.workers > 0 else {}),
         domain_rand=args.domain_rand,
         perturb_prob=args.perturb_prob if args.domain_rand else 0.0,
         use_residual=args.residual,
@@ -865,12 +894,15 @@ def train(args):
     else:
         policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim).to(device)
 
-    # Resume from existing checkpoint if specified
+    # Resume from existing checkpoint if specified (weights only, or a full ckpt_*.pt with optimizer and obs norm)
+    full_ckpt = None
     if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists():
         ckpt_path = Path(args.resume_checkpoint)
         print(f"[*] Resuming weights from checkpoint: {ckpt_path.name}")
         try:
             ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
+            full_ckpt = ckpt if "policy" in ckpt else None
+            ckpt = full_ckpt["policy"] if full_ckpt else ckpt
             state_dict = policy.state_dict()
             matched = 0
             for k, v in ckpt.items():
@@ -907,7 +939,27 @@ def train(args):
 
     effective_lr = 8e-5 if args.arch == "transformer" and args.lr == 2e-4 else args.lr
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.iterations, eta_min=1e-5)
+    scheduler = None if args.constant_lr else torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=args.iterations, eta_min=1e-5)
+    obs_norm = ObsNorm(obs_dim).to(device)
+    start_iter, total_steps = 1, 0
+    if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists() and full_ckpt:
+        obs_norm.load_state_dict(full_ckpt["obs_norm"])
+        optimizer.load_state_dict(full_ckpt["optimizer"])
+        for g in optimizer.param_groups:
+            g["lr"] = effective_lr
+        start_iter, total_steps = full_ckpt["iteration"] + 1, full_ckpt["total_steps"]
+        print(f"[*] Resumed optimizer + obs normalizer at iteration {start_iter - 1}")
+    run_dir = REPO / "software" / "ai" / "runs" / args.version_tag
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / "train_log.csv"
+    new_log = not log_path.exists()
+    log_file = open(log_path, "a", newline="")
+    log = csv.writer(log_file)
+    if new_log:
+        log.writerow(["iter", "steps", "wall_s", "mean_rew", "ep_return", "ep_len", "fall_rate", "episodes",
+                      "sps", "clip_frac", "action_std", "lr"])
+    episodes = []
 
     # Rollout storage
     obs_buf = torch.zeros((rollout_len, num_envs, obs_dim), device=device)
@@ -917,9 +969,10 @@ def train(args):
     done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=device)
     val_buf = torch.zeros((rollout_len, num_envs), device=device)
 
-    current_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=device)
+    raw_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=device)
+    obs_norm.update(raw_obs)
+    current_obs = obs_norm(raw_obs)
     start_time = time.time()
-    total_steps = 0
 
     print("=" * 80)
     print(f"  MODEL ARCHITECTURE:  {policy.arch_name.upper()} ({total_params:,} total params, {actor_params:,} actor)")
@@ -929,7 +982,7 @@ def train(args):
     print(f"  VERSION TAG:         {args.version_tag}")
     print("=" * 80)
 
-    for iteration in range(1, args.iterations + 1):
+    for iteration in range(start_iter, args.iterations + 1):
         iter_start = time.time()
 
         # 1. Collect Rollout
@@ -947,12 +1000,16 @@ def train(args):
 
             # Step physical environments
             act_np = action.cpu().numpy()
-            next_obs_np, rewards_np, term_np, trunc_np, _ = vec_env.step(act_np)
+            next_obs_np, rewards_np, term_np, trunc_np, infos = vec_env.step(act_np)
+            if args.workers > 0:
+                episodes.extend(infos)
             dones_np = term_np | trunc_np
 
             rew_buf[step] = torch.tensor(rewards_np, dtype=torch.float32, device=device)
             done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=device)
-            current_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=device)
+            raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=device)
+            obs_norm.update(raw_obs)
+            current_obs = obs_norm(raw_obs)
 
         # 2. Compute Advantages with GAE
         with torch.no_grad():
@@ -1015,20 +1072,39 @@ def train(args):
                 nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
                 optimizer.step()
 
-        scheduler.step()
+        if scheduler is not None:
+            scheduler.step()
 
         iter_dt = time.time() - iter_start
         sps = batch_size / iter_dt
         avg_rew = rew_buf.mean().item()
+        ep = np.array(episodes, dtype=float).reshape(-1, 3)
+        episodes = []
+        log.writerow([iteration, total_steps, round(time.time() - start_time, 1), round(avg_rew, 4),
+                      round(ep[:, 0].mean(), 3) if len(ep) else "", round(ep[:, 1].mean(), 1) if len(ep) else "",
+                      round(ep[:, 2].mean(), 3) if len(ep) else "", len(ep), round(sps), round(np.mean(clip_fracs), 4),
+                      round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
+                      optimizer.param_groups[0]["lr"]])
+        log_file.flush()
+        if iteration % args.save_interval == 0 or iteration == args.iterations:
+            ckpt = {"policy": policy.state_dict(), "optimizer": optimizer.state_dict(),
+                    "obs_norm": obs_norm.state_dict(), "iteration": iteration, "total_steps": total_steps,
+                    "args": vars(args)}
+            torch.save(ckpt, run_dir / "ckpt_latest.pt")
+            if iteration % (args.save_interval * 10) == 0:
+                torch.save(ckpt, run_dir / f"ckpt_{iteration:06d}.pt")
+            export_policy_onnx(policy, run_dir / "policy_latest.onnx", obs_norm)
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
                   f"Avg Reward: {avg_rew:6.2f} | "
                   f"SPS: {sps:6.0f} | "
                   f"Clip Frac: {np.mean(clip_fracs):.3f} | "
+                  f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
     vec_env.close()
+    log_file.close()
 
     # Determine Versioned File Paths
     version = args.version_tag
@@ -1038,7 +1114,7 @@ def train(args):
 
     # Export Model
     policy = policy.cpu()
-    export_policy_onnx(policy, versioned_onnx_path)
+    export_policy_onnx(policy, versioned_onnx_path, obs_norm.cpu())
     torch.save(policy.state_dict(), torch_path)
     print(f"Torch model saved to: {torch_path}")
 
@@ -1103,6 +1179,11 @@ def parse_args():
     parser.add_argument("--activate", action="store_true", help="Immediately activate the exported model")
     parser.add_argument("--log-interval", type=int, default=25, help="Log interval in iterations")
     parser.add_argument("--cpu", action="store_true", help="Force CPU training instead of MPS")
+    parser.add_argument("--workers", type=int, default=8,
+                        help="Environment worker processes (0: the old thread pool)")
+    parser.add_argument("--save-interval", type=int, default=20,
+                        help="Write runs/<version-tag>/ckpt_latest.pt and policy_latest.onnx every N iterations")
+    parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
     return parser.parse_args()
 
 

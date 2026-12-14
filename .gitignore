@@ -83,3 +83,6 @@ tools/gemini_mcp/.env
 # uv environment (pyproject.toml + uv.lock)
 .venv/
 demo_wave.mp4
+
+# RL training runs (checkpoints, logs)
+software/ai/runs/
