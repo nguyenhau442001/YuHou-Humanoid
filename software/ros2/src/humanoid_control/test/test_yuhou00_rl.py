@@ -259,3 +259,36 @@ def test_subproc_env_reports_time_limit_obs(check_prerequisites):
         assert not np.array_equal(info["final_obs"][0], obs[0])       # obs is already the next episode's start
     finally:
         vec.close()
+
+
+def test_ppo_update_stale_matches_fresh_batch():
+    """--gpu-learner's decoupled PPO is plain PPO when the batch comes from the current weights."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou00_ppo import MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou00_ppo not importable")
+    import argparse
+    import copy
+
+    args = argparse.Namespace(ppo_epochs=2, minibatch_size=32, clip_coef=0.2, ent_coef=0.0, vf_coef=0.5,
+                              max_grad_norm=0.5)
+    torch.manual_seed(0)
+    net = MLPActorCritic(obs_dim=64, act_dim=12)
+    obs = torch.randn(128, 64)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    batch = (obs, act, logp, torch.randn(128), torch.randn(128))
+    results = []
+    for stale in (False, True):
+        n = copy.deepcopy(net)
+        torch.manual_seed(1)
+        clip = ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-3), None, batch, args, stale=stale)
+        results.append((clip, torch.nn.utils.parameters_to_vector(n.parameters())))
+    assert len(results[0][0]) == 2 * 128 // 32
+    assert torch.allclose(results[0][1], results[1][1], atol=1e-5)
+    if torch.backends.mps.is_available():     # the --gpu-learner path: the same update on the Metal GPU
+        n = copy.deepcopy(net).to("mps")
+        ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-3), None, tuple(t.to("mps") for t in batch), args,
+                   stale=True)
+        assert next(n.parameters()).device.type == "mps"
