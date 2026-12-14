@@ -337,3 +337,16 @@ Template:
   (31 used): 1.5e-7 rad. The demo walk and the drive check are unchanged (363 mm, +61.6 deg; +59 mm, not fallen).
 - **Files:** `hardware/mechanical/body.py`, `skin.py`, `gen_manual.py`, `yuhou00_gait.py`, regenerated URDF, elbow
   meshes, MJCF, servo loads, docs
+
+## 2026-12-14 — RL training on the CAD twin: process workers, cached reference gait, bounded lateral penalty
+- **Chose:** `SubprocVectorYuHou00Env` (environments in worker processes), an LRU cache on the reference gait
+  (`yuhou00_policy_io._reference`, keyed on the 50 Hz time and the gait mode), a running observation normalizer that
+  the ONNX export carries (the node still feeds raw obs), checkpoints every 20 iterations in `software/ai/runs/<tag>/`
+  with a CSV log (episode length, fall rate), and a lateral-velocity penalty bounded to [-0.5, 0].
+- **Why:** The thread pool ran 16 envs at ~250 steps/s, slower than one env: the Python gait FK/IK (~90 % of a step)
+  holds the GIL. Cache + processes: ~8.5k steps/s on the M4. The unbounded `-(v_y / 9 mm/s)²` cost ~-200 a step in a
+  fall against a -5 termination, so dying early paid; the velocity command (~0.009 in obs) was invisible unscaled.
+- **Dropped:** Rescaling the command inside `obs64` (changes the robot node's contract); Genesis/MJX batching (the gait
+  and sensors are Python, not the physics); keeping the Gemini MCP (removed, not needed).
+- **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env,yuhou00_policy_io}.py`, `.gitignore`,
+  `.mcp.json`, `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `software/ai/README.md`

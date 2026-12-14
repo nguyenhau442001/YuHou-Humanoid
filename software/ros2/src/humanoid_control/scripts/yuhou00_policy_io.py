@@ -9,6 +9,7 @@ MuJoCo) and deployment (yuhou00_rl_node.py, on ROS 2). numpy only, no MuJoCo, no
 
 Anything here that is not a measurement is an estimate marked as such; the P0 bench replaces it.
 """
+import functools
 import math
 from dataclasses import dataclass, field
 
@@ -133,17 +134,29 @@ def obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, arm_q, prev_leg_action, comma
 
 
 # ------------------------------------------------------------------ actions
-def reference(t, command, straight_line=False):
-    """Leg joint commands of the reference gait (yuhou00_gait, planned on the CAD robot) for the residual policy."""
+def _gait_mode(command, straight_line):
+    """Which reference the command selects: "turn", "walk", or (straight_line) the stride in m."""
     vx, _, wz = (float(c) for c in command)
     if abs(wz) > 0.5 * W_REF and abs(vx) < 0.25 * V_REF:   # the reference gait only turns left
-        q = gait.turn(t)
-    elif straight_line:                              # stride from the commanded speed, 2 mm steps, CAD reach
-        stride = round(float(np.clip(vx * gait.T_STEP, -gait.STEP, 1.5 * gait.STEP)) / 0.002) * 0.002
-        q = gait.walk_continuous(t, step_len=stride)
-    else:
-        q = gait.walk_continuous(t)
-    return np.array([q[j] for j in LEG_JOINTS])
+        return "turn"
+    if straight_line:                                # stride from the commanded speed, 2 mm steps, CAD reach
+        return round(float(np.clip(vx * gait.T_STEP, -gait.STEP, 1.5 * gait.STEP)) / 0.002) * 0.002
+    return "walk"
+
+
+@functools.lru_cache(maxsize=65536)
+def _reference(t, mode):
+    """Leg commands and planned pelvis roll at t. Cached: training revisits the same 50 Hz times every episode."""
+    q = gait.turn(t) if mode == "turn" else gait.walk_continuous(t) if mode == "walk" else \
+        gait.walk_continuous(t, step_len=mode)
+    base = np.array([q[j] for j in LEG_JOINTS])
+    base.flags.writeable = False
+    return base, pelvis_roll(dict(zip(LEG_JOINTS, base)))
+
+
+def reference(t, command, straight_line=False):
+    """Leg joint commands of the reference gait (yuhou00_gait, planned on the CAD robot) for the residual policy."""
+    return _reference(round(float(t), 6), _gait_mode(command, straight_line))[0].copy()
 
 
 def pelvis_roll(q):
@@ -187,8 +200,8 @@ class ActionMap:
             a = self.filtered
         q = self.q_nominal.copy()
         if self.residual:
-            base = reference(t, self.gait_command(command), self.straight_line)
-            self.ref_roll = pelvis_roll(dict(zip(LEG_JOINTS, base)))
+            mode = _gait_mode(self.gait_command(command), self.straight_line)
+            base, self.ref_roll = _reference(round(float(t), 6), mode)
         else:
             base = q[self.idx["leg"]]
         leg = base + a[:12] * self.scale
