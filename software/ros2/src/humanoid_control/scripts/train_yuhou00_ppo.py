@@ -872,6 +872,7 @@ def train(args):
     device = torch.device(device_str)
     # --gpu-learner: simulation and policy inference stay on the CPU, the PPO update runs on the GPU in a thread,
     # overlapped with the next rollout (the rollout uses the weights one update old; PPO's ratio clip covers it)
+    args.gpu_learner = args.gpu_learner and device.type != "cpu"     # default on whenever a GPU is there
     rollout_dev = torch.device("cpu") if args.gpu_learner else device
     print(f"[*] Training YuHou-00 PPO Locomotion Policy on: {device_str.upper()}"
           + (" (async learner, rollout on CPU)" if args.gpu_learner else ""))
@@ -1209,8 +1210,9 @@ def parse_args():
     parser.add_argument("--activate", action="store_true", help="Immediately activate the exported model")
     parser.add_argument("--log-interval", type=int, default=25, help="Log interval in iterations")
     parser.add_argument("--cpu", action="store_true", help="Force CPU training instead of MPS")
-    parser.add_argument("--gpu-learner", action="store_true",
-                        help="Run the PPO update on the GPU (MPS) in a thread while the CPU simulates the next rollout")
+    parser.add_argument("--gpu-learner", action=argparse.BooleanOptionalAction, default=True,
+                        help="PPO update on the GPU (MPS) in a thread while the CPU simulates the next rollout "
+                             "(default on; --no-gpu-learner: everything on MPS in lockstep; --cpu: all on the CPU)")
     parser.add_argument("--workers", type=int, default=8,
                         help="Environment worker processes (0: the old thread pool)")
     parser.add_argument("--robots-per-env", type=int, default=1,
