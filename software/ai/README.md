@@ -20,8 +20,9 @@ same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 > the M4 it is not faster: the per-robot Python, not the physics, is the cost).
 > `--domain-rand --dr-curriculum --dr-start 0.2` ramps every randomization from nominal to full as the fall rate
 > drops below 20 % (`dr_level` column in `train_log.csv`).
-> `--gpu-learner` puts the CPU and the GPU to work together: the workers simulate the next rollout on the CPU while
-> the PPO update runs on MPS (decoupled PPO for the one-update-old batch; ~12 % more steps/s on the M4).
+> By default (`--gpu-learner`, off with `--cpu`) the CPU and the GPU work together: the workers simulate the next
+> rollout on the CPU while the PPO update runs on MPS (decoupled PPO for the one-update-old batch; ~12 % more
+> steps/s on the M4).
 >
 > ```bash
 > python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch mlp --perception --residual --straight-line \

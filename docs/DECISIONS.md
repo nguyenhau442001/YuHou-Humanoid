@@ -435,3 +435,5 @@ Template:
 - **Dropped:** Simulating on the GPU (Genesis Metal is slower than MuJoCo CPU on the M4, see the 2026-12-13 bench,
   and the env logic is per-robot Python); policy inference on MPS (268 vs 27 ms per rollout).
 - **Files:** `humanoid_control/scripts/train_yuhou00_ppo.py`, `test/test_yuhou00_rl.py`
+- **Default:** on whenever MPS is available (`--no-gpu-learner` for the old lockstep MPS loop, `--cpu` for all-CPU), so
+  every training run uses both the CPU and the GPU unless asked otherwise.
