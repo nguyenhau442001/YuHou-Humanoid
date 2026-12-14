@@ -636,17 +636,19 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1):
                     k += len(sc.envs)
             else:
                 res = [e.step(a) for e, a in zip(envs, data)]
-            out, episodes = [], []
+            out, episodes, finals = [], [], {}
             for i, (e, (o, r, te, tr, _)) in enumerate(zip(envs, res)):
                 ret[i] += r
                 length[i] += 1
                 if te or tr:
                     episodes.append((ret[i], length[i], te))
                     ret[i], length[i] = 0.0, 0
+                    if not te:
+                        finals[i] = o          # cut by the time limit: the trainer bootstraps from it
                     o = e.reset()
                 out.append((o, r, te, tr))
             conn.send((np.stack([x[0] for x in out]), np.array([x[1] for x in out], np.float32),
-                       np.array([x[2] for x in out]), np.array([x[3] for x in out]), episodes))
+                       np.array([x[2] for x in out]), np.array([x[3] for x in out]), episodes, finals))
         else:
             conn.close()
             return
@@ -655,7 +657,8 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1):
 class SubprocVectorYuHou00Env:
     """num_envs robots spread over worker processes, robots_per_env of them to a MuJoCo scene (processes, not
     threads: threads stall on the Python gait and sensor code). Every robot's experience lands in one batch.
-    step() auto-resets finished robots and returns finished episodes' (return, length, terminated) as its info."""
+    step() auto-resets finished robots; its info holds the finished episodes' (return, length, terminated) and the
+    last observation of each robot cut by the time limit (final_obs: index -> obs), to bootstrap its value."""
 
     def __init__(self, num_envs=16, num_workers=8, seed=0, robots_per_env=1, **kwargs):
         import multiprocessing as mp
@@ -686,9 +689,10 @@ class SubprocVectorYuHou00Env:
         for c, idx in zip(self.conns, self.split):
             c.send(("step", actions[idx]))
         res = [c.recv() for c in self.conns]
+        info = {"episodes": [ep for r in res for ep in r[4]],
+                "final_obs": {int(idx[i]): o for r, idx in zip(res, self.split) for i, o in r[5].items()}}
         return (np.concatenate([r[0] for r in res]), np.concatenate([r[1] for r in res]),
-                np.concatenate([r[2] for r in res]), np.concatenate([r[3] for r in res]),
-                [ep for r in res for ep in r[4]])
+                np.concatenate([r[2] for r in res]), np.concatenate([r[3] for r in res]), info)
 
     def close(self):
         for c in self.conns:
