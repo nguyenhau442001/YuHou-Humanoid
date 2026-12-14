@@ -209,6 +209,7 @@ class YuHou00Env:
 
         # Runtime states
         self.step_count = 0
+        self.v_avg = np.zeros(3)
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         self.command = np.array([io.V_REF, 0.0, 0.0], dtype=np.float64)
 
@@ -318,6 +319,7 @@ class YuHou00Env:
             self.real.reset(self.model, q, len(LEG_JOINTS))
 
         self.step_count = 0
+        self.v_avg = np.zeros(3)     # vx, vy, wz (base frame) averaged over about one step
         self.action_map.reset()
         self.camera.reset()
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
@@ -469,22 +471,29 @@ class YuHou00Env:
         v_world = self.data.qvel[self.va:self.va + 3]
         v_base = r_mat.T @ v_world
         omega_base = r_mat.T @ self.data.qvel[self.va + 3:self.va + 6]
+        # Tracking scores the velocity averaged over about one step (time constant T_STEP): the quasi-static gait's
+        # pelvis surges and stops within each step, so the instantaneous speed says little about the walk
+        self.v_avg += (np.array([v_base[0], v_base[1], omega_base[2]]) - self.v_avg) * \
+            min(1.0, self.control_dt / gait.T_STEP)
+        vx_avg, vy_avg, wz_avg = self.v_avg
 
         # Speeds are scored in units of the reference gait's own speed and turn rate (io.V_REF, io.W_REF):
         # the CAD robot walks quasi-statically, about 9 mm/s.
         # 1. Forward/Backward velocity tracking with directional progress bonus
         cmd_vx = float(self.command[0])
-        r_vel_tracking = float(np.exp(-(((v_base[0] - cmd_vx) / io.V_REF) ** 2) / 0.25))
+        # kernels 1 V_REF / 1 W_REF wide: at 0.5 wide a wrong-way turn and a slightly-less-wrong one both scored
+        # ~0.02, leaving no gradient toward the command
+        r_vel_tracking = float(np.exp(-((vx_avg - cmd_vx) / io.V_REF) ** 2))
         if abs(cmd_vx) > 0.2 * io.V_REF:
             direction_sign = np.sign(cmd_vx)
-            progress = (v_base[0] * direction_sign) / abs(cmd_vx)
+            progress = (vx_avg * direction_sign) / abs(cmd_vx)
             r_vel_forward = float(np.clip(progress, -0.5, 1.0))   # 1.5 paid overshoot: policy ran 1.6x the command
         else:
-            r_vel_forward = float(-abs(v_base[0]) / io.V_REF)
+            r_vel_forward = float(-abs(vx_avg) / io.V_REF)
         r_lin_vel = 2.5 * r_vel_tracking + 1.2 * r_vel_forward
 
         # 2. Angular yaw rate tracking
-        r_ang_vel = np.exp(-(((omega_base[2] - self.command[2]) / io.W_REF) ** 2) / 0.25)
+        r_ang_vel = np.exp(-((wz_avg - self.command[2]) / io.W_REF) ** 2)
 
         # 3. Upright posture reward & adaptive roll/pitch lean (Direction 2)
         theta_roll = float(np.arctan2(r_mat[2, 1], r_mat[2, 2]))
@@ -520,7 +529,7 @@ class YuHou00Env:
 
         # 6. Lateral velocity handling (allow side-strafing if commanded)
         if abs(self.command[1]) > 0.2 * io.V_REF:
-            r_lat_vel = float(np.exp(-(((v_base[1] - self.command[1]) / io.V_REF) ** 2) / 0.25))
+            r_lat_vel = float(np.exp(-((vy_avg - self.command[1]) / io.V_REF) ** 2))
             p_lateral_vel = 1.0 * r_lat_vel
         else:
             # bounded: the gait's own weight shift sways the pelvis ~3 V_REF sideways, and an unbounded square

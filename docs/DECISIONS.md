@@ -412,3 +412,13 @@ Template:
 - **Dropped:** Leaving it lazy (every restart pays again); offloading training to the GPU (measured: the 100k-param
   MLP updates in 143 ms on the CPU and 211 ms on MPS, inference 27 vs 268 ms; ~90 % of an iteration is simulation).
 - **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`
+
+## 2026-12-14 — RL velocity tracking on the step-averaged velocity, kernels one reference speed wide
+- **Chose:** vx, vy and yaw-rate tracking (and forward progress) score an exponential average of the base-frame
+  velocity with time constant T_STEP, through kernels `exp(-(err / V_REF)²)` / `exp(-(err / W_REF)²)`
+  (were `/ 0.25` on the instantaneous velocity).
+- **Why:** On the quasi-static gait the instantaneous yaw rate swings with std 3.2 W_REF around a mean of 0.9, so the
+  old reward scored a correct left turn 0.21 against 0.13 for a wrong-way command; now 0.82 against 0.18. After 200
+  omnidirectional iterations the policy still turned left on a right-turn command and fell walking backward.
+- **Dropped:** A wider kernel on the instantaneous velocity (still noise-dominated).
+- **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
