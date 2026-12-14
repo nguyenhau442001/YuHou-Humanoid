@@ -461,7 +461,7 @@ class YuHou00Env:
         if abs(cmd_vx) > 0.2 * io.V_REF:
             direction_sign = np.sign(cmd_vx)
             progress = (v_base[0] * direction_sign) / abs(cmd_vx)
-            r_vel_forward = float(np.clip(progress, -0.5, 1.5))
+            r_vel_forward = float(np.clip(progress, -0.5, 1.0))   # 1.5 paid overshoot: policy ran 1.6x the command
         else:
             r_vel_forward = float(-abs(v_base[0]) / io.V_REF)
         r_lin_vel = 2.5 * r_vel_tracking + 1.2 * r_vel_forward
