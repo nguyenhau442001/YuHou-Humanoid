@@ -244,3 +244,18 @@ def test_scene_robots_are_independent(check_prerequisites):
     scene.envs[0].reset()
     assert all(np.array_equal(q, scene.data.qpos[e.qa:e.qa + 7]) for q, e in zip(others, scene.envs[1:]))
     assert scene.envs[0].step_count == 0 and scene.envs[1].step_count == 25
+
+
+def test_subproc_env_reports_time_limit_obs(check_prerequisites):
+    """Robots cut by the time limit come back with their last observation (to bootstrap), fallen ones do not."""
+    vec = env_mod.SubprocVectorYuHou00Env(num_envs=2, num_workers=2, max_episode_steps=3, use_residual=True,
+                                          use_perception=True, straight_line=True)
+    try:
+        vec.reset()
+        for _ in range(3):
+            obs, _, term, trunc, info = vec.step(np.zeros((2, vec.act_dim)))
+        assert trunc.all() and not term.any() and len(info["episodes"]) == 2
+        assert sorted(info["final_obs"]) == [0, 1]
+        assert not np.array_equal(info["final_obs"][0], obs[0])       # obs is already the next episode's start
+    finally:
+        vec.close()

@@ -1010,11 +1010,16 @@ def train(args):
             # Step physical environments
             act_np = action.cpu().numpy()
             next_obs_np, rewards_np, term_np, trunc_np, infos = vec_env.step(act_np)
-            if args.workers > 0:
-                episodes.extend(infos)
             dones_np = term_np | trunc_np
-
             rew_buf[step] = torch.tensor(rewards_np, dtype=torch.float32, device=device)
+            if args.workers > 0:
+                episodes.extend(infos["episodes"])
+                if infos["final_obs"]:          # time limit, not a fall: the episode would go on, bootstrap V
+                    idx = list(infos["final_obs"])
+                    fin = torch.tensor(np.stack([infos["final_obs"][i] for i in idx]), dtype=torch.float32,
+                                       device=device)
+                    with torch.no_grad():
+                        rew_buf[step, idx] += args.gamma * policy.get_value(obs_norm(fin))
             done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=device)
             raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=device)
             obs_norm.update(raw_obs)

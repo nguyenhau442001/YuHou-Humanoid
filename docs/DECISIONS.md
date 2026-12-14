@@ -382,3 +382,11 @@ Template:
 - **Dropped:** Enabling the randomizations one at a time (more flags, same effect); a fixed schedule by iteration
   (ignores whether the policy keeps up).
 - **Files:** `humanoid_control/scripts/{yuhou00_rl_env,sim_realism,train_yuhou00_ppo}.py`, `software/ai/README.md`
+
+## 2026-12-14 — PPO bootstraps the value of episodes cut by the time limit
+- **Chose:** The worker processes return the last observation of each robot truncated at `max_episode_steps`; the
+  trainer adds γ·V(that observation) to its last reward, so GAE treats a time-out as "would have gone on".
+- **Why:** Truncation counted as a fall: the critic learned that step ~500 is worth nothing, which biases the
+  advantage of every late-episode step toward cautious, end-of-episode behaviour.
+- **Dropped:** Episodes long enough that the cut does not matter (500 steps at γ = 0.99 is only ~5 horizons).
+- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,train_yuhou00_ppo}.py`, `humanoid_control/test/test_yuhou00_rl.py`
