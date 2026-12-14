@@ -501,6 +501,8 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     a("")
     a("| Đại lượng | Giá trị |")
     a("| --- | --- |")
+    je = B.elbow_joint()
+    elb_out = max(p[1] for p in je.a_range(je.IP))       # outer face of the elbow idler plate
     rows = [("Chiều cao (sàn → đỉnh giá camera, chưa vỏ)", f"{top + H:.1f}"),
             ("Điểm hông H trên sàn", f"{H:.2f}"),
             ("Mặt dưới tấm hông P0 (= đỉnh đế gắn chân) trên H", f"{B.Z0:.2f}"),
@@ -511,7 +513,7 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
             ("Trục vai (pitch) trên H", f"{B.SH_Z:.2f} (y ±{B.SH_CT_Y:.1f} = mặt đầu servo)"),
             ("Trục roll vai / khuỷu trên H", f"{B.ROLL_Z:.2f} / {B.ELB_Z:.2f}"),
             ("Trục cổ (yaw) x / trục gật đầu trên H", f"{B.NECK_X:+.1f} / {B.HEAD_Z:.2f}"),
-            ("Bề rộng qua 2 khuỷu (ngoài ổ servo)", f"{2 * (B.ELB_CT_Y + 26.5):.1f}"),
+            ("Bề rộng qua 2 khuỷu (ngoài tấm idler)", f"{2 * elb_out:.1f}"),
             ("Chân: L1, L2, khoảng cách 2 chân", f"{LEG.L1:.0f}, {LEG.L2:.0f}, y ±{LEG.HIP_Y:.0f}")]
     for k, v in rows:
         a(f"| {k} | {v} |")

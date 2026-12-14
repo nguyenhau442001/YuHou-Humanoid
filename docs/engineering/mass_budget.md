@@ -9,7 +9,7 @@ Tables between `gen:` markers are written by `python docs/engineering/gen_docs.p
 them by hand; CI fails if they drift.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `1c9c2de99a32`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `310d553027cb`
 <!-- /gen:stamp -->
 
 ## Current configuration
@@ -17,11 +17,11 @@ Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_des
 <!-- gen:summary -->
 | Quantity | Value |
 | --- | ---: |
-| Total | **1736 g** |
+| Total | **1748 g** |
 | Height (floor to the top of the head) | 570 mm |
-| CoM above the floor (straight legs) | 257 mm |
+| CoM above the floor (straight legs) | 258 mm |
 | CoM x / y from the middle of the hip points | 0.6 / -0.1 mm |
-| Whole-body inertia about CoM (roll, pitch, yaw) | 47.45 / 44.86 / 3.39 ×10⁻³ kg·m² |
+| Whole-body inertia about CoM (roll, pitch, yaw) | 47.78 / 45.04 / 3.54 ×10⁻³ kg·m² |
 | LIPM time constant √(z/g) | 162 ms |
 <!-- /gen:summary -->
 
@@ -37,13 +37,13 @@ Mass figures that still appear in older documents describe robots that will not 
 <!-- gen:groups -->
 | Group | g | Share |
 | --- | ---: | ---: |
-| Servos (with horn and screw allowance) | 755.6 | 44% |
-| Printed frame | 748.9 | 43% |
+| Printed frame | 760.3 | 43% |
+| Servos (with horn and screw allowance) | 755.6 | 43% |
 | Electronics and sensors | 95.5 | 5% |
 | Battery 2S | 57.0 | 3% |
 | TPU soles | 47.3 | 3% |
 | Wiring | 30.0 | 2% |
-| Metal parts | 2.2 | 0% |
+| Metal parts | 2.7 | 0% |
 <!-- /gen:groups -->
 
 ## Per link
@@ -58,8 +58,8 @@ side mirrors left.
 | `neck_yaw_link` | 18.1 | -4.5 / -1.7 / -1.2 | 1,632 / 1,711 / 2,331 |
 | `head_pitch_link` | 30.9 | 16.3 / 0.0 / 17.2 | 12,333 / 14,134 / 15,405 |
 | `l_shoulder_pitch_link` | 19.4 | -3.3 / -2.4 / -16.5 | 2,830 / 3,057 / 2,108 |
-| `l_shoulder_roll_link` | 23.8 | 6.0 / 2.5 / -52.5 | 9,993 / 10,678 / 2,952 |
-| `l_elbow_link` | 8.7 | 0.1 / 0.0 / -46.4 | 6,792 / 6,958 / 265 |
+| `l_shoulder_roll_link` | 24.1 | 6.0 / 2.6 / -52.5 | 10,092 / 10,737 / 3,021 |
+| `l_elbow_link` | 14.4 | 0.0 / 0.0 / -39.1 | 11,826 / 9,320 / 3,073 |
 | `l_hip_yaw_link` | 18.8 | 5.2 / 0.0 / 19.8 | 3,993 / 9,956 / 9,256 |
 | `l_hip_roll_link` | 165.9 | 1.8 / 6.7 / -19.2 | 108,308 / 94,696 / 42,333 |
 | `l_hip_pitch_link` | 119.0 | -2.8 / 1.0 / -91.7 | 136,817 / 117,343 / 34,730 |

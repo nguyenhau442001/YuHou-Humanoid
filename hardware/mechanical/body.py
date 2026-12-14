@@ -58,6 +58,7 @@ ROLL_Y = SH_CT_Y + J.HP[1] + 8.3 + ARM_OUT  # roll pocket outboard of the should
 ROLL_Z = SH_Z - 14.0                        # low enough to leave the shoulder horn screw reachable
 ROLL_CT_X = 9.5
 ELB_CT_Y = 69.7 + ARM_OUT                   # forearm plate inner face at y = ELB_CT_Y - 11.2 = 64.5
+ELB_BRIDGE_R = 30.0                         # forearm U bridge below the elbow axis: passes under the upper arm bar
 UPPER_ARM_EXT = 20.0                        # longer, slimmer arms; at rest the arm hangs at the roll lower limit
 FOREARM_EXT = 15.0                          # (robot.REST_ROLL) to clear the hip
 ELB_Z = ROLL_Z - 35.5 - UPPER_ARM_EXT       # elbow pocket clears the roll pocket at any roll angle
@@ -67,10 +68,16 @@ HEAD_Z = NECK_CT_Z + J.HP[1] + 8.3          # head pitch axis: its pocket floor 
 HEAD_DECK = HEAD_Z + 20.0                   # underside of the head deck
 
 
-def ct_joint(name, holder, driven, ct, a, b, idler):
+def ct_joint(name, holder, driven, ct, a, b, idler, **kw):
     """A joint given the point where its shaft crosses the servo case top."""
     o = np.asarray(ct, float) + J.CENTER * np.asarray(a, float)
-    return J.Joint(name, holder, driven, tuple(o), a, b, idler=idler)
+    return J.Joint(name, holder, driven, tuple(o), a, b, idler=idler, **kw)
+
+
+def elbow_joint():
+    """Elbow: horn plate inside, idler plate outside (U forearm centred under the upper arm). Leg gap: the one-piece
+    U comes off the spline along the shaft once the idler screw is out."""
+    return ct_joint("elbow", "upper_arm", "forearm", (0.0, ELB_CT_Y, ELB_Z), NY, NZ, True, gap=J.LEG_GAP)
 
 
 def bx(x, y, z):
@@ -93,7 +100,7 @@ class Body:
                                        Y, NX, False),
             "shoulder_roll": ct_joint("shoulder_roll", "shoulder_link", "upper_arm", (ROLL_CT_X, ROLL_Y, ROLL_Z),
                                       X, NZ, False),
-            "elbow": ct_joint("elbow", "upper_arm", "forearm", (0.0, ELB_CT_Y, ELB_Z), NY, NZ, False),
+            "elbow": elbow_joint(),
             "neck_yaw": ct_joint("neck_yaw", "neck_mount", "neck_link", (NECK_X, 0.0, NECK_CT_Z), Z, NX, False),
             "head_pitch": J.Joint("head_pitch", "neck_link", "head_frame", (NECK_X, 0.0, HEAD_Z), Y, NX, idler=True,
                                   idler_part="head_idler"),
@@ -386,14 +393,25 @@ class Body:
         return fuse(jr.horn_disc(), je.holder_add(), bar, web)
 
     def _forearm(self):
+        # U bracket: horn plate inside, idler plate outside, bridged ELB_BRIDGE_R below the axis; the bridge face
+        # stays outside the upper arm bar's lower front corner (27.4 mm from the axis) over the whole elbow range
         je = self.joints["elbow"]
         y = sorted(p[1] for p in je.a_range(J.HP))
+        yi = sorted(p[1] for p in je.a_range(je.IP))
+        yc = (y[0] + yi[1]) / 2                   # bar and mitten centred under the upper arm
         hz = ELB_Z - FOREARM_EXT                  # hand height reference
-        bar = bx((-6.0, 6.0), (y[0], y[1]), (hz - 42.0, ELB_Z))
+        zb = ELB_Z - ELB_BRIDGE_R
+        sides = [bx((-6.0, 6.0), yy, (zb - 6.0, ELB_Z)) for yy in (y, yi)]
+        bridge = bx((-6.0, 6.0), (y[0], yi[1]), (zb - 6.0, zb))
+        bar = bx((-6.0, 6.0), (yc - 6.75, yc + 6.75), (hz - 42.0, zb))
         mitten = cq.Workplane().box(18.0, 10.0, 30.0).edges().fillet(3.0).val() \
-            .moved(cq.Location(cq.Vector(0.0, y[0] + 3.5, hz - 55.0)))
-        thumb = cyl(3.5, (9.0, y[0] + 3.5, hz - 50.0), (12.0, y[0] + 3.5, hz - 50.0))
-        return fuse(je.horn_disc(), bar, mitten, thumb)
+            .moved(cq.Location(cq.Vector(0.0, yc, hz - 55.0)))
+        thumb = cyl(3.5, (9.0, yc, hz - 50.0), (12.0, yc, hz - 50.0))
+        s = fuse(je.horn_disc(), je.idler_disc(), *sides, bridge, bar, mitten, thumb)
+        # chamfer the bridge's front top edge between the plates: at full flex (-130) it would reach the upper arm
+        # bar (x <= 20.7 above the axis); keep 22 mm from the axis along the bar's direction at that angle
+        cut = bx((-60.0, 60.0), (y[1], yi[0]), (ELB_Z - 22.0, ELB_Z + 60.0))
+        return s.cut(cut.rotate(cq.Vector(0, 0, ELB_Z), cq.Vector(0, 1, ELB_Z), 40.0))
 
     # ------------------------------------------------------------------ neck and head
     def _neck_mount(self):
