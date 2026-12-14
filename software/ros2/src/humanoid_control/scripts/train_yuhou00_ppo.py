@@ -15,6 +15,7 @@ Usage:
         --version-tag v2.0_deep_500iter
 """
 import argparse
+import concurrent.futures
 import copy
 import csv
 import os
@@ -795,6 +796,47 @@ class ObsNorm(nn.Module):
         return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
 
 
+def ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess=None, stale=False):
+    """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
+    With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
+    the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
+    start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1."""
+    b_obs, b_act, b_logp, b_adv, b_ret = batch
+    b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
+    b_w = torch.ones_like(b_adv)
+    if stale:
+        with torch.no_grad():
+            prox_logp = policy.get_action_and_value(b_obs, b_act)[1]
+        b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
+    batch_size = b_obs.shape[0]
+    policy.train()
+    clip_fracs = []
+    for _ in range(args.ppo_epochs):
+        indices = torch.randperm(batch_size, device=b_obs.device)
+        for start_idx in range(0, batch_size, args.minibatch_size):
+            mb_idx = indices[start_idx:start_idx + args.minibatch_size]
+            _, new_logp, entropy, new_val = policy.get_action_and_value(b_obs[mb_idx], b_act[mb_idx])
+            ratio = (new_logp - b_logp[mb_idx]).exp()
+            with torch.no_grad():
+                clip_fracs.append(((ratio - 1.0).abs() > args.clip_coef).float().mean())
+            mb_adv = b_adv[mb_idx] * b_w[mb_idx]
+            pg_loss = torch.max(-mb_adv * ratio,
+                                -mb_adv * torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef)).mean()
+            v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
+            loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
+            if teacher_sess is not None and getattr(args, "distill_coef", 0.0) > 0.0:
+                teacher_acts = teacher_sess.run(None, {"obs": b_obs[mb_idx].cpu().numpy()})[0]
+                t_target = torch.tensor(teacher_acts, dtype=torch.float32, device=b_obs.device)
+                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]), t_target)
+            optimizer.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
+            optimizer.step()
+    if scheduler is not None:
+        scheduler.step()
+    return torch.stack(clip_fracs).tolist()     # one sync at the end, not one per minibatch
+
+
 def export_policy_onnx(model, save_path, obs_norm=None):
     """Export the actor policy network (behind the observation normalizer, if any) to ONNX format."""
     save_path = Path(save_path)
@@ -828,12 +870,15 @@ def export_policy_onnx(model, save_path, obs_norm=None):
 def train(args):
     device_str = "mps" if torch.backends.mps.is_available() and not args.cpu else "cpu"
     device = torch.device(device_str)
-    print(f"[*] Training YuHou-00 PPO Locomotion Policy on: {device_str.upper()}")
+    # --gpu-learner: simulation and policy inference stay on the CPU, the PPO update runs on the GPU in a thread,
+    # overlapped with the next rollout (the rollout uses the weights one update old; PPO's ratio clip covers it)
+    rollout_dev = torch.device("cpu") if args.gpu_learner else device
+    print(f"[*] Training YuHou-00 PPO Locomotion Policy on: {device_str.upper()}"
+          + (" (async learner, rollout on CPU)" if args.gpu_learner else ""))
 
     num_envs = args.num_envs
     rollout_len = args.rollout_length
     batch_size = num_envs * rollout_len
-    minibatch_size = args.minibatch_size
 
     if args.arch in ("perceptive_transformer", "perceptive_titan") or getattr(args, "perception", False):
         args.perception = True
@@ -941,7 +986,7 @@ def train(args):
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
     scheduler = None if args.constant_lr else torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=args.iterations, eta_min=1e-5)
-    obs_norm = ObsNorm(obs_dim).to(device)
+    obs_norm = ObsNorm(obs_dim).to(rollout_dev)
     start_iter, total_steps = 1, 0
     if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists() and full_ckpt:
         obs_norm.load_state_dict(full_ckpt["obs_norm"])
@@ -970,15 +1015,12 @@ def train(args):
         vec_env.set_dr_level(dr_level)
         print(f"[*] DR curriculum from level {dr_level:.2f}")
 
-    # Rollout storage
-    obs_buf = torch.zeros((rollout_len, num_envs, obs_dim), device=device)
-    act_buf = torch.zeros((rollout_len, num_envs, act_dim), device=device)
-    logp_buf = torch.zeros((rollout_len, num_envs), device=device)
-    rew_buf = torch.zeros((rollout_len, num_envs), device=device)
-    done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=device)
-    val_buf = torch.zeros((rollout_len, num_envs), device=device)
+    # The rollout actor: the policy itself, or with --gpu-learner a CPU copy refreshed after every update
+    actor = copy.deepcopy(policy).to(rollout_dev).eval() if args.gpu_learner else policy
+    learner = concurrent.futures.ThreadPoolExecutor(max_workers=1) if args.gpu_learner else None
+    pending = None
 
-    raw_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=device)
+    raw_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=rollout_dev)
     obs_norm.update(raw_obs)
     current_obs = obs_norm(raw_obs)
     start_time = time.time()
@@ -994,14 +1036,20 @@ def train(args):
     for iteration in range(start_iter, args.iterations + 1):
         iter_start = time.time()
 
-        # 1. Collect Rollout
-        policy.eval()
+        # 1. Collect Rollout (fresh buffers: the learner thread may still read the last ones)
+        obs_buf = torch.zeros((rollout_len, num_envs, obs_dim), device=rollout_dev)
+        act_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev)
+        logp_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
+        rew_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
+        done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=rollout_dev)
+        val_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
+        actor.eval()
         for step in range(rollout_len):
             total_steps += num_envs
             obs_buf[step] = current_obs
 
             with torch.no_grad():
-                action, log_prob, _, value = policy.get_action_and_value(current_obs)
+                action, log_prob, _, value = actor.get_action_and_value(current_obs)
 
             act_buf[step] = action
             logp_buf[step] = log_prob
@@ -1011,83 +1059,35 @@ def train(args):
             act_np = action.cpu().numpy()
             next_obs_np, rewards_np, term_np, trunc_np, infos = vec_env.step(act_np)
             dones_np = term_np | trunc_np
-            rew_buf[step] = torch.tensor(rewards_np, dtype=torch.float32, device=device)
+            rew_buf[step] = torch.tensor(rewards_np, dtype=torch.float32, device=rollout_dev)
             if args.workers > 0:
                 episodes.extend(infos["episodes"])
                 if infos["final_obs"]:          # time limit, not a fall: the episode would go on, bootstrap V
                     idx = list(infos["final_obs"])
                     fin = torch.tensor(np.stack([infos["final_obs"][i] for i in idx]), dtype=torch.float32,
-                                       device=device)
+                                       device=rollout_dev)
                     with torch.no_grad():
-                        rew_buf[step, idx] += args.gamma * policy.get_value(obs_norm(fin))
-            done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=device)
-            raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=device)
+                        rew_buf[step, idx] += args.gamma * actor.get_value(obs_norm(fin))
+            done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=rollout_dev)
+            raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=rollout_dev)
             obs_norm.update(raw_obs)
             current_obs = obs_norm(raw_obs)
 
         # 2. Compute Advantages with GAE
         with torch.no_grad():
-            next_val = policy.get_value(current_obs)
+            next_val = actor.get_value(current_obs)
             advantages, returns = compute_gae(
                 rew_buf, val_buf, done_buf, next_val, gamma=args.gamma, lam=args.gae_lambda
             )
+        batch = tuple(t.reshape(rollout_len * num_envs, *t.shape[2:]).to(device)
+                      for t in (obs_buf, act_buf, logp_buf, advantages, returns))
 
-        # Flatten batch
-        b_obs = obs_buf.reshape(-1, obs_dim)
-        b_act = act_buf.reshape(-1, act_dim)
-        b_logp = logp_buf.reshape(-1)
-        b_adv = advantages.reshape(-1)
-        b_ret = returns.reshape(-1)
-
-        # Normalize advantages
-        b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
-
-        # 3. PPO Epochs
-        policy.train()
-        clip_fracs = []
-        for _ in range(args.ppo_epochs):
-            indices = np.random.permutation(batch_size)
-            for start_idx in range(0, batch_size, minibatch_size):
-                end_idx = start_idx + minibatch_size
-                mb_idx = indices[start_idx:end_idx]
-
-                _, new_logp, entropy, new_val = policy.get_action_and_value(b_obs[mb_idx], b_act[mb_idx])
-                log_ratio = new_logp - b_logp[mb_idx]
-                ratio = log_ratio.exp()
-
-                with torch.no_grad():
-                    clip_frac = ((ratio - 1.0).abs() > args.clip_coef).float().mean().item()
-                    clip_fracs.append(clip_frac)
-
-                # Policy Loss
-                mb_adv = b_adv[mb_idx]
-                pg_loss1 = -mb_adv * ratio
-                pg_loss2 = -mb_adv * torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef)
-                pg_loss = torch.max(pg_loss1, pg_loss2).mean()
-
-                # Value Loss
-                v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
-
-                # Entropy Loss
-                entropy_loss = entropy.mean()
-
-                loss = pg_loss - args.ent_coef * entropy_loss + args.vf_coef * v_loss
-
-                # Teacher Distillation Loss
-                if teacher_sess is not None and getattr(args, "distill_coef", 0.0) > 0.0:
-                    mb_obs_np = b_obs[mb_idx].cpu().numpy()
-                    teacher_acts_np = teacher_sess.run(None, {"obs": mb_obs_np})[0]
-                    t_target = torch.tensor(teacher_acts_np, dtype=torch.float32, device=device)
-                    distill_loss = nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]), t_target)
-                    loss = loss + args.distill_coef * distill_loss
-
-                optimizer.zero_grad()
-                loss.backward()
-                nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
-                optimizer.step()
-
-        if scheduler is not None:
-            scheduler.step()
+        # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
+        if learner is None:
+            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess)
+        else:
+            clip_fracs = pending.result() if pending is not None else [0.0]
+            actor.load_state_dict(policy.state_dict())
 
         iter_dt = time.time() - iter_start
         sps = batch_size / iter_dt
@@ -1117,7 +1117,7 @@ def train(args):
             torch.save(ckpt, run_dir / "ckpt_latest.pt")
             if iteration % (args.save_interval * 10) == 0:
                 torch.save(ckpt, run_dir / f"ckpt_{iteration:06d}.pt")
-            export_policy_onnx(policy, run_dir / "policy_latest.onnx", obs_norm)
+            export_policy_onnx(actor, run_dir / "policy_latest.onnx", obs_norm)
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
@@ -1127,6 +1127,12 @@ def train(args):
                   f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
+        if learner is not None:
+            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, teacher_sess, True)
+
+    if pending is not None:
+        pending.result()
+        learner.shutdown()
     vec_env.close()
     log_file.close()
 
@@ -1203,6 +1209,8 @@ def parse_args():
     parser.add_argument("--activate", action="store_true", help="Immediately activate the exported model")
     parser.add_argument("--log-interval", type=int, default=25, help="Log interval in iterations")
     parser.add_argument("--cpu", action="store_true", help="Force CPU training instead of MPS")
+    parser.add_argument("--gpu-learner", action="store_true",
+                        help="Run the PPO update on the GPU (MPS) in a thread while the CPU simulates the next rollout")
     parser.add_argument("--workers", type=int, default=8,
                         help="Environment worker processes (0: the old thread pool)")
     parser.add_argument("--robots-per-env", type=int, default=1,

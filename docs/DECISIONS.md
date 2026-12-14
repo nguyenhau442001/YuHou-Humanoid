@@ -422,3 +422,16 @@ Template:
   omnidirectional iterations the policy still turned left on a right-turn command and fell walking backward.
 - **Dropped:** A wider kernel on the instantaneous velocity (still noise-dominated).
 - **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
+
+## 2026-12-14 — RL training on CPU and GPU together: async PPO learner on MPS (`--gpu-learner`)
+- **Chose:** `--gpu-learner`: the MuJoCo workers and policy inference stay on the CPU, and the PPO update runs on MPS
+  in a thread while the CPU collects the next rollout. The rollout uses the weights one update old, so the update is
+  decoupled PPO (Hilton et al. 2021): it clips around the weights at the start of the update and weights each sample
+  by its ratio to the behaviour policy, truncated at 1.
+- **Why:** Under the 14-worker load the CPU update took ~300 ms of a ~1.3 s iteration, and the workers idled through
+  it. A/B (64 envs, 7 workers, from the s3_omni checkpoint, machine shared with s3_omni): 2650–2700 → 2990–3030 SPS
+  (+12 %), GPU 35 → 40–56 %, same reward and fall rate. Plain PPO on the stale batch doubled the clip fraction
+  (0.17 → 0.42); decoupled PPO brings it to 0.10–0.12.
+- **Dropped:** Simulating on the GPU (Genesis Metal is slower than MuJoCo CPU on the M4, see the 2026-12-13 bench,
+  and the env logic is per-robot Python); policy inference on MPS (268 vs 27 ms per rollout).
+- **Files:** `humanoid_control/scripts/train_yuhou00_ppo.py`, `test/test_yuhou00_rl.py`
