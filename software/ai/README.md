@@ -18,6 +18,8 @@ same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 > `--resume-checkpoint runs/<tag>/ckpt_latest.pt` continues a run, optimizer and normalizer included.
 > `--robots-per-env K` spawns K robots on a 1 m grid in each MuJoCo scene; all of them feed the same PPO batch (on
 > the M4 it is not faster: the per-robot Python, not the physics, is the cost).
+> `--domain-rand --dr-curriculum --dr-start 0.2` ramps every randomization from nominal to full as the fall rate
+> drops below 20 % (`dr_level` column in `train_log.csv`).
 >
 > ```bash
 > python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch mlp --perception --residual --straight-line \

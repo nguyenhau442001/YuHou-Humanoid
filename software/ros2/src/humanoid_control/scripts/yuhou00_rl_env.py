@@ -44,9 +44,9 @@ def build_yuhou00_model():
     return mujoco.MjModel.from_xml_string(xml), xml
 
 
-def slope_gravity():
-    """Gravity of a floor sloped up to +-10 deg about y."""
-    s_rad = np.radians(np.random.uniform(-10.0, 10.0))
+def slope_gravity(level=1.0):
+    """Gravity of a floor sloped up to +-10 deg (times the curriculum level) about y."""
+    s_rad = np.radians(np.random.uniform(-10.0, 10.0) * level)
     return [-9.81 * np.sin(s_rad), 0.0, -9.81 * np.cos(s_rad)]
 
 
@@ -81,8 +81,8 @@ class YuHou00Scene:
     def step(self, actions):
         e0 = self.env0
         if e0.domain_rand and self.steps % e0.max_episode_steps == 0:
-            e0.set_friction(np.random.uniform(0.2, 1.2))
-            self.model.opt.gravity[:] = slope_gravity() if np.random.rand() < 0.30 else e0.orig_gravity
+            e0.set_friction(e0.toward(0.2, 1.2, e0.default_friction))
+            self.model.opt.gravity[:] = slope_gravity(e0.dr_level) if np.random.rand() < 0.30 else e0.orig_gravity
         self.steps += 1
         for e, a in zip(self.envs, actions):
             e.act(a)
@@ -113,6 +113,7 @@ class YuHou00Env:
         self.max_episode_steps = max_episode_steps
         self.action_scale = action_scale
         self.domain_rand = domain_rand
+        self.dr_level = 1.0       # curriculum: 0 = nominal robot and floor, 1 = the full randomization below
         self.perturb_prob = perturb_prob
         self.use_residual = use_residual
         self.use_perception = bool(use_perception)
@@ -195,6 +196,10 @@ class YuHou00Env:
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         self.command = np.array([io.V_REF, 0.0, 0.0], dtype=np.float64)
 
+    def toward(self, lo, hi, nominal):
+        """A draw in [lo, hi], pulled toward nominal by the curriculum level."""
+        return nominal + (np.random.uniform(lo, hi) - nominal) * self.dr_level
+
     def set_friction(self, sliding_friction):
         """Set ground contact friction coefficient."""
         if self.floor_geom_id is not None:
@@ -219,43 +224,44 @@ class YuHou00Env:
         self.perturb_steps_left = 0
 
         if self.real:
-            self.real.randomize(self.model, self.domain_rand)
+            self.real.randomize(self.model, self.domain_rand, self.dr_level)
 
         # Domain randomization: randomize friction, drop height, and tilt impact
+        L = self.dr_level
         if self.domain_rand:
             if not self.shared:          # floor and gravity are the scene's: YuHou00Scene draws them
-                self.set_friction(np.random.uniform(0.2, 1.2))
+                self.set_friction(self.toward(0.2, 1.2, self.default_friction))
             if height_offset == 0.0 and tilt_angle is None and np.random.rand() < 0.45:
-                height_offset = np.random.uniform(0.01, 0.06)
-                rand_pitch = np.random.uniform(-0.20, 0.20)
-                rand_roll = np.random.uniform(-0.20, 0.20)
+                height_offset = np.random.uniform(0.01, 0.06) * L
+                rand_pitch = np.random.uniform(-0.20, 0.20) * L
+                rand_roll = np.random.uniform(-0.20, 0.20) * L
                 tilt_angle = (rand_pitch, rand_roll)
 
             # Slope incline domain randomization (up to +-10 deg)
             if not self.shared:
-                self.model.opt.gravity[:] = slope_gravity() if np.random.rand() < 0.30 else self.orig_gravity
+                self.model.opt.gravity[:] = slope_gravity(L) if np.random.rand() < 0.30 else self.orig_gravity
 
             # Base payload mass domain randomization (+0.05 to +0.25 kg)
             if np.random.rand() < 0.30:
-                self.model.body_mass[self.base_id] = self.orig_mass + np.random.uniform(0.05, 0.25)
+                self.model.body_mass[self.base_id] = self.orig_mass + np.random.uniform(0.05, 0.25) * L
             else:
                 self.model.body_mass[self.base_id] = self.orig_mass
 
             # Actuator torque sag domain randomization (75% to 100%)
             if np.random.rand() < 0.25:
                 self.model.actuator_forcerange[self.all_act_ids] = \
-                    self.orig_forcerange[self.all_act_ids] * np.random.uniform(0.75, 1.0)
+                    self.orig_forcerange[self.all_act_ids] * self.toward(0.75, 1.0, 1.0)
             else:
                 self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
 
             # Non-flat terrain roughness (micro-bumps & cracks)
             if np.random.rand() < 0.45:
-                self.terrain_roughness = float(np.random.uniform(0.004, 0.014))
+                self.terrain_roughness = float(np.random.uniform(0.004, 0.014)) * L
             else:
                 self.terrain_roughness = 0.0
 
             # Obstacle hurdle crossings
-            self.obstacle_active = bool(np.random.rand() < 0.45)
+            self.obstacle_active = bool(np.random.rand() < 0.45 * L)
         else:
             if not self.shared:
                 self.set_friction(self.default_friction)
@@ -300,7 +306,7 @@ class YuHou00Env:
         self.camera.reset()
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         if self.domain_rand:      # battery charge, room temperature, servos already warm from a previous run
-            self.power.batt_v = float(np.random.uniform(7.2, 8.3))
+            self.power.batt_v = float(self.toward(7.2, 8.3, io.BATT_V))
             self.thermal.reset(np.random.uniform(25.0, 35.0), np.random.uniform(0.0, 25.0, 2))
         else:
             self.power.batt_v = io.BATT_V
@@ -310,7 +316,7 @@ class YuHou00Env:
             if getattr(self, "straight_line", False):
                 sp = self.target_speed if self.target_speed is not None else io.V_REF
                 # Forward and (25% with domain randomization) backward, around the reference gait's speed
-                if self.domain_rand and np.random.rand() < 0.25:
+                if self.domain_rand and np.random.rand() < 0.25 * L:
                     vx_sample = float(np.random.uniform(-1.0, -0.5) * io.V_REF)
                 else:
                     vx_sample = float(np.random.uniform(0.75, 1.25) * sp)
@@ -376,7 +382,7 @@ class YuHou00Env:
         if self.domain_rand and self.perturb_prob > 0.0 and self.perturb_steps_left == 0:
             if np.random.rand() < self.perturb_prob:
                 angle = np.random.uniform(0, 2 * np.pi)
-                mag = np.random.uniform(1.0, 7.5)
+                mag = np.random.uniform(1.0, 7.5) * self.dr_level
                 self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
                 self.perturb_steps_left = np.random.randint(2, 5)
 
@@ -619,6 +625,9 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1):
             ret[:], length[:] = 0.0, 0
             obs = [o for sc in scenes for o in sc.reset()] if scenes else [e.reset() for e in envs]
             conn.send(np.stack(obs))
+        elif cmd == "level":
+            for e in envs:
+                e.dr_level = float(data)
         elif cmd == "step":
             if scenes:
                 res, k = [], 0
@@ -667,6 +676,11 @@ class SubprocVectorYuHou00Env:
         for c in self.conns:
             c.send(("reset", None))
         return np.concatenate([c.recv() for c in self.conns])
+
+    def set_dr_level(self, level):
+        """Domain-randomization curriculum level in [0, 1] for every robot (takes effect at their next reset)."""
+        for c in self.conns:
+            c.send(("level", level))
 
     def step(self, actions):
         for c, idx in zip(self.conns, self.split):

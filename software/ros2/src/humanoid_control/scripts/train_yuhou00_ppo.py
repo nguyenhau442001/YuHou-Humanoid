@@ -949,6 +949,8 @@ def train(args):
         for g in optimizer.param_groups:
             g["lr"] = effective_lr
         start_iter, total_steps = full_ckpt["iteration"] + 1, full_ckpt["total_steps"]
+        if args.dr_curriculum and "dr_level" in full_ckpt:
+            args.dr_start = full_ckpt["dr_level"]
         print(f"[*] Resumed optimizer + obs normalizer at iteration {start_iter - 1}")
     run_dir = REPO / "software" / "ai" / "runs" / args.version_tag
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -958,8 +960,15 @@ def train(args):
     log = csv.writer(log_file)
     if new_log:
         log.writerow(["iter", "steps", "wall_s", "mean_rew", "ep_return", "ep_len", "fall_rate", "episodes",
-                      "sps", "clip_frac", "action_std", "lr"])
+                      "sps", "clip_frac", "action_std", "lr", "dr_level"])
     episodes = []
+    # Domain-randomization curriculum: raise the level by dr_step whenever the robots fell in fewer than dr_fall of
+    # the episodes of the last dr_window iterations
+    dr_level = args.dr_start if args.dr_curriculum else 1.0
+    dr_hist, dr_since = [], 0
+    if args.dr_curriculum and hasattr(vec_env, "set_dr_level"):
+        vec_env.set_dr_level(dr_level)
+        print(f"[*] DR curriculum from level {dr_level:.2f}")
 
     # Rollout storage
     obs_buf = torch.zeros((rollout_len, num_envs, obs_dim), device=device)
@@ -1084,11 +1093,21 @@ def train(args):
                       round(ep[:, 0].mean(), 3) if len(ep) else "", round(ep[:, 1].mean(), 1) if len(ep) else "",
                       round(ep[:, 2].mean(), 3) if len(ep) else "", len(ep), round(sps), round(np.mean(clip_fracs), 4),
                       round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
-                      optimizer.param_groups[0]["lr"]])
+                      optimizer.param_groups[0]["lr"], round(dr_level, 2)])
         log_file.flush()
+        if args.dr_curriculum and dr_level < 1.0:
+            dr_hist += list(ep[:, 2])
+            dr_since += 1
+            if dr_since >= args.dr_window and len(dr_hist) >= 30 and np.mean(dr_hist) < args.dr_fall:
+                dr_level = min(1.0, dr_level + args.dr_step)
+                vec_env.set_dr_level(dr_level)
+                print(f"[*] DR curriculum -> level {dr_level:.2f} (fall rate {np.mean(dr_hist):.2f})", flush=True)
+            if dr_since >= args.dr_window:
+                dr_hist, dr_since = [], 0
         if iteration % args.save_interval == 0 or iteration == args.iterations:
             ckpt = {"policy": policy.state_dict(), "optimizer": optimizer.state_dict(),
                     "obs_norm": obs_norm.state_dict(), "iteration": iteration, "total_steps": total_steps,
+                    "dr_level": dr_level,
                     "args": vars(args)}
             torch.save(ckpt, run_dir / "ckpt_latest.pt")
             if iteration % (args.save_interval * 10) == 0:
@@ -1183,6 +1202,12 @@ def parse_args():
                         help="Environment worker processes (0: the old thread pool)")
     parser.add_argument("--robots-per-env", type=int, default=1,
                         help="Robots spawned in each MuJoCo scene (worker processes only); all feed one PPO batch")
+    parser.add_argument("--dr-curriculum", action="store_true",
+                        help="Ramp domain randomization from --dr-start to 1 as the fall rate drops (--domain-rand)")
+    parser.add_argument("--dr-start", type=float, default=0.0, help="First curriculum level (0: nominal)")
+    parser.add_argument("--dr-step", type=float, default=0.1, help="Curriculum level increment")
+    parser.add_argument("--dr-fall", type=float, default=0.2, help="Fall rate under which the level rises")
+    parser.add_argument("--dr-window", type=int, default=20, help="Iterations between curriculum checks")
     parser.add_argument("--save-interval", type=int, default=20,
                         help="Write runs/<version-tag>/ckpt_latest.pt and policy_latest.onnx every N iterations")
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
