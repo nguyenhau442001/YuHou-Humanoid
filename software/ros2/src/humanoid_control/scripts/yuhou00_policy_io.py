@@ -134,20 +134,27 @@ def obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, arm_q, prev_leg_action, comma
 
 
 # ------------------------------------------------------------------ actions
-def _gait_mode(command, straight_line):
-    """Which reference the command selects: "turn", "walk", or (straight_line) the stride in m."""
+def _gait_mode(command, straight_line=False):
+    """Which reference the command selects: "turn" (left), "turn_r" (right: the left turn mirrored), or the stride
+    in m from the commanded speed (2 mm steps, CAD reach; 0 walks in place). straight_line: kept for the ONNX
+    metadata, the reference is the same."""
     vx, _, wz = (float(c) for c in command)
-    if abs(wz) > 0.5 * W_REF and abs(vx) < 0.25 * V_REF:   # the reference gait only turns left
-        return "turn"
-    if straight_line:                                # stride from the commanded speed, 2 mm steps, CAD reach
-        return round(float(np.clip(vx * gait.T_STEP, -gait.STEP, 1.5 * gait.STEP)) / 0.002) * 0.002
-    return "walk"
+    if abs(wz) > 0.5 * W_REF and abs(vx) < 0.25 * V_REF:
+        return "turn" if wz > 0 else "turn_r"
+    return round(float(np.clip(vx * gait.T_STEP, -gait.STEP, 1.5 * gait.STEP)) / 0.002) * 0.002
+
+
+def mirror(q):
+    """Leg pose mirrored left <-> right (about the sagittal plane): sides swap, yaw and roll change sign. Checked:
+    the walk's second half-cycle is the mirror of its first within 0.002 rad."""
+    return {j: q[("r" if j[0] == "l" else "l") + j[1:]] * (-1.0 if j.endswith(("yaw", "roll")) else 1.0)
+            for j in LEG_JOINTS}
 
 
 @functools.lru_cache(maxsize=65536)
 def _reference(t, mode):
     """Leg commands and planned pelvis roll at t. Cached: training revisits the same 50 Hz times every episode."""
-    q = gait.turn(t) if mode == "turn" else gait.walk_continuous(t) if mode == "walk" else \
+    q = gait.turn(t) if mode == "turn" else mirror(gait.turn(t)) if mode == "turn_r" else \
         gait.walk_continuous(t, step_len=mode)
     base = np.array([q[j] for j in LEG_JOINTS])
     base.flags.writeable = False

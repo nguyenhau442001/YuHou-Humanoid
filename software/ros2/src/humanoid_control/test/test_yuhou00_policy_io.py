@@ -120,3 +120,13 @@ def test_node_sees_and_acts_like_the_environment(tmp_path):
         assert np.allclose(d.ctrl[env.all_act_ids], node_q, atol=1e-5), f"step {k}: joint targets differ"
         assert not term
     assert math.isclose(runner.t, 60 * io.CONTROL_DT)
+
+
+def test_right_turn_is_the_left_turn_mirrored():
+    """A negative yaw command plays the left turn mirrored; a zero command walks in place (stride 0)."""
+    for t in (0.5, 3.0, 7.2):
+        left = dict(zip(io.LEG_JOINTS, io.reference(t, [0.0, 0.0, io.W_REF])))
+        right = io.reference(t, [0.0, 0.0, -io.W_REF])
+        assert np.allclose(right, [io.mirror(left)[j] for j in io.LEG_JOINTS])
+    assert io._gait_mode([0.0, 0.0, 0.0]) == 0.0
+    assert io._gait_mode([io.V_REF, 0.0, 0.0]) == pytest.approx(gait.STEP)

@@ -50,6 +50,22 @@ def slope_gravity(level=1.0):
     return [-9.81 * np.sin(s_rad), 0.0, -9.81 * np.cos(s_rad)]
 
 
+def sample_command():
+    """Omnidirectional command (vx, vy, wz) in units of the reference gait's speed V_REF and turn rate W_REF:
+    40 % walk forward or back, 20 % walk while turning, 20 % turn in place either way, 10 % sidestep, 10 % stand."""
+    u, s = np.random.rand(), np.random.choice([-1.0, 1.0])
+    V, W = io.V_REF, io.W_REF
+    if u < 0.40:
+        return np.array([np.random.uniform(-1.0, 1.5) * V, 0.0, 0.0])
+    if u < 0.60:
+        return np.array([np.random.uniform(0.3, 1.2) * V, 0.0, s * np.random.uniform(0.2, 0.45) * W])
+    if u < 0.80:
+        return np.array([0.0, 0.0, s * np.random.uniform(0.6, 1.0) * W])
+    if u < 0.90:
+        return np.array([0.0, s * np.random.uniform(0.3, 0.5) * V, 0.0])
+    return np.zeros(3)
+
+
 def build_scene_model(n, spacing=1.0):
     """n YuHou-00 robots (names r<k>_...) on one floor, a grid `spacing` m apart."""
     xml = mm.cad_mjcf()
@@ -326,12 +342,7 @@ class YuHou00Env:
                     0.0,
                 ], dtype=np.float64)
             else:
-                # Random command in units of the reference gait's speed and turn rate
-                self.command = np.array([
-                    np.random.uniform(-1.0, 1.5) * io.V_REF,
-                    np.random.uniform(-0.5, 0.5) * io.V_REF if np.random.rand() < 0.20 else 0.0,
-                    np.random.uniform(-1.0, 1.0) * io.W_REF,
-                ], dtype=np.float64)
+                self.command = sample_command()
         else:
             self.command = np.asarray(command, dtype=np.float64).copy()
 
@@ -495,7 +506,7 @@ class YuHou00Env:
         # 4. Straight-line tracking penalty (lock y = 0 and yaw = 0 unless turning/strafing)
         base_y = float(self.data.xpos[self.base_id][1] - self.origin[1])
         base_yaw = float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))
-        if (getattr(self, "straight_line", False) or abs(self.command[2]) < 0.5 * io.W_REF) and \
+        if (getattr(self, "straight_line", False) or abs(self.command[2]) < 0.1 * io.W_REF) and \
                 abs(self.command[1]) < 0.2 * io.V_REF:
             p_straight_y = -3.5 * (base_y ** 2)
             p_straight_yaw = -1.2 * (base_yaw ** 2)
