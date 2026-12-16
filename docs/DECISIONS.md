@@ -437,3 +437,16 @@ Template:
 - **Files:** `humanoid_control/scripts/train_yuhou00_ppo.py`, `test/test_yuhou00_rl.py`
 - **Default:** on whenever MPS is available (`--no-gpu-learner` for the old lockstep MPS loop, `--cpu` for all-CPU), so
   every training run uses both the CPU and the GPU unless asked otherwise.
+
+## 2026-12-16 — YuHou-00 sole widened outboard to 80.4 mm
+- **Chose:** `leg.SOLE_OUT` = 24 mm: the foot plate and TPU sole reach 24 mm further outboard (+y), 56.4 -> 80.4 mm
+  wide; inner edge, chamfers, FSRs and ankle axes unchanged; the two outer sole screws follow the edge (y = +51.2).
+  Twin 1790 g (+42 g, solid upper bound), CoM 252 mm.
+- **Why:** With the reference gait the weakest disturbance is a sideways push in single support toward the stance
+  foot's outer edge: 0.11 N s tips it, against 0.35 N s fore/aft. With the wider sole the twin takes 0.33 N s
+  sideways; at half the RL push level it falls in 5/40 10 s walks instead of 29/40; drops and terrain 0/40.
+- **Dropped:** 92 mm (fore/aft becomes the limit, no fewer falls); widening inward (feet 22 mm apart in swing);
+  hip roll or ankle roll DS3225 and a 30 mm lower torso CoM (no gain at the weakest push).
+- **Cost:** servo_sizing margin hip roll 1.00 -> 0.96, knee 1.09 -> 1.05 (both already under 1.10 on main).
+- **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, ankle roll meshes, MJCF, servo
+  loads, docs
