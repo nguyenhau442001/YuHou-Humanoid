@@ -104,14 +104,14 @@ sensors (`l_foot_touch`, `r_foot_touch`) and a `home` keyframe (knees bent 0.5 r
 for locomotion RL: about 1.7x faster to step, and it loads in MJX.
 
 
-Webcam imitation on Rev.C2 (no ROS, run from a terminal on the Mac): `yuhou_webcam.py` feeds MediaPipe Pose and Hands
-through `yuhou_retarget.py` (6-DoF arms, waist, neck) and `yuhou_hand_retarget.py` (five fingers, six actuators per hand)
-in `humanoid_perception/scripts`, and poses `yuhou01c2.xml` kinematically (legs at zero) beside the selfie view. On exit
-it prints the frame rate and the latency of each stage.
+Webcam imitation (no ROS, run from a terminal on the Mac): `yuhou_webcam.py` feeds MediaPipe Pose through
+`pose_retarget.py` in `humanoid_perception/scripts` (shoulder pitch and roll, elbow, neck yaw, head pitch; the same
+retarget as `pose_imitation_node.py`) and poses `yuhou00.xml` kinematically (legs at zero) beside the selfie view. On
+exit it prints the frame rate and the latency of each stage.
 
 ```bash
 python3 -m pip install "mediapipe==0.10.*" mujoco opencv-python
-python3 sim/mujoco/yuhou_webcam.py                    # q quits; --pose-model lite, --no-hands, --no-mirror
+python3 sim/mujoco/yuhou_webcam.py                    # q quits; --pose-model lite, --no-mirror
 python3 sim/mujoco/yuhou_webcam.py --source clip.mp4 --seconds 20 --headless       # benchmark
 python3 sim/mujoco/yuhou_webcam.py --record wave --seconds 20   # takes/wave.npz
 python3 sim/mujoco/yuhou_webcam.py --replay wave --headless      # no camera, no MediaPipe

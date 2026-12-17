@@ -1,7 +1,7 @@
 # One-command entry points over the locked Python environment (pyproject.toml + uv.lock). ROS 2 builds: Dockerfile.
 #   make setup    create .venv exactly from uv.lock
 #   make test     the review checks of AGENTS.md 1.1.4 that need no ROS (pytest, flake8, docs) + sim self-checks
-#   make demo     YuHou-01 copies the recorded "wave" take; writes demo_wave.mp4 (no camera needed)
+#   make demo     YuHou copies the recorded "wave" take; writes demo_wave.mp4 (no camera needed)
 #   make benchmark  tracking RMSE, cost of transport, push survived -> docs/engineering/benchmark/
 #   make sim2sim  the YuHou-00 gait in MuJoCo and in Drake, nominal and with Drake's friction and mass changed
 RUN = uv run --locked
