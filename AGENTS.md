@@ -13,6 +13,10 @@ Two layers: **control** (the agent cannot do damage) and **understanding** (the 
    (Claude Code: plan mode, `Shift+Tab`). A wrong direction is stopped at the plan, not at the diff.
 2. **One task, one branch, small diffs.** Never work on `main`. Keep each diff under ~200 changed lines;
    if a task needs more, split it and say so in the plan.
+   **Fewest changed lines wins.** Of two working solutions, ship the one the owner reviews faster: reuse what
+   exists, no drive-by refactors, renames or reformatting, no new abstraction unless the task needs it. Aim well
+   under the cap; a diff too big to read is not reviewed. Mechanical bulk edits (renames, regenerated files) go in
+   a commit of their own, reviewed through the script that made them plus `git diff --stat`.
 3. **Agents commit and push after the owner approves the change.** Before a commit the agent shows
    the owner a review package:
    - **What changes:** the files and behaviour touched, in a few lines.
