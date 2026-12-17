@@ -209,6 +209,7 @@ class YuHou00Env:
 
         # Runtime states
         self.step_count = 0
+        self.episode_limit = self.max_episode_steps
         self.v_avg = np.zeros(3)
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         self.command = np.array([io.V_REF, 0.0, 0.0], dtype=np.float64)
@@ -319,6 +320,7 @@ class YuHou00Env:
             self.real.reset(self.model, q, len(LEG_JOINTS))
 
         self.step_count = 0
+        self.episode_limit = self.max_episode_steps
         self.v_avg = np.zeros(3)     # vx, vy, wz (base frame) averaged over about one step
         self.action_map.reset()
         self.camera.reset()
@@ -447,7 +449,7 @@ class YuHou00Env:
 
         # Termination: fallen or severe pitch/roll (> 75 deg)
         terminated = bool((base_z < self.fall_height) or (proj_gravity_z > -0.25))
-        truncated = bool(self.step_count >= self.max_episode_steps)
+        truncated = bool(self.step_count >= self.episode_limit)
 
         action_arr = np.asarray(action, dtype=np.float64)
         reward = self._compute_reward(action_arr, terminated=terminated)
@@ -676,6 +678,8 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
         if cmd == "reset":
             ret[:], length[:] = 0.0, 0
             obs = [o for sc in scenes for o in sc.reset()] if scenes else [e.reset() for e in envs]
+            for e in envs:      # stagger the first episodes, or every robot ends at the time limit in the same step
+                e.episode_limit = np.random.randint(1, e.max_episode_steps + 1)
             conn.send(np.stack(obs))
         elif cmd == "level":
             for e in envs:

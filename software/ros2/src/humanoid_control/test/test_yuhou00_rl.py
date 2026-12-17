@@ -252,11 +252,15 @@ def test_subproc_env_reports_time_limit_obs(check_prerequisites):
                                           use_perception=True, straight_line=True)
     try:
         vec.reset()
-        for _ in range(3):
+        cut = set()
+        for _ in range(6):          # the first episodes are staggered (1..3 steps), the next ones last all 3
             obs, _, term, trunc, info = vec.step(np.zeros((2, vec.act_dim)))
-        assert trunc.all() and not term.any() and len(info["episodes"]) == 2
-        assert sorted(info["final_obs"]) == [0, 1]
-        assert not np.array_equal(info["final_obs"][0], obs[0])       # obs is already the next episode's start
+            assert not term.any() and len(info["episodes"]) == int(trunc.sum())
+            assert sorted(info["final_obs"]) == list(np.flatnonzero(trunc))
+            for i in info["final_obs"]:
+                assert not np.array_equal(info["final_obs"][i], obs[i])  # obs is already the next episode's start
+            cut |= set(np.flatnonzero(trunc))
+        assert cut == {0, 1}
     finally:
         vec.close()
 
@@ -292,3 +296,18 @@ def test_ppo_update_stale_matches_fresh_batch():
         ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-3), None, tuple(t.to("mps") for t in batch), args,
                    stale=True)
         assert next(n.parameters()).device.type == "mps"
+
+
+def test_first_episodes_are_staggered(check_prerequisites):
+    """After a reset the robots do not all hit the time limit in the same step (it skewed the DR curriculum)."""
+    vec = env_mod.SubprocVectorYuHou00Env(num_envs=16, num_workers=2, max_episode_steps=50, use_residual=True,
+                                          use_perception=True, straight_line=True)
+    try:
+        vec.reset()
+        ends = []
+        for t in range(50):
+            _, _, term, trunc, _ = vec.step(np.zeros((16, vec.act_dim)))
+            ends += [t] * int(trunc.sum())
+        assert len(set(ends)) > 4
+    finally:
+        vec.close()
