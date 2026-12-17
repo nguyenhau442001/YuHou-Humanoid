@@ -217,6 +217,25 @@ def test_titan_transformer_64in_32out():
     assert value.shape == (2,)
 
 
+def test_token_transformer_tokens_and_onnx(tmp_path):
+    torch = pytest.importorskip("torch")
+    ort = pytest.importorskip("onnxruntime")
+    try:
+        from train_yuhou00_ppo import SensorTokenTransformer, TokenTransformerActorCritic, export_policy_onnx
+    except ImportError:
+        pytest.skip("train_yuhou00_ppo not importable")
+    covered = [i for s in SensorTokenTransformer.LEG for i in range(s, s + 12)]
+    covered += [i for a, b in SensorTokenTransformer.GROUPS for i in range(a, b)]
+    assert sorted(covered) == list(range(64))           # every observation lands in exactly one token
+    net = TokenTransformerActorCritic(obs_dim=64, act_dim=32).eval()
+    obs = torch.randn(5, 64)
+    action, log_prob, _, value = net.get_action_and_value(obs)
+    assert action.shape == (5, 32) and log_prob.shape == (5,) and value.shape == (5,)
+    export_policy_onnx(net, tmp_path / "p.onnx")
+    out = ort.InferenceSession(str(tmp_path / "p.onnx")).run(None, {"obs": obs.numpy()})[0]
+    assert np.allclose(out, net(obs).detach().numpy(), atol=1e-5)
+
+
 def test_scene_robot_matches_single_env(check_prerequisites):
     """A robot alone in a YuHou00Scene runs the same episode as a YuHou00Env, bit for bit."""
     kw = dict(use_residual=True, use_perception=True, straight_line=True)

@@ -175,6 +175,71 @@ class MLPActorCritic(nn.Module):
         return self.critic(obs).squeeze(-1)
 
 
+_OBS = env_mod.io.OBS_64_NAMES.index
+
+
+class SensorTokenTransformer(nn.Module):
+    """Pre-LN transformer over the 64-dim observation cut into sensor tokens: one per leg joint (position error,
+    velocity, previous action) and one per sensor group, plus a summary token. Each leg joint's action comes from its
+    own token through one shared head, the other outputs from the summary token. Attention is written out so the
+    actor exports to plain ONNX ops."""
+
+    LEG = (_OBS("l_hip_yaw_err"), _OBS("l_hip_yaw_vel"), _OBS("prev_action_0"))       # 12 entries from each
+    GROUPS = ((0, LEG[0]),                                                          # IMU
+              (_OBS("l_shoulder_pitch_pos"), LEG[2]),                               # arms
+              (_OBS("cmd_vel_vx"), _OBS("fsr_left_heel")),                          # command + gait clock
+              (_OBS("fsr_left_heel"), _OBS("tof_distance_obstacle")),               # FSR
+              (_OBS("tof_distance_obstacle"), _OBS("battery_bus_voltage")),         # ToF + camera
+              (_OBS("battery_bus_voltage"), 64))                                    # INA226 + NTC
+
+    def __init__(self, n_out, d=64, layers=2, heads=4, out_gain=1.0):
+        super().__init__()
+        self.heads = heads
+        self.joint_in = nn.Linear(3, d)
+        self.joint_id = nn.Parameter(torch.randn(12, d) * 0.02)
+        self.group_in = nn.ModuleList(nn.Linear(b - a, d) for a, b in self.GROUPS)
+        self.summary = nn.Parameter(torch.zeros(1, 1, d))
+        self.blocks = nn.ModuleList(nn.ModuleDict({
+            "ln1": nn.LayerNorm(d), "qkv": nn.Linear(d, 3 * d), "proj": nn.Linear(d, d), "ln2": nn.LayerNorm(d),
+            "ff": nn.Sequential(nn.Linear(d, 2 * d), nn.GELU(), nn.Linear(2 * d, d))}) for _ in range(layers))
+        self.ln = nn.LayerNorm(d)
+        self.joint_out = nn.Linear(d, 1)
+        self.summary_out = nn.Linear(d, n_out - 12)
+        for head in (self.joint_out, self.summary_out):
+            nn.init.orthogonal_(head.weight, gain=out_gain)
+            nn.init.constant_(head.bias, 0.0)
+
+    def forward(self, obs):
+        joints = torch.stack([obs[:, s:s + 12] for s in self.LEG], dim=-1)                # (B, 12, 3)
+        tokens = [self.summary.expand(obs.shape[0], -1, -1), self.joint_in(joints) + self.joint_id]
+        tokens += [lin(obs[:, a:b]).unsqueeze(1) for lin, (a, b) in zip(self.group_in, self.GROUPS)]
+        h = torch.cat(tokens, dim=1)                                                      # (B, 19, d)
+        n, d = h.shape[1], h.shape[2]
+        for blk in self.blocks:
+            qkv = blk["qkv"](blk["ln1"](h)).reshape(-1, n, 3, self.heads, d // self.heads).permute(2, 0, 3, 1, 4)
+            q, k, v = qkv[0], qkv[1], qkv[2]
+            att = torch.softmax(q @ k.transpose(-2, -1) * (d // self.heads) ** -0.5, dim=-1)
+            h = h + blk["proj"]((att @ v).transpose(1, 2).reshape(-1, n, d))
+            h = h + blk["ff"](blk["ln2"](h))
+        h = self.ln(h)
+        return torch.cat([self.joint_out(h[:, 1:13]).squeeze(-1), self.summary_out(h[:, 0])], dim=-1)
+
+
+class TokenTransformerActorCritic(MLPActorCritic):
+    """SensorTokenTransformer actor, MLP critic (training only; the transformer critic doubled the rollout's CPU
+    inference for no change on the robot); same PPO interface and 64-in / 32-out ONNX as the MLP."""
+
+    def __init__(self, obs_dim=64, act_dim=32, d_model=64, num_layers=2, num_heads=4):
+        nn.Module.__init__(self)
+        assert obs_dim == 64 and act_dim > 12, "sensor tokens follow OBS_64_NAMES, leg actions first"
+        self.obs_dim, self.act_dim, self.arch_name = obs_dim, act_dim, "token_transformer"
+        self.actor_mean = nn.Sequential(
+            SensorTokenTransformer(act_dim, d_model, num_layers, num_heads, out_gain=0.01), nn.Tanh())
+        self.log_std = nn.Parameter(torch.ones(act_dim) * -1.2)
+        self.critic = nn.Sequential(nn.Linear(obs_dim, 512), nn.ELU(), nn.Linear(512, 256), nn.ELU(),
+                                    nn.Linear(256, 1))
+
+
 class HumanoidTransformerActorCritic(nn.Module):
     """SOTA Hybrid Humanoid Transformer Actor-Critic Policy (20M to 50M+ parameters).
 
@@ -796,12 +861,14 @@ class ObsNorm(nn.Module):
         return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
 
 
-def ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess=None, stale=False):
+def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
     """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
     With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
     the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
-    start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1."""
-    b_obs, b_act, b_logp, b_adv, b_ret = batch
+    start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1.
+    A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them."""
+    b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
+    b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
     b_w = torch.ones_like(b_adv)
     if stale:
@@ -824,10 +891,9 @@ def ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess=None, sta
                                 -mb_adv * torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef)).mean()
             v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
             loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
-            if teacher_sess is not None and getattr(args, "distill_coef", 0.0) > 0.0:
-                teacher_acts = teacher_sess.run(None, {"obs": b_obs[mb_idx].cpu().numpy()})[0]
-                t_target = torch.tensor(teacher_acts, dtype=torch.float32, device=b_obs.device)
-                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]), t_target)
+            if b_teach is not None:
+                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]),
+                                                                         b_teach[mb_idx])
             optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
@@ -933,6 +999,9 @@ def train(args):
             num_layers=args.num_layers,
             num_heads=args.num_heads,
         ).to(device)
+    elif args.arch == "token_transformer":
+        policy = TokenTransformerActorCritic(obs_dim=obs_dim, act_dim=act_dim, d_model=args.d_model,
+                                             num_layers=args.num_layers, num_heads=args.num_heads).to(device)
     elif args.arch == "deep_res":
         policy = DeepResidualActorCritic(
             obs_dim=obs_dim, act_dim=act_dim, hidden_dim=args.hidden_dim, num_blocks=args.num_blocks
@@ -982,6 +1051,7 @@ def train(args):
             import onnxruntime as ort
             teacher_sess = ort.InferenceSession(str(teacher_path))
             print(f"[*] Teacher policy loaded for knowledge distillation: {teacher_path.name}")
+    distill = teacher_sess is not None and args.distill_coef > 0.0
 
     effective_lr = 8e-5 if args.arch == "transformer" and args.lr == 2e-4 else args.lr
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
@@ -1047,10 +1117,13 @@ def train(args):
         rew_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
         done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=rollout_dev)
         val_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
+        teach_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev) if distill else None
         actor.eval()
         for step in range(rollout_len):
             total_steps += num_envs
             obs_buf[step] = current_obs
+            if distill:     # the teacher's ONNX carries its own normalizer: give it the raw observation
+                teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": raw_obs.cpu().numpy()})[0])
 
             with torch.no_grad():
                 action, log_prob, _, value = actor.get_action_and_value(current_obs)
@@ -1084,11 +1157,11 @@ def train(args):
                 rew_buf, val_buf, done_buf, next_val, gamma=args.gamma, lam=args.gae_lambda
             )
         batch = tuple(t.reshape(rollout_len * num_envs, *t.shape[2:]).to(device)
-                      for t in (obs_buf, act_buf, logp_buf, advantages, returns))
+                      for t in (obs_buf, act_buf, logp_buf, advantages, returns) + ((teach_buf,) if distill else ()))
 
         # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
         if learner is None:
-            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess)
+            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args)
         else:
             clip_fracs = pending.result() if pending is not None else [0.0]
             actor.load_state_dict(policy.state_dict())
@@ -1132,7 +1205,7 @@ def train(args):
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
         if learner is not None:
-            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, teacher_sess, True)
+            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True)
 
     if pending is not None:
         pending.result()
@@ -1174,11 +1247,12 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Train YuHou-00 PPO Locomotion")
     parser.add_argument("--arch", type=str, default="titan_transformer",
                         choices=["perceptive_transformer", "perceptive_titan",
-                                 "titan_transformer", "transformer", "deep_res", "mlp"],
+                                 "titan_transformer", "transformer", "token_transformer", "deep_res", "mlp"],
                         help="Network architecture")
     parser.add_argument("--perception", action="store_true", default=False,
                         help="Enable hardware-grounded 60-dim perception layer (FSR + ToF + Mag + Telemetry)")
     parser.add_argument("--hidden-dim", type=int, default=512, help="Hidden dimension for deep_res / transformer")
+    parser.add_argument("--d-model", type=int, default=64, help="Token width for token_transformer")
     parser.add_argument("--num-blocks", type=int, default=4, help="Number of residual blocks for deep_res")
     parser.add_argument("--num-layers", type=int, default=2, help="Number of transformer layers")
     parser.add_argument("--num-heads", type=int, default=4, help="Number of transformer attention heads")
