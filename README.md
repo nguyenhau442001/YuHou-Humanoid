@@ -7,16 +7,15 @@
 Low-cost bipedal humanoids designed in code (parametric CAD → URDF → MuJoCo), built from parts sold in
 Ho Chi Minh City. *Cute outside, capable inside. Made in Vietnam 🇻🇳.*
 
-| <img src="docs/images/yuhou00.png" width="200" alt="YuHou-00 in MuJoCo"> | <img src="docs/images/dynamic_walk.gif" width="240" alt="YuHou-00 walking"> | <img src="docs/images/yuhou01/revb_views.png" width="300" alt="YuHou-01 views"> |
-| :---: | :---: | :---: |
-| YuHou-00, the CAD twin | YuHou-00 walking in MuJoCo | YuHou-01, the 1.74 m twin |
+| <img src="docs/images/yuhou00.png" width="200" alt="YuHou-00 in MuJoCo"> | <img src="docs/images/dynamic_walk.gif" width="240" alt="YuHou-00 walking"> |
+| :---: | :---: |
+| YuHou-00, the CAD twin | YuHou-00 walking in MuJoCo |
 
-## Two robots
+## The robot
 
 | Robot | What it is | Status | Start here |
 | --- | --- | --- | --- |
-| **YuHou-00** (main) | 570 mm servo humanoid, the robot that gets built: printable CAD, STM32 firmware, ROS 2, RL. Growing to 23 DoF with YuHou-01's waist yaw, 4-DoF arms and look | CAD and sim done; hybrid upgrade in progress | [architecture](docs/architecture.md) |
-| **YuHou-01** (archived) | 1.74 m human-scale twin; YuHou-00 is its 1/3 scale. Kept as the reference design and for the [lessons](docs/learn/README.md) | Frozen at Rev.C2 | [Rev.C proposal](docs/engineering/yuhou01_revc_proposal.md) |
+| **YuHou-00** (main) | 570 mm servo humanoid, the robot that gets built: printable CAD, STM32 firmware, ROS 2, RL. Growing to 23 DoF with a waist yaw and 4-DoF arms | CAD and sim done; hybrid upgrade in progress | [architecture](docs/architecture.md) |
 
 YuHou-00 at a glance (generated from the CAD by `docs/engineering/gen_docs.py`):
 
@@ -49,7 +48,6 @@ ROS 2, RViz2 and the macOS / Ubuntu setup: [Getting started](docs/getting_starte
 | [`software/ai/`](software/ai/README.md) | RL policies, observation space, benchmarks; MuJoCo twins in [`sim/mujoco/`](software/ai/sim/mujoco/README.md), dynamics in [`sim/pinocchio/`](software/ai/sim/pinocchio/README.md) |
 | [`design/`](design/README.md) | Industrial design, Blender models, shell concepts |
 | [`docs/`](docs/) | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/DECISIONS.md), engineering reports |
-| [`docs/learn/`](docs/learn/README.md) | Học lại từ gốc: short lessons (Vietnamese) on YuHou-01, each a script to run, the result and why |
 
 ## Contributing
 
