@@ -31,8 +31,8 @@ YuHou-00 at a glance (generated from the CAD by `docs/engineering/gen_docs.py`):
 ```bash
 make setup                 # .venv from uv.lock
 make test                  # pytest, flake8, docs and sim checks (no ROS needed)
-make demo                  # YuHou-01 replays the recorded "wave" take -> demo_wave.mp4
-python3 software/ai/sim/mujoco/yuhou_webcam.py                        # YuHou-01 copies you from the webcam
+make demo                  # YuHou replays the recorded "wave" take -> demo_wave.mp4
+python3 software/ai/sim/mujoco/yuhou_webcam.py                        # YuHou copies you from the webcam
 python3 software/ros2/src/humanoid_control/scripts/yuhou00_visualizer.py   # YuHou-00 3D sim (K = kick, I = ice)
 ```
 

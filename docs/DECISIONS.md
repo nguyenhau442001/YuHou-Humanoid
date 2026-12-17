@@ -463,3 +463,11 @@ Template:
   0.8 on the old sole.
 - **Dropped:** a random start of `step_count` (it is also the gait clock, so the reference would start mid-stride).
 - **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env}.py`, `test/test_yuhou00_rl.py`
+
+## 2026-12-18 — The mini is the only YuHou; the webcam viewer moves to it
+- **Chose:** The small biped from `hardware/mechanical` is the one YuHou; the 1.74 m YuHou-01 (Rev.B to D6) is dropped
+  and its files go in the next change. `yuhou_webcam.py` now poses `yuhou00.xml` through `pose_retarget.Retargeter`
+  (the retarget `pose_imitation_node` already uses): Pose only, no hands, wrist IK or shell guard, which the mini
+  lacks. Takes and `make demo` replay unchanged.
+- **Dropped:** Porting `yuhou_retarget` / `yuhou_arm_ik` (6-DoF arms, waist, wrists: joints the mini does not have).
+- **Files:** `software/ai/sim/mujoco/yuhou_webcam.py`, `humanoid_perception/test/test_landmark_log.py`, READMEs

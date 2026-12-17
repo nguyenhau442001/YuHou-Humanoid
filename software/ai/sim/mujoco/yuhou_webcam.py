@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
-"""YuHou-01 copies you from the Mac webcam in MuJoCo, no ROS: MediaPipe Pose + Hands -> yuhou_retarget (arms 6-DoF,
-waist, neck), yuhou_arm_ik (wrists placed where yours are) and yuhou_hand_retarget (five fingers) ->
-collision_guard_yuhou01 (stops a limb at shell contact) -> the yuhou01c2.xml twin, posed kinematically (no
-physics; the legs hold zero). One window: you (selfie view, landmarks drawn) beside the robot seen from the front,
-so with mirror on it moves like your reflection. On exit it prints the frame rate and the processing latency per
-stage, from the frame leaving the camera to the robot on screen (the camera's own exposure and transfer, ~1-2
-frames, comes on top).
+"""YuHou copies you from the Mac webcam in MuJoCo, no ROS: MediaPipe Pose -> pose_retarget (shoulder pitch and
+roll, elbow per arm, neck yaw, head pitch: the same retarget as pose_imitation_node) -> the yuhou00.xml twin, posed
+kinematically (no physics; the legs hold zero; check_imitation.py runs it with physics). One window: you (selfie
+view, landmarks drawn) beside the robot seen from the front, so with mirror on it moves like your reflection. On
+exit it prints the frame rate and the processing latency per stage, from the frame leaving the camera to the robot
+on screen (the camera's own exposure and transfer, ~1-2 frames, comes on top).
 
-Needs: python3 -m pip install "mediapipe==0.10.*" mujoco opencv-python. The two MediaPipe models (~10 MB) are
+Needs: python3 -m pip install "mediapipe==0.10.*" mujoco opencv-python. The MediaPipe Pose model (~10 MB) is
 downloaded once to ~/.cache/yuhou. macOS asks for camera access for the terminal app on the first run.
     python3 software/ai/sim/mujoco/yuhou_webcam.py                  # q or Esc quits
-    python3 software/ai/sim/mujoco/yuhou_webcam.py --pose-model lite --no-hands
+    python3 software/ai/sim/mujoco/yuhou_webcam.py --pose-model lite
     python3 software/ai/sim/mujoco/yuhou_webcam.py --source clip.mp4 --seconds 20 --headless   # benchmark
     python3 software/ai/sim/mujoco/yuhou_webcam.py --record wave --seconds 20      # takes/wave.npz (landmark_log)
     python3 software/ai/sim/mujoco/yuhou_webcam.py --replay wave --headless        # no camera, no MediaPipe
-A replay runs as fast as it can (retarget, IK and render only), on the time stamps of the take.
+A replay runs as fast as it can (retarget and render only), on the time stamps of the take.
     python3 software/ai/sim/mujoco/yuhou_webcam.py --replay wave --headless --out wave.mp4   # H.264, real speed
-
-MediaPipe's hand labels assume a mirrored (selfie) image, which an unflipped webcam frame is not, so each hand takes
-its label from the nearest wrist of the Pose landmarks instead (the swapped MediaPipe label if no wrist is seen).
 """
 import argparse
 import signal
@@ -34,32 +30,23 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "ros2" / "src" / "humanoid_perception" / "scripts"))
 import landmark_log as ll  # noqa: E402
 import pose_retarget as pr  # noqa: E402
-import yuhou_arm_ik as ik  # noqa: E402
-import yuhou_hand_retarget as hr  # noqa: E402
-import yuhou_retarget as yr  # noqa: E402
-import collision_guard_yuhou01 as cg  # noqa: E402
-from check_yuhou01 import SPECS  # noqa: E402
+from yuhou00_mjcf import mm  # noqa: E402
 
-MJCF = HERE / "yuhou01c2.xml"
+MJCF = HERE / "yuhou00.xml"
 TAKES = HERE / "takes"                    # recorded landmark takes (landmark_log), kept in the repo
 CACHE = Path("~/.cache/yuhou").expanduser()
 URL = "https://storage.googleapis.com/mediapipe-models/"
 POSE_URL = URL + "pose_landmarker/pose_landmarker_{0}/float16/latest/pose_landmarker_{0}.task"
-HAND_URL = URL + "hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task"
-STAGES = ("pose", "hands", "retarget", "render", "total")
+STAGES = ("pose", "retarget", "render", "total")
 LAST = CACHE / "last_frame.jpg"           # the last view, saved on exit: what the camera gave and what the robot did
 CANVAS = (1600, 1000)                     # w, h: 16:10 like the MacBook screen; camera 800x600 over the angle panel
 ROBOT_RENDER = (800, 1000)                # full size: measured only ~2 ms slower than 480x600 scaled up
-FRAME_BODIES = ("world", "torso_link", "head_link", *(f"{s}_{b}" for s in "lr"
-                                                      for b in ("upper_arm_link", "forearm_link", "hand_link")))
-PANEL = (*yr.ARM, *hr.LEADS)              # per side; pip, dip and thumb ip follow their lead joint
-# MediaPipe Pose bones (arms, legs, feet, hands) and the torso outline; Hands bones per finger from the wrist
+FRAME_BODIES = ("world", "base_link", "head_pitch_link",
+                *(f"{s}_{b}" for s in "lr" for b in ("shoulder_roll_link", "elbow_link")))
+# MediaPipe Pose bones (arms, legs, feet, hands) and the torso outline
 BONES = ((11, 13), (13, 15), (12, 14), (14, 16), (15, 17), (15, 19), (17, 19), (16, 18), (16, 20), (18, 20),
          (23, 25), (25, 27), (27, 29), (29, 31), (27, 31), (24, 26), (26, 28), (28, 30), (30, 32), (28, 32))
 TORSO = (11, 12, 24, 23)
-FINGER_CHAINS = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20),
-                 (0, 17))
-HAND_BONES = tuple((a, b) for f in FINGER_CHAINS for a, b in zip(f, f[1:]))
 
 
 def ensure_model(url):
@@ -87,15 +74,6 @@ def pose_of(result, min_vis):
     return lm, vis, wrists, xy
 
 
-def hands_of(result, wrists):
-    """({label: 21x3 world landmarks}, [21x2 image xy]) of the detected hands."""
-    xy = [np.array([(p.x, p.y) for p in h]) for h in result.hand_landmarks]
-    labels = hr.label_hands([h[hr.WRIST] for h in xy], [h[0].category_name for h in result.handedness], wrists)
-    hands = {s: np.array([(p.x, p.y, p.z) for p in w])
-             for s, w in zip(labels, result.hand_world_landmarks) if s is not None}
-    return hands, xy
-
-
 class Robot:
     """The twin posed from joint targets, rendered from the front, with optional body frames (x red, y green,
     z blue) and joint axis arrows."""
@@ -104,12 +82,14 @@ class Robot:
         self.model = mujoco.MjModel.from_xml_path(str(MJCF))
         self.data = mujoco.MjData(self.model)
         self.adr = {self.model.joint(j).name: self.model.jnt_qposadr[j] for j in range(self.model.njnt)}
+        g = self.model.vis.global_
+        g.offwidth, g.offheight = max(g.offwidth, w), max(g.offheight, h)
         self.ren = mujoco.Renderer(self.model, h, w)
         self.cam = mujoco.MjvCamera()
-        self.cam.azimuth, self.cam.elevation, self.cam.distance = 180.0, -5.0, 2.6
-        self.cam.lookat[:] = (0.0, 0.0, 0.95)
+        self.cam.azimuth, self.cam.elevation, self.cam.distance = 180.0, -5.0, 1.0
+        self.cam.lookat[:] = (0.0, 0.0, 0.22)
         self.opt = mujoco.MjvOption()
-        self.frames = [(self.model.body(b).id, 0.25 if b == "world" else 0.15) for b in FRAME_BODIES]
+        self.frames = [(self.model.body(b).id, 0.10 if b == "world" else 0.06) for b in FRAME_BODIES]
         self.axes = False                 # solid shell; key a shows the body frames, see-through
 
     def toggle_axes(self):
@@ -144,8 +124,7 @@ def panel(cv2, robot, w, h):
     """The retargeted joint angles in degrees, each with a bar across its MJCF range; red within 5 % of a limit,
     where the retarget is clamped and the robot cannot follow."""
     img = np.full((h, w, 3), 28, np.uint8)
-    cols = [[f"{s}_{n}_joint" for n in PANEL] + extra for s, extra in (("l", ["waist_yaw_joint"]),
-                                                                       ("r", ["neck_yaw_joint", "neck_pitch_joint"]))]
+    cols = [pr.UPPER_JOINTS[:3], pr.UPPER_JOINTS[3:]]
     rows = max(len(c) for c in cols) + 1
     rh, cw = h // (rows + 1), w // 2
     font = cv2.FONT_HERSHEY_SIMPLEX
@@ -158,7 +137,7 @@ def panel(cv2, robot, w, h):
             u = (v - lo) / (hi - lo) if hi > lo else 0.5
             color = (60, 60, 255) if min(u, 1 - u) < 0.05 else (90, 200, 90)
             y = (i + 1) * rh - 8
-            name = j.removesuffix("_joint")[2 if j[1] == "_" else 0:]
+            name = j[2 if j[1] == "_" else 0:]
             cv2.putText(img, name, (x0, y), font, 0.42, color, 1)
             cv2.putText(img, f"{np.degrees(v):6.1f}", (x0 + 125, y), font, 0.42, color, 1)
             bx, bw = x0 + 200, cw - 225
@@ -188,12 +167,12 @@ def draw(cv2, img, pts, color):
         cv2.circle(img, (int((1 - x) * w), int(y * h)), 3, color, -1)       # selfie view: x flipped
 
 
-def draw_body(cv2, img, found, hand_xy, min_vis, solid):
-    """The person as a figure from the landmarks: torso, head, limbs and fingers (selfie view: x flipped).
+def draw_body(cv2, img, found, min_vis, solid):
+    """The person as a figure from the landmarks: torso, head and limbs (selfie view: x flipped).
     solid: a filled silhouette for a replay on black; otherwise thin bones over the camera image."""
     h, w = img.shape[:2]
     px = (lambda xy: (int((1 - xy[0]) * w), int(xy[1] * h)))
-    body, bone, hand = ((200, 200, 200), 14, 5) if solid else ((0, 200, 0), 2, 2)
+    body, bone = ((200, 200, 200), 14) if solid else ((0, 200, 0), 2)
     if found:
         _, vis, _, xy = found
         seen = vis >= min_vis
@@ -206,9 +185,6 @@ def draw_body(cv2, img, found, hand_xy, min_vis, solid):
             ears = [xy[i] for i in (pr.L_EAR, pr.R_EAR) if seen[i]]
             r = int(0.7 * w * abs(ears[0][0] - ears[1][0])) if len(ears) == 2 else bone * 2
             cv2.circle(img, px(xy[pr.NOSE]), max(r, 6), body, -1 if solid else 2, cv2.LINE_AA)
-    for pts in hand_xy:
-        for a, b in HAND_BONES:
-            cv2.line(img, px(pts[a]), px(pts[b]), (0, 180, 255), hand, cv2.LINE_AA)
 
 
 def draw_torso(cv2, img, found, min_vis, length=80):
@@ -247,8 +223,7 @@ def report(times, wall, seen):
         return
     src = "replayed take" if seen["size"] == "replay" else \
         f"camera {seen['size']}, brightness {seen['light'] / n:.0f}/255"
-    print(f"{n} frames in {wall:.1f} s: {n / wall:.1f} fps; person in {seen['person']} frames, "
-          f"{seen['hands'] / n:.1f} hands per frame; {src}")
+    print(f"{n} frames in {wall:.1f} s: {n / wall:.1f} fps; person in {seen['person']} frames; {src}")
     if seen["size"] == "replay":
         pass
     elif seen["light"] / n < 15:
@@ -265,9 +240,6 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--source", default="0", help="camera index or video file (default 0)")
     ap.add_argument("--pose-model", default="full", choices=("lite", "full", "heavy"))
-    ap.add_argument("--no-hands", action="store_true", help="arms, waist and neck only")
-    ap.add_argument("--no-ik", action="store_true", help="arms from joint angles only, no wrist-position IK")
-    ap.add_argument("--no-guard", action="store_true", help="no self-collision guard (shells may intersect)")
     ap.add_argument("--no-mirror", action="store_true", help="your right drives the robot's right")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0: until q)")
     ap.add_argument("--headless", action="store_true", help="no window (benchmark)")
@@ -282,7 +254,7 @@ def main():
 
     import cv2
     rec = ll.Recorder() if args.record else None
-    pose = hand = cap = None
+    pose = cap = None
     if args.replay:
         path = take_path(args.replay)
         if not path.exists():
@@ -290,7 +262,6 @@ def main():
             sys.exit(f"no take {path}; record it first with --record {args.replay} (takes in {TAKES}: {have})")
         meta, log = ll.load(path)
         blank = np.zeros((*meta.get("size", (640, 480))[::-1], 3), np.uint8)
-        hand = not args.no_hands
         span = log[-1][0] - log[0][0] if len(log) > 1 else 0.0
         out_fps = (len(log) - 1) / span if span > 0 else 30.0
     else:
@@ -301,8 +272,6 @@ def main():
         pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=ensure_model(POSE_URL.format(args.pose_model))),
             running_mode=video, num_poses=1))
-        hand = None if args.no_hands else vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=ensure_model(HAND_URL)), running_mode=video, num_hands=2))
 
         src = int(args.source) if args.source.isdigit() else args.source
         cap = cv2.VideoCapture(src)
@@ -313,18 +282,14 @@ def main():
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
     robot = Robot(*ROBOT_RENDER)
-    guard = None if args.no_guard else cg.Guard(SPECS["c2"])
     mirror = not args.no_mirror
-    body = yr.Retargeter(yr.load_limits(robot.model), mirror, args.min_vis) if args.no_ik else \
-        ik.IKRetargeter(robot.model, yr.load_limits(robot.model), mirror, args.min_vis)
-    params = hr.load_params(robot.model)
-    fingers = hr.HandRetargeter(yr.load_limits(robot.model, hr.JOINTS), params, mirror)
-    times, seen = {s: [] for s in STAGES}, {"person": 0, "hands": 0, "light": 0.0, "size": None}
+    body = pr.Retargeter(pr.load_limits(Path(mm.gait.URDF).read_text()), mirror, args.min_vis)
+    times, seen = {s: [] for s in STAGES}, {"person": 0, "light": 0.0, "size": None}
     stop = []
     signal.signal(signal.SIGINT, lambda *_: stop.append(1))     # Ctrl-C ends the loop, then MediaPipe closes cleanly
     view = None
     t0, last_ms = time.perf_counter(), -1
-    title = "YuHou-01 imitation (q quits)"
+    title = "YuHou imitation (q quits)"
     full = True
     if not args.headless:
         cv2.namedWindow(title, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
@@ -337,10 +302,9 @@ def main():
             if args.replay:
                 if len(times["total"]) == len(log):
                     break
-                t, found, hands, hand_xy = log[len(times["total"])]
-                hands, hand_xy = (hands, hand_xy) if hand else ({}, [])
+                t, found, _, _ = log[len(times["total"])]
                 frame, seen["size"] = blank.copy(), "replay"
-                t_cap = t_pose = t_hand = time.perf_counter()
+                t_cap = t_pose = time.perf_counter()
             else:
                 ok, frame = cap.read()
                 if not ok:
@@ -353,35 +317,25 @@ def main():
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 found = pose_of(pose.detect_for_video(image, last_ms), args.min_vis)
                 t_pose = time.perf_counter()
-                hands, hand_xy = hands_of(hand.detect_for_video(image, last_ms), found[2] if found else {}) \
-                    if hand else ({}, [])
-                t_hand = time.perf_counter()
                 if rec:
-                    rec.add(t, found, hands, hand_xy)
+                    rec.add(t, found, {}, [])
             q = body.update(found[0], found[1], t) if found else dict(body.q)
-            if hand:
-                q.update(hr.couple(fingers.update(hands, None, t), params))
-            if guard:
-                q = guard(q)
             seen["person"] += found is not None
-            seen["hands"] += len(hands)
             t_ret = time.perf_counter()
             robot_img = robot.show(q)
             t_ren = time.perf_counter()
             img = cv2.flip(frame, 1)
             s = min(cw / 2 / img.shape[1], ch * 0.6 / img.shape[0])
             img = cv2.resize(img, (int(img.shape[1] * s), int(img.shape[0] * s)))
-            draw_body(cv2, img, found, hand_xy, args.min_vis, solid=bool(args.replay))
+            draw_body(cv2, img, found, args.min_vis, solid=bool(args.replay))
             if found:
                 draw(cv2, img, found[3][:25], (0, 200, 0))
                 if robot.axes:
                     draw_torso(cv2, img, found, args.min_vis)
-            for pts in hand_xy:
-                draw(cv2, img, pts, (0, 180, 255))
             fps = len(times["total"]) / max(t, 1e-6)
             lat = 1000 * np.median(times["total"][-30:]) if times["total"] else 0.0
             status = "person" if found else "NO PERSON"
-            cv2.putText(img, f"{status}  hands {len(hands)}  {fps:4.1f} fps  {lat:3.0f} ms  mirror {mirror}",
+            cv2.putText(img, f"{status}  {fps:4.1f} fps  {lat:3.0f} ms  mirror {mirror}",
                         (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 200, 0) if found else (0, 0, 255), 2)
             left = np.vstack([fit(cv2, img, cw // 2, ch * 6 // 10), panel(cv2, robot, cw // 2, ch - ch * 6 // 10)])
             view = np.hstack([left, fit(cv2, cv2.cvtColor(robot_img, cv2.COLOR_RGB2BGR), cw - cw // 2, ch)])
@@ -401,8 +355,7 @@ def main():
                     cv2.setWindowProperty(title, cv2.WND_PROP_FULLSCREEN,
                                           cv2.WINDOW_FULLSCREEN if full else cv2.WINDOW_NORMAL)
             t_end = time.perf_counter()
-            for s, dt in zip(STAGES, (t_pose - t_cap, t_hand - t_pose, t_ret - t_hand, t_ren - t_ret,
-                                      t_end - t_cap)):
+            for s, dt in zip(STAGES, (t_pose - t_cap, t_ret - t_pose, t_ren - t_ret, t_end - t_cap)):
                 times[s].append(dt)
     finally:
         wall = time.perf_counter() - t0
@@ -415,15 +368,13 @@ def main():
         if rec and rec.rows:
             path = take_path(args.record)
             path.parent.mkdir(parents=True, exist_ok=True)
-            rec.save(path, pose_model=args.pose_model, hands=hand is not None, min_vis=args.min_vis,
+            rec.save(path, pose_model=args.pose_model, hands=False, min_vis=args.min_vis,
                      size=[int(v) for v in seen["size"].split("x")], source=args.source,
                      mediapipe=mp.__version__, date=time.strftime("%Y-%m-%d %H:%M:%S"))
             print(f"{len(rec.rows)} frames recorded to {path}")
         if cap:
             cap.release()
             pose.close()
-            if hand:
-                hand.close()
         cv2.destroyAllWindows()
     report(times, wall, seen)
 

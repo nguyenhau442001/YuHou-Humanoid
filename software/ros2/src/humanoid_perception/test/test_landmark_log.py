@@ -15,7 +15,6 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 import landmark_log as ll  # noqa: E402
 import pose_clips  # noqa: E402
 import pose_retarget as pr  # noqa: E402
-import yuhou_retarget as yr  # noqa: E402
 
 
 def live_frames():
@@ -65,10 +64,10 @@ def test_replay_gives_the_live_angles(tmp_path):
     live = live_frames()
     save(live, tmp_path / "take.npz")
     _, back = ll.load(tmp_path / "take.npz")
-    limits = {j: (-3.0, 3.0, 3.0) for j in yr.JOINTS}
+    limits = {j: (-3.0, 3.0, 3.0) for j in pr.UPPER_JOINTS}
     runs = []
     for frames in (live, back):
-        r = yr.Retargeter(limits)
+        r = pr.Retargeter(limits)
         runs.append([r.update(f[0], f[1], t) if f else dict(r.q) for t, f, _, _ in frames])
     assert runs[0] == runs[1]
 
