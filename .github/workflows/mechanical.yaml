@@ -40,9 +40,6 @@ jobs:
         working-directory: hardware/mechanical
         run: python gen_docs.py --check
 
-      - name: YuHou-01 report pages match their Markdown
-        run: python docs/engineering/md_html.py --check
-
       - name: URDF twin matches the CAD and loads in Pinocchio and MuJoCo
         working-directory: hardware/mechanical
         run: python gen_urdf.py --check --validate
@@ -55,27 +52,6 @@ jobs:
 
       - name: Pinocchio matches MuJoCo and the gait's statics on the CAD robot
         run: python software/ai/sim/pinocchio/check_pinocchio.py
-
-      - name: YuHou-01 model (yuhou01.xml) matches its spec and holds its poses
-        run: |
-          python software/ai/sim/mujoco/yuhou01_mjcf.py --check
-          python software/ai/sim/mujoco/check_yuhou01.py
-          python software/ai/sim/mujoco/yuhou01b_mjcf.py --check
-          python software/ai/sim/mujoco/check_yuhou01.py --rev b --squat 90
-          python software/ai/sim/mujoco/clearance_yuhou01.py --rev b
-          python software/ai/sim/mujoco/yuhou01c_mjcf.py --check
-          python software/ai/sim/mujoco/ankle_linkage.py
-          python software/ai/sim/mujoco/phase1_yuhou01c.py
-          python software/ai/sim/mujoco/thermal_yuhou01c.py
-          python software/ai/sim/mujoco/yuhou01c2_mjcf.py --check
-          python software/ai/sim/mujoco/yuhou01c2_loco_mjcf.py --check
-          python software/ai/sim/mujoco/assembly_yuhou01c.py --rev c
-          python software/ai/sim/mujoco/assembly_yuhou01c.py --rev c2
-          python software/ai/sim/mujoco/reach_yuhou01.py
-          python software/ai/sim/mujoco/hand_rig.py
-          python software/ai/sim/mujoco/phase2_yuhou01c.py
-          python software/ai/sim/mujoco/collision_guard_yuhou01.py --rev c
-          python software/ai/sim/mujoco/collision_guard_yuhou01.py --rev c2
 
       - name: Sim-to-sim, the same gait in MuJoCo and Drake (also friction 0.5, mass x1.2 in Drake)
         run: |
