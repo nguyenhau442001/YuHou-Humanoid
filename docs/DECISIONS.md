@@ -450,3 +450,16 @@ Template:
 - **Cost:** servo_sizing margin hip roll 1.00 -> 0.96, knee 1.09 -> 1.05 (both already under 1.10 on main).
 - **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, ankle roll meshes, MJCF, servo
   loads, docs
+
+## 2026-12-17 — DR curriculum: stagger the first episodes and wait two episode lengths after a (re)start
+- **Chose:** After the workers' reset each robot's first episode ends at a random 1..max_episode_steps limit (the
+  time-limit cut is bootstrapped, so learning is unchanged), and the curriculum counts no episode for the first two
+  episode lengths after the trainer starts or resumes.
+- **Why:** All 128 robots started together, so the fallers ended first and 87 survivors hit the time limit in one
+  step; the windows swung from 1.0 to 0.17 and lifted DR 0.8 → 0.9 twenty iterations after a resume, where the fall
+  rate had been 0.40 for 2,400 iterations (the same after the resume at 1581: 0.3 → 0.6 in 100 iterations).
+  Replaying the log with the warm-up keeps the level.
+- **Kept:** the s3_omni run stays at DR 0.9: on the 80 mm sole its fall rate there is 0.29, below the 0.40 it had at
+  0.8 on the old sole.
+- **Dropped:** a random start of `step_count` (it is also the gait clock, so the reference would start mid-stride).
+- **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env}.py`, `test/test_yuhou00_rl.py`

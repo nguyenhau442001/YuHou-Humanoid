@@ -1012,6 +1012,9 @@ def train(args):
     # the episodes of the last dr_window iterations
     dr_level = args.dr_start if args.dr_curriculum else 1.0
     dr_hist, dr_since = [], 0
+    # Every robot starts its episode at once (start or resume): the fallers end first and the survivors all hit the
+    # time limit together, so the first windows swing from ~1 to ~0. Count no episode for two episode lengths.
+    dr_warmup = start_iter + 2 * -(-getattr(vec_env, "max_episode_steps", 500) // rollout_len)
     if args.dr_curriculum and hasattr(vec_env, "set_dr_level"):
         vec_env.set_dr_level(dr_level)
         print(f"[*] DR curriculum from level {dr_level:.2f}")
@@ -1101,7 +1104,7 @@ def train(args):
                       round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
                       optimizer.param_groups[0]["lr"], round(dr_level, 2)])
         log_file.flush()
-        if args.dr_curriculum and dr_level < 1.0:
+        if args.dr_curriculum and dr_level < 1.0 and iteration >= dr_warmup:
             dr_hist += list(ep[:, 2])
             dr_since += 1
             if dr_since >= args.dr_window and len(dr_hist) >= 30 and np.mean(dr_hist) < args.dr_fall:
