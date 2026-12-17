@@ -1,4 +1,4 @@
-"""Bought parts and print rules for YuHou-00's mechanics: servos, screws, inserts, bearings.
+"""Bought parts and print rules for YuHou's mechanics: servos, screws, inserts, bearings.
 
 Every size is in millimetres. Values marked MEASURE come from datasheets and clone-to-clone they vary by a few
 tenths: measure the servos you bought with calipers and update this file before printing. Everything downstream

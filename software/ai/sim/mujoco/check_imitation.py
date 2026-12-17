@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""YuHou-00 copies a person in MuJoCo with physics, no ROS: MediaPipe-like landmark clips (pose_clips.py) go through
+"""YuHou copies a person in MuJoCo with physics, no ROS: MediaPipe-like landmark clips (pose_clips.py) go through
 pose_retarget.Retargeter, the same code as the webcam node, and become servo targets for the arms and head while the
 legs hold the gait's start pose. Reports whether the robot stays up, its tilt and CoM shift, how closely the arm
 servos follow, and the servo loads against stall. --video writes an MP4: the robot, with the person inset.
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from yuhou00_mjcf import REPO, mm  # noqa: E402
+from yuhou_mjcf import REPO, mm  # noqa: E402
 
 sys.path.insert(0, str(REPO / "software" / "ros2" / "src" / "humanoid_perception" / "scripts"))
 import pose_clips  # noqa: E402
@@ -84,7 +84,7 @@ class Video:
 
 
 def run(clip="all", mirror=True, video=None, seed=0):
-    sim = mm.YuHou00Sim(mm.cad_mjcf())
+    sim = mm.YuHouSim(mm.cad_mjcf())
     stance, _ = gait.crouch_pose(1.0)
     sim.reset(stance)
     sim.step(int(1.0 / sim.model.opt.timestep))                     # settle on the stance
@@ -114,7 +114,7 @@ def run(clip="all", mirror=True, video=None, seed=0):
                 if fell is None and (xyz[2] < FALLEN_Z or sim.tilt() > math.radians(45)):
                     fell = t
         if vid:
-            vid.frame(sim, lm, vis, f"YuHou-00 imitation: {names[int(np.searchsorted(bounds, t, side='right'))]}")
+            vid.frame(sim, lm, vis, f"YuHou imitation: {names[int(np.searchsorted(bounds, t, side='right'))]}")
     if vid:
         vid.close()
     loads, err = np.array(loads), np.degrees(np.array(err))

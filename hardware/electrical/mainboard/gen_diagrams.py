@@ -64,7 +64,7 @@ class Sheet:
 
     def title_block(self):
         x, y, w = W - 560, H - 150, 550
-        rows = [("Project", "YH-00 YuHou-00 humanoid: mainboard YH0-MB rev A"), ("Title", self.title),
+        rows = [("Project", "YH-00 YuHou humanoid: mainboard YH0-MB rev A"), ("Title", self.title),
                 ("Doc no.", f"{DOC}   Rev {REV}   Sheet {self.no} / {self.n}"),
                 ("Date / drawn", f"{date.today().isoformat()}   H. Nguyen Ngoc"),
                 ("Status", STATUS), ("Source", "hardware/electrical/mainboard/gen_diagrams.py")]

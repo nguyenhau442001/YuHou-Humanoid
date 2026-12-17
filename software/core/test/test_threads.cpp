@@ -7,7 +7,7 @@
 #include "byte_ring.h"
 #include "seqlock.h"
 
-using namespace yuhou00;
+using namespace yuhou;
 
 int main() {
   int failures = 0;

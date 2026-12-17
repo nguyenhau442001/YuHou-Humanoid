@@ -1,46 +1,46 @@
-# YuHou-00 in MuJoCo — physics on the robot generated from the CAD
+# YuHou in MuJoCo — physics on the robot generated from the CAD
 
-One robot description: `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, written by
+One robot description: `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, written by
 `hardware/mechanical/gen_urdf.py` from the printable CAD (joint axes where the parts put them, joint limits the
 parts are checked for, every link's mass, CoM and inertia from its solids, servo ratings from `hardware.py`).
 MuJoCo, the gait, RViz2, MoveIt, the RL environment and the firmware joint table are all built from it.
 
 ```text
-hardware/mechanical (CAD) ──gen_urdf.py──▶ yuhou00_cad.urdf ──yuhou00_mujoco.cad_mjcf()──▶ yuhou00.xml / bridge / RL env
+hardware/mechanical (CAD) ──gen_urdf.py──▶ yuhou_cad.urdf ──yuhou_mujoco.cad_mjcf()──▶ yuhou.xml / bridge / RL env
                                                   │
-                                                  └──▶ yuhou00_gait.py (leg geometry, masses) ──JointTrajectory──▶ MuJoCo
+                                                  └──▶ yuhou_gait.py (leg geometry, masses) ──JointTrajectory──▶ MuJoCo
 ```
 
 | Component | Model |
 | --- | --- |
-| Kinematics, limits, inertials | `yuhou00_cad.urdf` (1083 g, hip pitch axes 137 mm above the floor) |
+| Kinematics, limits, inertials | `yuhou_cad.urdf` (1083 g, hip pitch axes 137 mm above the floor) |
 | Collision | Each link's bounding box (group 0); legs collide with the floor and with each other |
-| Servo | `τ = kp (q* − q) − kv q̇`, clipped at the URDF effort (catalogue stall torque); `kp` = `yuhou00_gait.SERVO_KP` = 6 N·m/rad, `kv` = 0.03, armature 2e-5 kg·m² |
+| Servo | `τ = kp (q* − q) − kv q̇`, clipped at the URDF effort (catalogue stall torque); `kp` = `yuhou_gait.SERVO_KP` = 6 N·m/rad, `kv` = 0.03, armature 2e-5 kg·m² |
 | IMU | Site on `imu_link` (MPU6050 on deck 1): accelerometer, gyro, orientation |
 | Camera | `head_camera` on `camera_link` (camera mount on the head, 15° down) |
 | Trajectories | Linear interpolation like `joint_trajectory_controller`; stamp 0 executes immediately |
 
-The gait (`yuhou00_gait.py`) plans on the same URDF: the pelvis is placed by whole-body IK so the CoM of the CAD masses
+The gait (`yuhou_gait.py`) plans on the same URDF: the pelvis is placed by whole-body IK so the CoM of the CAD masses
 sits over the stance foot, the pelvis rolls toward the loaded foot (`LEAN`) to unload the stance hip roll, and each
 command carries the static servo sag (hold torque / `SERVO_KP`, ×`SAG_FF`).
 
 ## Running
 
 ```zsh
-python3 sim/mujoco/yuhou00_mjcf.py            # regenerate yuhou00.xml after gen_urdf.py changed the URDF (--check in CI)
+python3 sim/mujoco/yuhou_mjcf.py            # regenerate yuhou.xml after gen_urdf.py changed the URDF (--check in CI)
 python3 sim/mujoco/check_mujoco.py          # headless demo: fell or not, distance, heading, servo loads -> servo_loads.csv
 python3 sim/mujoco/servo_sizing.py --check  # leg servos: needed torque (x2.5, today and +110 g) vs stall, exit 1 if short
-mjpython sim/mujoco/yuhou00_viewer.py --physics
-python3 sim/mujoco/yuhou00_viewer.py --png yuhou00.png
-mjpython sim/mujoco/yuhou00_drive.py       # drive it: gamepad (hold LB / L1, pip install pysdl2 pysdl2-dll) or arrows, X stop
-python3 sim/mujoco/yuhou00_drive.py --check  # headless: walk 6 s on the reference gait (--model p.onnx: a policy)
+mjpython sim/mujoco/yuhou_viewer.py --physics
+python3 sim/mujoco/yuhou_viewer.py --png yuhou.png
+mjpython sim/mujoco/yuhou_drive.py       # drive it: gamepad (hold LB / L1, pip install pysdl2 pysdl2-dll) or arrows, X stop
+python3 sim/mujoco/yuhou_drive.py --check  # headless: walk 6 s on the reference gait (--model p.onnx: a policy)
 
 conda activate ros2_jazzy && source .mac/install/setup.zsh
-ros2 launch humanoid_description yuhou00_mujoco.launch.py gait:=true      # physics + RViz2 + demo gait
-ros2 launch humanoid_description yuhou00_view.launch.py                   # kinematic playback, no physics
+ros2 launch humanoid_description yuhou_mujoco.launch.py gait:=true      # physics + RViz2 + demo gait
+ros2 launch humanoid_description yuhou_view.launch.py                   # kinematic playback, no physics
 ```
 
-`yuhou00.xml` runs with `pip install mujoco` alone (no ROS, no xacro).
+`yuhou.xml` runs with `pip install mujoco` alone (no ROS, no xacro).
 
 ## Results on the CAD robot (MuJoCo 4.0, 1 ms step)
 
@@ -67,7 +67,7 @@ real robot, and keep a TPU sole for friction.
 
 Webcam imitation (no ROS, run from a terminal on the Mac): `yuhou_webcam.py` feeds MediaPipe Pose through
 `pose_retarget.py` in `humanoid_perception/scripts` (shoulder pitch and roll, elbow, neck yaw, head pitch; the same
-retarget as `pose_imitation_node.py`) and poses `yuhou00.xml` kinematically (legs at zero) beside the selfie view. On
+retarget as `pose_imitation_node.py`) and poses `yuhou.xml` kinematically (legs at zero) beside the selfie view. On
 exit it prints the frame rate and the latency of each stage.
 
 ```bash

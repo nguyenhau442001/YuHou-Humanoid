@@ -1,4 +1,4 @@
-"""YuHou-00 visual skin v0: the Design C look (design/blender/renders: rounded white shell, navy joint covers, orange
+"""YuHou visual skin v0: the Design C look (design/blender/renders: rounded white shell, navy joint covers, orange
 shoulder caps, knee pads and ears, LED face) wrapped around the v4 frame. One set of rounded solids per URDF link,
 robot frame (mm) at the zero pose, left side; the right side is its mirror.
 

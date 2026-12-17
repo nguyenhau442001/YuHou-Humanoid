@@ -1,11 +1,11 @@
-"""Mechanical audit of YuHou-00: the questions check.py, robot.py and shell.py do not ask.
+"""Mechanical audit of YuHou: the questions check.py, robot.py and shell.py do not ask.
 
     python audit.py                 # every section, writes out/audit.json (about 15 min)
     python audit.py twin walls      # only the named sections
     python audit.py --strict        # exit 1 if a section reports a defect
 
 Sections
-    twin      CAD joint positions and checked ranges against yuhou00_cad.urdf (the generated digital twin)
+    twin      CAD joint positions and checked ranges against yuhou_cad.urdf (the generated digital twin)
     limits    each leg joint driven to its URDF limit: first angle at which the printed parts collide
     reach     how far a leg adducts and an arm rolls inward before it meets the robot's own body
     sweep     every joint alone over the range the CAD was drawn for, every 5 degrees
@@ -38,7 +38,7 @@ import robot as R
 import shell as SH
 
 REPO = C.REPO
-URDF = REPO / "software" / "ros2" / "src" / "humanoid_description" / "urdf" / "yuhou00_cad.urdf"   # gen_urdf.py
+URDF = REPO / "software" / "ros2" / "src" / "humanoid_description" / "urdf" / "yuhou_cad.urdf"   # gen_urdf.py
 WIRING_G = 30.0                          # wiring allowance in the pelvis (weigh the harness when it exists)
 CLEAR = hw.GAP_MOVING                    # moving parts closer than this are reported as near-collisions
 PLA, PETG, TPU = 1.24e-3, 1.27e-3, 1.21e-3   # g/mm3
@@ -50,7 +50,7 @@ LEG_J = list(C.RANGES)
 
 # ------------------------------------------------------------------ the twin
 def urdf():
-    """{joint: (world position at the zero pose in mm, (lower, upper) in degrees)} from yuhou00_cad.urdf."""
+    """{joint: (world position at the zero pose in mm, (lower, upper) in degrees)} from yuhou_cad.urdf."""
     import xml.etree.ElementTree as ET
     rows = {}
     for j in ET.parse(URDF).getroot().findall("joint"):
@@ -85,7 +85,7 @@ def twin(leg, body):
         rows.append(dict(joint=name, cad_mm=[round(float(v), 1) for v in p], urdf_mm=[round(float(v), 1) for v in up],
                          axis_offset_mm=[round(float(v), 1) for v in off], cad_range=list(rng), urdf_range=list(urng),
                          range_covered=covered))
-    print("twin: joint axes, CAD (robot frame, mm) against yuhou00_cad.urdf (generated from it: expect no offset)")
+    print("twin: joint axes, CAD (robot frame, mm) against yuhou_cad.urdf (generated from it: expect no offset)")
     for r in rows:
         print(f"  {r['joint']:18s} CAD {str(r['cad_mm']):24s} URDF {str(r['urdf_mm']):22s} off-axis "
               f"{str(r['axis_offset_mm']):20s} CAD checked {r['cad_range']} URDF {r['urdf_range']}"
@@ -190,13 +190,13 @@ def sweep(leg, body, sh, step=5.0):
 # ------------------------------------------------------------------ motion test matrix, whole robot with the shell
 def gait_pose(t):
     """Gait targets as robot.assemble wants them: the right leg is the mirrored left, so its roll and yaw flip."""
-    import yuhou00_gait as G
+    import yuhou_gait as G
     flip = ("r_hip_yaw", "r_hip_roll", "r_ankle_roll", "r_shoulder_roll")
     return {k: float(np.degrees(v)) * (-1 if k in flip else 1) for k, v in G.targets(t).items()}
 
 
 def matrix_poses():
-    import yuhou00_gait as G
+    import yuhou_gait as G
     both = lambda **kw: {f"{s}_{k}": v for s in "lr" for k, v in kw.items()}       # noqa: E731
     out = {
         "01 neutral standing": {},
@@ -579,7 +579,7 @@ SECTIONS = ("twin", "limits", "reach", "sweep", "matrix", "walls", "fits", "prin
 def main():
     want = [a for a in sys.argv[1:] if not a.startswith("--")] or SECTIONS
     leg, body = LEG.Leg(), B.Body()
-    sh = None if set(want) <= {"twin", "limits", "walls", "cables"} else SH.YuHou00Shell(body, leg)
+    sh = None if set(want) <= {"twin", "limits", "walls", "cables"} else SH.YuHouShell(body, leg)
     run = {"twin": lambda: twin(leg, body), "limits": lambda: limits(leg), "reach": lambda: reach(leg, body, sh),
            "sweep": lambda: sweep(leg, body, sh),
            "matrix": lambda: matrix(leg, body, sh),

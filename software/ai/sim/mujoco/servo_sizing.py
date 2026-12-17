@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""YuHou-00 leg servo sizing: the torque each leg joint needs against the servo hardware.py puts there.
+"""YuHou leg servo sizing: the torque each leg joint needs against the servo hardware.py puts there.
 
 Needed = SF x the larger of two loads, worst of left and right:
-  static  hold torque at every instant of the demo plan (yuhou00_gait), with the pelvis lean the gait uses and
+  static  hold torque at every instant of the demo plan (yuhou_gait), with the pelvis lean the gait uses and
           without it (a controller that does not lean, e.g. an RL policy, loads the stance hip roll more)
   walk    99th percentile servo effort over the demo walked in MuJoCo (check_mujoco.run)
 for the robot today and with the planned waist yaw and shoulder yaws (+FUTURE_G on the torso).
@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from yuhou00_mjcf import REPO, mm  # noqa: E402
+from yuhou_mjcf import REPO, mm  # noqa: E402
 import check_mujoco as cm  # noqa: E402
 
 sys.path.insert(0, str(REPO / "hardware" / "mechanical"))
@@ -54,7 +54,7 @@ def robot(extra_kg=0.0, lean=None):
 
 
 def hold_at(com, yaw, feet, upper):
-    """Hold torque (N.m) per joint at one planned instant; the same pose and load split as yuhou00_gait.pose."""
+    """Hold torque (N.m) per joint at one planned instant; the same pose and load split as yuhou_gait.pose."""
     a, b = np.array(feet["l"][:2]), np.array(feet["r"][:2])
     d = a - b
     f = float(np.clip(2 * np.dot(np.asarray(com) - (a + b) / 2, d) / np.dot(d, d), -1.0, 1.0))
@@ -78,7 +78,7 @@ def static_worst(rate=10.0):
 
 def walk_peak(extra_kg=0.0):
     """p99 |effort| (N.m) per joint over the demo in MuJoCo, and whether the robot fell."""
-    sim = mm.YuHou00Sim(mm.cad_mjcf())
+    sim = mm.YuHouSim(mm.cad_mjcf())
     sim.model.body_mass[sim.base] += extra_kg
     r = cm.run(sim)
     return r["p99_Nm"], r["fell"] is not None

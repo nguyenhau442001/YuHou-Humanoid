@@ -7,8 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 OUT_PATH = REPO / "docs" / "images" / "social_preview.png"
-COPY_PATH = REPO / "docs" / "images" / "social_preview_yuhou00.png"
-ROBOT_PATH = REPO / "docs" / "images" / "yuhou00.png"
+COPY_PATH = REPO / "docs" / "images" / "social_preview_yuhou.png"
+ROBOT_PATH = REPO / "docs" / "images" / "yuhou.png"
 
 W, H = 1280, 640
 
@@ -115,11 +115,11 @@ def main():
     y_pos += 30
     draw.text((x_start, y_pos), "YUHOU HUMANOID", font=font_bold, fill=(255, 255, 255))
 
-    # C. Subtitle (YuHou-00 with Kon Tum Blue)
+    # C. Subtitle (YuHou with Kon Tum Blue)
     y_pos += 65
     draw.text(
         (x_start, y_pos),
-        "YuHou-00 · Next-Gen Locomotion & Digital Twin",
+        "YuHou · Next-Gen Locomotion & Digital Twin",
         font=font_sub,
         fill=(91, 176, 232),
     )
@@ -191,17 +191,17 @@ def main():
 
     # 6. Paste Robot on Right
     if ROBOT_PATH.exists():
-        yuhou00 = Image.open(ROBOT_PATH).convert("RGBA")
-        aspect = yuhou00.width / yuhou00.height
-        yuhou00_h = 560
-        yuhou00_w = int(yuhou00_h * aspect)
-        yuhou00_resized = yuhou00.resize((yuhou00_w, yuhou00_h), Image.Resampling.LANCZOS)
-        img.paste(yuhou00_resized, (1010 - yuhou00_w // 2, 40), yuhou00_resized)
+        yuhou = Image.open(ROBOT_PATH).convert("RGBA")
+        aspect = yuhou.width / yuhou.height
+        yuhou_h = 560
+        yuhou_w = int(yuhou_h * aspect)
+        yuhou_resized = yuhou.resize((yuhou_w, yuhou_h), Image.Resampling.LANCZOS)
+        img.paste(yuhou_resized, (1010 - yuhou_w // 2, 40), yuhou_resized)
 
     # 7. Subtle Border around entire canvas
     draw.rectangle([0, 0, W - 1, H - 1], outline=(51, 65, 85), width=2)
 
-    # Save to both social_preview.png and social_preview_yuhou00.png
+    # Save to both social_preview.png and social_preview_yuhou.png
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT_PATH, "PNG", optimize=True)
     img.save(COPY_PATH, "PNG", optimize=True)

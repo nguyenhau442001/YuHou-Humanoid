@@ -1,10 +1,10 @@
-# Assembly guide: YuHou-00
+# Assembly guide: YuHou
 
 The order to build the printable robot in, what each step needs, and how to take it apart again. Step pictures,
 hole tables and per-part drawings are in the two generated manuals, which stay the reference for detail:
 
 - [docs/mechanical/leg_v3.md](../mechanical/leg_v3.md): one leg, 14 steps.
-- [docs/mechanical/yuhou00_v4_lap_rap.md](../mechanical/yuhou00_v4_lap_rap.md): the whole robot, 21 steps.
+- [docs/mechanical/yuhou_v4_lap_rap.md](../mechanical/yuhou_v4_lap_rap.md): the whole robot, 21 steps.
 
 This guide adds what those do not say: which sub-assemblies block which screws, the order that follows from it,
 and the points where the CAD audit found something to watch. Tool access and removal paths were checked on the CAD

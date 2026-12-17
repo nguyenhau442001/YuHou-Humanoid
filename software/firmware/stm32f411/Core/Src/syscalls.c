@@ -4,11 +4,11 @@
 #include <stdint.h>
 #include <sys/stat.h>
 
-volatile uint32_t yuhou00_sbrk_calls;
+volatile uint32_t yuhou_sbrk_calls;
 
 void* _sbrk(ptrdiff_t incr) {
   (void)incr;
-  ++yuhou00_sbrk_calls;
+  ++yuhou_sbrk_calls;
   errno = ENOMEM;
   return (void*)-1;
 }

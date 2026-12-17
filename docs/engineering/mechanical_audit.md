@@ -1,4 +1,4 @@
-# Mechanical audit: YuHou-00
+# Mechanical audit: YuHou
 
 Audit of the printable CAD in `hardware/mechanical/` against five questions: can it be printed, assembled,
 serviced, moved through its joint ranges, and does it carry its loads. Numbers come from
@@ -10,15 +10,15 @@ at the end.
 ## The finding that decides everything else
 
 > **Status 2026-11-19: resolved.** The twin is now generated from the printable CAD (`gen_urdf.py` →
-> `yuhou00_cad.urdf` → MuJoCo, gait, RViz2, MoveIt, firmware joint table and engineering docs). `gen_robot.py`,
-> `yuhou00.urdf.xacro`, `mini_humanoid/` and the Design C Blender scripts and mass report have been removed. The
+> `yuhou_cad.urdf` → MuJoCo, gait, RViz2, MoveIt, firmware joint table and engineering docs). `gen_robot.py`,
+> `yuhou.urdf.xacro`, `mini_humanoid/` and the Design C Blender scripts and mass report have been removed. The
 > table below is kept as the record of what the audit found.
 
 The repository holds **two different robots under one name**, and only one of them can be printed.
 
 | | Digital twin | Printable CAD |
 | --- | --- | --- |
-| Source | `software/ai/sim/mini_humanoid/gen_robot.py` → URDF, MuJoCo, firmware tables; shell and mass from `design/blender/yuhou00_parts.py` (Design C) | `hardware/mechanical/leg.py`, `body.py`, `shell.py` (leg v3, body v4, shell v1) |
+| Source | `software/ai/sim/mini_humanoid/gen_robot.py` → URDF, MuJoCo, firmware tables; shell and mass from `design/blender/yuhou_parts.py` (Design C) | `hardware/mechanical/leg.py`, `body.py`, `shell.py` (leg v3, body v4, shell v1) |
 | Height | 303 mm | 407 mm (floor to helmet top) |
 | Mass | 677 g (PLA), `mass_budget.md` | about 1070 g (estimate, see verification §5) |
 | Hip point above the floor | 115 mm | 137.3 mm |
@@ -36,7 +36,7 @@ items ("robot cao ~400 mm ... URDF cần sinh lại"); it was never done. Until 
 policy trained in simulation is trained for a robot that will not be built, and the torque validation does not
 apply to the parts on the printer.
 
-This audit did **not** change any joint axis, origin or limit on either side. Which robot is YuHou-00 is a project
+This audit did **not** change any joint axis, origin or limit on either side. Which robot is YuHou is a project
 decision, not a CAD fix; the options are in "Decisions needed" below.
 
 ## Inventory
@@ -54,7 +54,7 @@ decision, not a CAD fix; the options are in "Decisions needed" below.
 | `hardware/mechanical/pose.py`, `robot.py` | Kinematic chains used to pose the CAD |
 | `hardware/mechanical/cabling.py`, `sensors.py`, `cots_loader.py` | Display-only harness, sensor and bought-part solids for the assembly export |
 | `software/ai/sim/mini_humanoid/gen_robot.py` | The twin: joint origins, axes, limits, servo allocation |
-| `design/blender/yuhou00_parts.py`, `yuhou00_mass.py` | Design C skin meshes and the 677 g mass model of the twin |
+| `design/blender/yuhou_parts.py`, `yuhou_mass.py` | Design C skin meshes and the 677 g mass model of the twin |
 
 ### Checks
 
@@ -69,10 +69,10 @@ decision, not a CAD fix; the options are in "Decisions needed" below.
 
 | Artifact | Written by | Tracked |
 | --- | --- | --- |
-| `hardware/mechanical/out/`: 41 STL and 41 STEP print files for the legs and frame (left and mirrored right), 5 shell files, `yuhou00_assembly.step`, `audit.json` | `gen_docs.py`, `gen_manual.py`, `shell.py`, `export_assembly.py`, `audit.py` | no (CI artifact `yuhou00-print-files`) |
+| `hardware/mechanical/out/`: 41 STL and 41 STEP print files for the legs and frame (left and mirrored right), 5 shell files, `yuhou_assembly.step`, `audit.json` | `gen_docs.py`, `gen_manual.py`, `shell.py`, `export_assembly.py`, `audit.py` | no (CI artifact `yuhou-print-files`) |
 | `docs/mechanical/leg_v3.md`, `drawings/*.png` | `gen_docs.py` | yes |
-| `docs/mechanical/yuhou00_v4_lap_rap.md`, `.html`, `v4/` | `gen_manual.py` | yes |
-| URDF, `yuhou00.xml`, firmware tables | `gen_robot.py`, `gen_tables.py` | yes |
+| `docs/mechanical/yuhou_v4_lap_rap.md`, `.html`, `v4/` | `gen_manual.py` | yes |
+| URDF, `yuhou.xml`, firmware tables | `gen_robot.py`, `gen_tables.py` | yes |
 | `docs/engineering/mass_budget.md`, `torque_validation.md` (blocks between `gen:` markers) | `docs/engineering/gen_docs.py` | yes |
 
 ### Mechanical content found
@@ -147,7 +147,7 @@ Non-geometry: lead-crossing count (`leg.cable_routes`), screw length and wording
 
 ## Decisions needed
 
-1. **Which robot is YuHou-00?**
+1. **Which robot is YuHou?**
    - *Regenerate the twin from the CAD* (recommended): `gen_robot.py` takes its joint origins, link masses and limits
      from `leg.py` / `body.py`; URDF, MuJoCo and firmware tables follow; mass budget and torque validation are re-run;
      the policy is retrained. This is the only route that ends in a printable robot, and it will show hip roll
@@ -204,7 +204,7 @@ Non-geometry: lead-crossing count (`leg.cable_routes`), screw length and wording
 Sources: `hardware/mechanical/hardware.py`, `joint.py`, `leg.py`, `gen_docs.py`, `gen_manual.py`, `README.md`;
 `docs/engineering/gen_docs.py`; `.github/workflows/lint.yaml`. New: `hardware/mechanical/audit.py`,
 `docs/engineering/mechanical_audit.md`, `assembly_guide.md`, `print_guide.md`, `mechanical_verification.md`.
-Regenerated: `docs/mechanical/leg_v3.md`, `drawings/*.png`, `yuhou00_v4_lap_rap.md`, `.html`, `v4/**`, and the stamp
+Regenerated: `docs/mechanical/leg_v3.md`, `drawings/*.png`, `yuhou_v4_lap_rap.md`, `.html`, `v4/**`, and the stamp
 lines of `docs/engineering/mass_budget.md`, `torque_validation.md`, `hardware_architecture.md`.
 
 Not touched: firmware, control, URDF, MuJoCo, RL, M0 criteria.

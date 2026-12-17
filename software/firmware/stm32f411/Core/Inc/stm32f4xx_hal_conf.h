@@ -1,4 +1,4 @@
-/* HAL configuration: only the modules YuHou-00 uses (keep in step with HAL_MODULES in tools/fetch_drivers.py). */
+/* HAL configuration: only the modules YuHou uses (keep in step with HAL_MODULES in tools/fetch_drivers.py). */
 #ifndef STM32F4xx_HAL_CONF_H
 #define STM32F4xx_HAL_CONF_H
 

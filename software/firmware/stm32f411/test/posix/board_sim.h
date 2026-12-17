@@ -12,7 +12,7 @@ extern std::atomic<int> oe_ever_on;                // OE was enabled at least on
 extern std::atomic<uint32_t> refreshes;            // watchdog refreshes
 extern std::atomic<int> watchdog_started;
 extern bool watchdog_reset;                        // what reset_by_watchdog() reports (set before start)
-extern yuhou00::ByteRing<4096> host_to_mcu;           // test driver writes, comm task reads
-extern yuhou00::ByteRing<65536> mcu_to_host;          // comm task writes, test driver reads
+extern yuhou::ByteRing<4096> host_to_mcu;           // test driver writes, comm task reads
+extern yuhou::ByteRing<65536> mcu_to_host;          // comm task writes, test driver reads
 
 }  // namespace sim

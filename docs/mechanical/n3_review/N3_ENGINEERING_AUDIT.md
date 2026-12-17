@@ -277,7 +277,7 @@ Theo quy tắc của task, CAD chỉ được sửa sau khi các mục sau có c
 
 ## Nguồn
 
-- Source CAD: `hardware/mechanical/joint.py`, `body.py`, `hardware.py`; URDF `yuhou00_cad.urdf` (khối lượng, CoM).
+- Source CAD: `hardware/mechanical/joint.py`, `body.py`, `hardware.py`; URDF `yuhou_cad.urdf` (khối lượng, CoM).
 - MR63ZZ: OD và bore dung sai 0/−0.008, bề rộng 0/−0.12 — [TFL MR63zz](https://www.sdtflbearing.com/?p=11464),
   [SKD SMR63zz](https://www.skdin.com/products/productid-SMR63zz).
 - Tán cấy M2: [TFC threaded inserts brochure](https://www.controlsdrivesautomation.com/orgfiles/ZORGF000011/CDA/EnhancedEntries/TFC/TFC%20Threaded%20Inserts%20Brochure%20UK.PDF),

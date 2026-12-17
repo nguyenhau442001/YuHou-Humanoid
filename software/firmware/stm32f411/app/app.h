@@ -16,7 +16,7 @@
 #include "task.h"
 #include "protocol.h"
 
-namespace yuhou00 {
+namespace yuhou {
 namespace app {
 
 constexpr UBaseType_t PRIO_SUPERVISOR = 5, PRIO_CONTROL = 4, PRIO_COMM = 3, PRIO_DIAG = 1;
@@ -46,4 +46,4 @@ uint32_t rx_ring_drops();
 uint32_t allocations_after_start();
 
 }  // namespace app
-}  // namespace yuhou00
+}  // namespace yuhou

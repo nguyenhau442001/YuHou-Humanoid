@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 uint16_t crc16(const uint8_t* data, size_t n, uint16_t crc) {
   for (size_t i = 0; i < n; ++i) {
@@ -92,4 +92,4 @@ bool FrameParser::push(uint8_t b, Frame& frame) {
   return true;
 }
 
-}  // namespace yuhou00
+}  // namespace yuhou

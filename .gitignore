@@ -63,17 +63,17 @@ differential_drive_mobile_robot.egg-info/top_level.txt
 # Hardware-independent control core (not a catkin lib/ output)
 !/lib/
 *.pt
-src/humanoid_control/models/yuhou00_policy_v4.*.onnx
-src/humanoid_control/models/yuhou00_policy_v3.2*.onnx
-!src/humanoid_control/models/yuhou00_policy_v4.1_ultra_res.onnx
-src/humanoid_control/models/yuhou00_policy_v5.*.onnx
-src/humanoid_control/models/yuhou00_policy_v3.4*.onnx
-!src/humanoid_control/models/yuhou00_policy_v6.0_apex_master.onnx
-src/humanoid_control/models/yuhou00_policy_v6.1*.onnx
-src/humanoid_control/models/yuhou00_policy_v7.*.onnx
-!src/humanoid_control/models/yuhou00_policy_v7.25_evolved.onnx
-src/humanoid_control/models/yuhou00_policy_v8.*.onnx
-!src/humanoid_control/models/yuhou00_policy_v8.3_transformer_hybrid.onnx
+src/humanoid_control/models/yuhou_policy_v4.*.onnx
+src/humanoid_control/models/yuhou_policy_v3.2*.onnx
+!src/humanoid_control/models/yuhou_policy_v4.1_ultra_res.onnx
+src/humanoid_control/models/yuhou_policy_v5.*.onnx
+src/humanoid_control/models/yuhou_policy_v3.4*.onnx
+!src/humanoid_control/models/yuhou_policy_v6.0_apex_master.onnx
+src/humanoid_control/models/yuhou_policy_v6.1*.onnx
+src/humanoid_control/models/yuhou_policy_v7.*.onnx
+!src/humanoid_control/models/yuhou_policy_v7.25_evolved.onnx
+src/humanoid_control/models/yuhou_policy_v8.*.onnx
+!src/humanoid_control/models/yuhou_policy_v8.3_transformer_hybrid.onnx
 *.wav
 
 # Gemini MCP Server Secrets

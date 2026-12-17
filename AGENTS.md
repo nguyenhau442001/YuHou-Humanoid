@@ -39,7 +39,7 @@ Two layers: **control** (the agent cannot do damage) and **understanding** (the 
    python3 docs/engineering/gen_docs.py --check
    python3 scripts/check_readme.py
    ```
-   and, for anything that moves the robot, it runs in the MuJoCo twin (`software/ai/sim/mujoco/yuhou00.xml`).
+   and, for anything that moves the robot, it runs in the MuJoCo twin (`software/ai/sim/mujoco/yuhou.xml`).
    Report the actual output; never claim a check passed without running it.
 
 ### 1.2 Understanding

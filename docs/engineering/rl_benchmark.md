@@ -4,13 +4,13 @@
 > Those policies have been removed; the environment now simulates the robot generated from the CAD. The method
 > below still applies; the numbers have to be measured again after retraining.
 
-This document details the multi-dimensional evaluation methodology, foundation model comparison cards, 10-criteria violent disturbance benchmarks, 20 canonical motion scenarios, and 20 biomechanical human-likeness parameters (HLI-20) for the YuHou-00 humanoid platform.
+This document details the multi-dimensional evaluation methodology, foundation model comparison cards, 10-criteria violent disturbance benchmarks, 20 canonical motion scenarios, and 20 biomechanical human-likeness parameters (HLI-20) for the YuHou humanoid platform.
 
 ---
 
 ## 🏆 Foundation Model Evaluation Leaderboard
 
-Mirroring frontier foundation AI benchmarks (e.g. Anthropic Claude Opus / OpenAI GPT-4o model cards), YuHou-00 policies are evaluated across a multi-dimensional matrix rather than a single scalar score:
+Mirroring frontier foundation AI benchmarks (e.g. Anthropic Claude Opus / OpenAI GPT-4o model cards), YuHou policies are evaluated across a multi-dimensional matrix rather than a single scalar score:
 
 | Evaluation Dimension | Metric / Stress Range | Baseline Kinematic | v1.0 Light MLP | v8.1 Apex Titan | v9.0 Titan Transformer | v12.0 Adaptive Pitch *(Active Champion)* |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -35,7 +35,7 @@ Mirroring frontier foundation AI benchmarks (e.g. Anthropic Claude Opus / OpenAI
 
 ## 🏋️ 10-Criteria Comprehensive & Violent Locomotion Benchmark Suite
 
-Validated via [`eval_yuhou00_benchmark.py`](../../src/humanoid_control/scripts/eval_yuhou00_benchmark.py):
+Validated via [`eval_yuhou_benchmark.py`](../../src/humanoid_control/scripts/eval_yuhou_benchmark.py):
 
 1. **Omnidirectional Violent Kick Disturbance (15%):** Impulses $(0.04 - 0.20\text{ Ns})$ across 6 angles ($0^\circ, 45^\circ, 90^\circ, 135^\circ, 180^\circ, 270^\circ$).
 2. **Extreme Friction Drop / Ice Shock (10%):** Instantaneous friction drop $\mu = 1.0 \to 0.15$ with yaw drift tracking.
@@ -50,11 +50,11 @@ Validated via [`eval_yuhou00_benchmark.py`](../../src/humanoid_control/scripts/e
 
 To run the head-to-head comparison across all policies:
 ```bash
-python3 src/humanoid_control/scripts/eval_yuhou00_benchmark.py --compare baseline \
-  src/humanoid_control/models/yuhou00_policy_v1.0_light_50iter.onnx \
-  src/humanoid_control/models/yuhou00_policy_v8.1_apex_titan.onnx \
-  src/humanoid_control/models/yuhou00_policy_v9.0_titan_transformer.onnx \
-  src/humanoid_control/models/yuhou00_policy_v12.0_adaptive_pitch_sprint.onnx
+python3 src/humanoid_control/scripts/eval_yuhou_benchmark.py --compare baseline \
+  src/humanoid_control/models/yuhou_policy_v1.0_light_50iter.onnx \
+  src/humanoid_control/models/yuhou_policy_v8.1_apex_titan.onnx \
+  src/humanoid_control/models/yuhou_policy_v9.0_titan_transformer.onnx \
+  src/humanoid_control/models/yuhou_policy_v12.0_adaptive_pitch_sprint.onnx
 ```
 
 ---
@@ -113,14 +113,14 @@ Each parameter evaluates biological fidelity on a normalized scale (5.0 points m
 
 To run the complete 20-motion suite and view the HLI-20 report:
 ```bash
-python3 src/humanoid_control/scripts/humanoid_benchmark_20motions.py --model models/yuhou00_policy.onnx
+python3 src/humanoid_control/scripts/humanoid_benchmark_20motions.py --model models/yuhou_policy.onnx
 ```
 
 ---
 
 ## ⚡ Apple Silicon M4 Hardware Acceleration Profile
 
-Validated via [`benchmark_yuhou00_sim.py`](../../src/humanoid_control/scripts/benchmark_yuhou00_sim.py):
+Validated via [`benchmark_yuhou_sim.py`](../../src/humanoid_control/scripts/benchmark_yuhou_sim.py):
 
 * **Native C MuJoCo Engine:** **147,970 steps/second** (148× real-time) with 8 parallel worker threads.
 * **PyTorch MPS (Metal GPU):** **769,271 transitions/second** forward + backward throughput for policy optimization.
@@ -129,7 +129,7 @@ Validated via [`benchmark_yuhou00_sim.py`](../../src/humanoid_control/scripts/be
 
 Run simulation and training throughput benchmark:
 ```bash
-python3 src/humanoid_control/scripts/benchmark_yuhou00_sim.py
+python3 src/humanoid_control/scripts/benchmark_yuhou_sim.py
 ```
 
 ---

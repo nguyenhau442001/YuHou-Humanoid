@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""YuHou-00 demo in MuJoCo with physics, no ROS: the robot generated from the CAD (yuhou00_cad.urdf), the trajectory
-yuhou00_gait.py sends, the servo model of the ROS 2 bridge. Reports fell or not, distance, heading, tilt, hip height
+"""YuHou demo in MuJoCo with physics, no ROS: the robot generated from the CAD (yuhou_cad.urdf), the trajectory
+yuhou_gait.py sends, the servo model of the ROS 2 bridge. Reports fell or not, distance, heading, tilt, hip height
 and servo loads against stall, and writes the gait torques to sim/mujoco/servo_loads.csv (read by the
 engineering docs).
 
@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from yuhou00_mjcf import REPO, mm  # noqa: E402
+from yuhou_mjcf import REPO, mm  # noqa: E402
 
 LOADS = Path(__file__).resolve().parent / "servo_loads.csv"
 
@@ -79,7 +79,7 @@ def main():
     ap.add_argument("--armature", type=float, default=mm.ARMATURE)
     ap.add_argument("--no-write", action="store_true", help=f"do not write {LOADS.name}")
     args = ap.parse_args()
-    sim = mm.YuHou00Sim(mm.cad_mjcf(args.kp, args.kv, args.armature))
+    sim = mm.YuHouSim(mm.cad_mjcf(args.kp, args.kv, args.armature))
     r = run(sim)
     print("fell: no" if r["fell"] is None else f"fell: yes, {r['fell']:.1f} s after the trajectory arrived")
     print(f"walked {r['dx'] * 1e3:.0f} mm forward, {r['dy'] * 1e3:+.0f} mm sideways, heading {r['yaw']:+.1f} deg "

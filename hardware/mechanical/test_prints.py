@@ -144,7 +144,7 @@ def markdown():
     spline_h = j.axis_point(J.S.spline_top)[1] - back
     a = []
     w = a.append
-    w("# YuHou-00 · In thử và đo servo (bước 1)")
+    w("# YuHou · In thử và đo servo (bước 1)")
     w("")
     w("Sinh tự động bởi `hardware/mechanical/test_prints.py` từ `hardware.py`, `joint.py`, `leg.py` — không sửa tay. "
       "Đơn vị mm.")

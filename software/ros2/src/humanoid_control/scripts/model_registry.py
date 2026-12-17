@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Model Registry and Version Management for YuHou-00 Humanoid RL Policies.
+"""Model Registry and Version Management for YuHou Humanoid RL Policies.
 
 Provides semantic versioning, ONNX metadata embedding/inspection, and active model switching
 (symlink management) for rolling forward and rolling back models safely.
@@ -9,14 +9,14 @@ Usage:
     python3 src/humanoid_control/scripts/model_registry.py list
 
     # Inspect metadata embedded inside an ONNX policy
-    python3 src/humanoid_control/scripts/model_registry.py inspect src/humanoid_control/models/yuhou00_policy.onnx
+    python3 src/humanoid_control/scripts/model_registry.py inspect src/humanoid_control/models/yuhou_policy.onnx
 
     # Activate (switch or rollback) to a specific version
     python3 src/humanoid_control/scripts/model_registry.py activate v2.0_deep_500iter
 
     # Register a new model version
     python3 src/humanoid_control/scripts/model_registry.py register \
-        src/humanoid_control/models/yuhou00_policy_v2.0.onnx \
+        src/humanoid_control/models/yuhou_policy_v2.0.onnx \
         --version v2.0_deep_500iter \
         --desc "Deep ResNet 2.6M params trained for 500 iters with kick disturbance"
 """
@@ -37,7 +37,7 @@ while REPO.parent != REPO and not (REPO / ".git").exists() and not (REPO / "AGEN
     REPO = REPO.parent
 MODELS_DIR = REPO / "software" / "ai" / "models" if (REPO / "software" / "ai" / "models").exists() else REPO / "models"
 REGISTRY_FILE = MODELS_DIR / "model_registry.json"
-ACTIVE_SYMLINK = MODELS_DIR / "yuhou00_policy.onnx"   # what yuhou00_rl_node.py loads by default
+ACTIVE_SYMLINK = MODELS_DIR / "yuhou_policy.onnx"   # what yuhou_rl_node.py loads by default
 
 
 def load_registry():
@@ -130,7 +130,7 @@ def register_model(model_path, version, description="", arch="deep_res",
         meta_to_embed.update(extra_meta)
 
     # Embed metadata into ONNX binary
-    set_onnx_metadata(model_path, meta_to_embed, doc_string=f"YuHou-00 Policy {version} ({arch})")
+    set_onnx_metadata(model_path, meta_to_embed, doc_string=f"YuHou Policy {version} ({arch})")
 
     # Update JSON registry
     registry = load_registry()
@@ -161,7 +161,7 @@ def register_model(model_path, version, description="", arch="deep_res",
 
 
 def activate_model(version, registry=None):
-    """Point the active yuhou00_policy.onnx symlink to the specified version."""
+    """Point the active yuhou_policy.onnx symlink to the specified version."""
     if registry is None:
         registry = load_registry()
 
@@ -256,7 +256,7 @@ def inspect_model(model_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="YuHou-00 Humanoid RL Model Registry & Version Manager")
+    parser = argparse.ArgumentParser(description="YuHou Humanoid RL Model Registry & Version Manager")
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommand to execute")
 
     # list

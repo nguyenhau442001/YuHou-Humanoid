@@ -3,7 +3,7 @@
 #pragma once
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 class LoopStats {
  public:
@@ -36,4 +36,4 @@ class LoopStats {
   uint32_t jitter_hist_[BINS] = {};
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

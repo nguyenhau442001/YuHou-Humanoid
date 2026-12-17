@@ -5,7 +5,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
-namespace yuhou00 {
+namespace yuhou {
 namespace app {
 
 namespace {
@@ -69,4 +69,4 @@ Diag Diagnostics::build(const DiagSources& src, uint32_t now_ms) {
 }
 
 }  // namespace app
-}  // namespace yuhou00
+}  // namespace yuhou

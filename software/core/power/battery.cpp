@@ -1,6 +1,6 @@
 #include "battery.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 // Typical LiPo cell OCV after a rest, from 0 % to 100 % in 5 % steps (manufacturer curves at 0.2 C, 25 C).
 static const float OCV[21] = {3.27f, 3.61f, 3.69f, 3.71f, 3.73f, 3.75f, 3.77f, 3.79f, 3.80f, 3.82f, 3.84f,
@@ -64,4 +64,4 @@ void BatteryEstimator::update(uint32_t dt_ms, float v_pack, float i_a, bool i_va
   soc_ = clamp01(soc_ + (s_v - soc_) * w * dt / (tau + dt));
 }
 
-}  // namespace yuhou00
+}  // namespace yuhou

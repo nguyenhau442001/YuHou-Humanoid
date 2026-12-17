@@ -1,7 +1,7 @@
 """Generate the whole-robot assembly manual (Vietnamese) from leg.py + body.py:
 
-    docs/mechanical/yuhou00_v4_lap_rap.md          the manual (BOM, parts, holes, steps, wiring, service)
-    docs/mechanical/yuhou00_v4_lap_rap.html        the same, one self-contained printable page
+    docs/mechanical/yuhou_v4_lap_rap.md          the manual (BOM, parts, holes, steps, wiring, service)
+    docs/mechanical/yuhou_v4_lap_rap.html        the same, one self-contained printable page
     docs/mechanical/v4/drawings/<part>.png      3-view drawing per printed part, holes labelled H1…
     docs/mechanical/v4/steps/<step>.png         one picture per assembly step, new parts orange, screws red
     mechanical/out/{L,R}_<part>.{step,stl}       print files for the body parts (legs: gen_docs.py)
@@ -489,7 +489,7 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     md = []
     a = md.append
     H = -floor
-    a("# YuHou-00 v4 · Whole-Robot Assembly Manual")
+    a("# YuHou v4 · Whole-Robot Assembly Manual")
     a("")
     a("Sinh tự động bởi `mechanical/gen_manual.py` từ `leg.py` + `body.py` — không sửa tay. Đơn vị mm. Hệ trục robot: "
       "gốc ở giữa hai điểm hông H, x ra trước, y sang TRÁI robot, z lên trên, robot đứng thẳng. Bên phải là ảnh gương "
@@ -632,7 +632,7 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     a("2. **In thử** `hip_block` (2 ổ servo) và đế S1: servo trượt vào bằng tay; PCA9685 khớp 4 trụ.")
     a("3. **Phiếu thử lỗ**: in tấm 30 × 15 × 3 có lỗ Ø2.3, Ø3.2, Ø3.3, Ø4.0, Ø6.05. Ø2.3 phải cho M2 lọt; Ø6.05 phải "
       "ép được MR63ZZ. Lệch > 0.1 mm → chỉnh XY hole compensation trong slicer, KHÔNG sửa file.")
-    a("4. **Căn giữa servo**: cấp nguồn từng servo, đưa về 1500 µs (`yuhou00_link.py … calibrate` hoặc bộ test servo). "
+    a("4. **Căn giữa servo**: cấp nguồn từng servo, đưa về 1500 µs (`yuhou_link.py … calibrate` hoặc bộ test servo). "
       "Chỉ ép horn khi servo đang ở 1500 µs và khâu ở tư thế 0 (thẳng) như mô tả ở từng bước. Dán nhãn tên khớp lên "
       "dây từng servo (bảng mục 9).")
     a("5. **Dụng cụ**: lục giác 1.5 / 2.0 / 2.5 mm, tua vít PH0 (dài ≥ 40 mm), mỏ hàn đầu cấy tán 220 °C, kìm, "
@@ -706,7 +706,7 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
       "chạm; mọi ốc của tay/cổ/đầu vặn được bằng dụng cụ thẳng (elbow: ở tư thế roll 90°); mọi servo tay/cổ/đầu rút "
       "ra được theo trục khi tháo khâu phía sau nó.")
     a("- `check.py`: chân như leg_v3 (va chạm, rút servo, dụng cụ, 2 chân cạnh nhau).")
-    a("- Roll vai bị giới hạn ≥ 0° (bản cũ −10°): dưới 0° cẳng tay chạm thân và đế gắn chân. URDF (`yuhou00_cad.urdf`) "
+    a("- Roll vai bị giới hạn ≥ 0° (bản cũ −10°): dưới 0° cẳng tay chạm thân và đế gắn chân. URDF (`yuhou_cad.urdf`) "
       "và bảng khớp firmware lấy giới hạn này từ CAD.")
     a("")
     a("## 11. Open Items")
@@ -719,8 +719,8 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     a("4. Vỏ Design C phải vẽ lại quanh khung này, bắt vào 16 tán vỏ đã chừa sẵn.")
     a("")
     text = "\n".join(md) + "\n"
-    (DOCS / "yuhou00_v4_lap_rap.md").write_text(text)
-    (DOCS / "yuhou00_v4_lap_rap.html").write_text(to_html(text))
+    (DOCS / "yuhou_v4_lap_rap.md").write_text(text)
+    (DOCS / "yuhou_v4_lap_rap.html").write_text(to_html(text))
 
 
 def to_html(md):
@@ -780,7 +780,7 @@ td,th{border:1px solid #d6dce6;padding:4px 6px;vertical-align:top}th{background:
 img{max-width:100%;border:1px solid #e3e7ee;border-radius:6px}code{background:#F3F5F8;padding:1px 4px;border-radius:3px;
 font-size:12px}.li{margin:4px 0 4px 18px}figure{margin:10px 0;page-break-inside:avoid}
 @media print{h3{page-break-before:always}body{max-width:none}}"""
-    return (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>YuHou-00 v4 · Assembly Manual</title>"
+    return (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>YuHou v4 · Assembly Manual</title>"
             f"<style>{css}</style></head><body>{''.join(out)}</body></html>")
 
 

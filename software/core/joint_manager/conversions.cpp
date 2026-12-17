@@ -4,7 +4,7 @@
 
 #include "joint_table.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -42,4 +42,4 @@ int16_t q_to_wire(float q) {
 
 float q_from_wire(int16_t w) { return w / Q_SCALE; }
 
-}  // namespace yuhou00
+}  // namespace yuhou

@@ -359,7 +359,7 @@ def sweep(step_deg=4.0):
     import shell as SH
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     body, leg = B.Body(), LEG.Leg()
-    sh = SH.YuHou00Shell(body, leg)
+    sh = SH.YuHouShell(body, leg)
     j = body.joints["head_pitch"]
     core = j.place(J.cyl(3.5, -60, 60))
     lo, hi = R.RANGES["head_pitch"]

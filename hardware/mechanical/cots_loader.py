@@ -1,4 +1,4 @@
-"""COTS (Commercial Off-The-Shelf) 3D Model Loader and Placer for YuHou-00 Humanoid.
+"""COTS (Commercial Off-The-Shelf) 3D Model Loader and Placer for YuHou Humanoid.
 
 Loads accurate vendor STEP models for off-the-shelf components:
   - TowerPro MG90S / MG92B metal-gear micro servos (18 joints)

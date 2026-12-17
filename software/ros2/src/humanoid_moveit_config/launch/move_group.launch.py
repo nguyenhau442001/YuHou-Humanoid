@@ -1,4 +1,4 @@
-"""Launch move_group node for YuHou-00 Humanoid manipulation."""
+"""Launch move_group node for YuHou Humanoid manipulation."""
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
@@ -29,12 +29,12 @@ def generate_launch_description():
     # Robot Description (URDF from xacro)
     robot_description_content = Command([
         PathJoinSubstitution([FindExecutable(name="xacro")]), " ",
-        PathJoinSubstitution([desc_share, "urdf", "yuhou00_cad.urdf"]),
+        PathJoinSubstitution([desc_share, "urdf", "yuhou_cad.urdf"]),
     ])
     robot_description = {"robot_description": ParameterValue(robot_description_content, value_type=str)}
 
     # Robot Description Semantic (SRDF)
-    srdf_path = PathJoinSubstitution([moveit_share, "config", "yuhou00.srdf"])
+    srdf_path = PathJoinSubstitution([moveit_share, "config", "yuhou.srdf"])
     robot_description_semantic = {"robot_description_semantic": ParameterValue(
         Command(["cat ", srdf_path]), value_type=str
     )}

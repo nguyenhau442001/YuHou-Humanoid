@@ -1,15 +1,15 @@
 # Mass budget
 
-The single mass model for YuHou-00: the robot generated from the printable CAD. `hardware/mechanical/gen_urdf.py`
+The single mass model for YuHou: the robot generated from the printable CAD. `hardware/mechanical/gen_urdf.py`
 weighs every component once (`audit.weigh`: printed parts with their print recipe, servos with a horn and screw
-allowance, boards, battery, shell, TPU soles, wiring) and writes both `yuhou00_cad.urdf` (what MuJoCo, the gait and the
+allowance, boards, battery, shell, TPU soles, wiring) and writes both `yuhou_cad.urdf` (what MuJoCo, the gait and the
 firmware use) and `docs/engineering/cad_mass.json` (what this page shows).
 
 Tables between `gen:` markers are written by `python docs/engineering/gen_docs.py` from those sources. Do not edit
 them by hand; CI fails if they drift.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `4de53408d6e5`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `b052c2939d17`
 <!-- /gen:stamp -->
 
 ## Current configuration
@@ -48,7 +48,7 @@ Mass figures that still appear in older documents describe robots that will not 
 
 ## Per link
 
-CoM in the link frame, inertia about the link CoM (diagonal shown; the full tensor is in `yuhou00_cad.urdf`). Right
+CoM in the link frame, inertia about the link CoM (diagonal shown; the full tensor is in `yuhou_cad.urdf`). Right
 side mirrors left.
 
 <!-- gen:links -->

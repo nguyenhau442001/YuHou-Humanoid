@@ -74,7 +74,7 @@ class EvolutionKnowledgeBase:
                 {
                     "id": "ERR-01",
                     "mistake": "Setting action_scale > 0.10 when resuming pre-trained weights causes joint flaring.",
-                    "observed_in": "yuhou00_rl_env legacy straight_line override",
+                    "observed_in": "yuhou_rl_env legacy straight_line override",
                     "mitigation": "Strictly lock action_scale = 0.08 across all training and evaluation runs.",
                 },
                 {

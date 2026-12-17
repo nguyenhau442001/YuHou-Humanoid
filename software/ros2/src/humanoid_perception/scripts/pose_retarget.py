@@ -1,10 +1,10 @@
-"""MediaPipe Pose world landmarks -> YuHou-00 upper-body joint angles (numpy only, no ROS, no MediaPipe).
+"""MediaPipe Pose world landmarks -> YuHou upper-body joint angles (numpy only, no ROS, no MediaPipe).
 
 The robot copies the person's arms and head: shoulder pitch, shoulder roll and elbow per arm, neck yaw and head
 pitch. Legs are not imitated (that needs balance control). Joint limits and speed limits come from the CAD URDF
-(yuhou00_cad.urdf), so the retarget follows the mechanics without copied numbers.
+(yuhou_cad.urdf), so the retarget follows the mechanics without copied numbers.
 
-Robot conventions (yuhou00_cad.urdf, REP-103 base_link: x forward, y left, z up), arm hanging down at zero:
+Robot conventions (yuhou_cad.urdf, REP-103 base_link: x forward, y left, z up), arm hanging down at zero:
     shoulder_pitch  about y, negative raises the arm forward      upper arm = Ry(p) Rx(r) (0, 0, -1)
     shoulder_roll   about x, left arm positive / right arm negative raises it sideways
     elbow           about y, negative bends the forearm forward (0 = straight)

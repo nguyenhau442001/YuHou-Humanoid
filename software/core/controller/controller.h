@@ -12,7 +12,7 @@
 #include "protocol.h"
 #include "trajectory.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 struct Inputs {
   uint32_t now_ms;
@@ -119,4 +119,4 @@ class Controller {
   int txhead_ = 0, txcount_ = 0;
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

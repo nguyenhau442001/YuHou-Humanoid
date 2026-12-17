@@ -3,7 +3,7 @@
 <package format="3">
   <name>humanoid_moveit_config</name>
   <version>0.1.0</version>
-  <description>MoveIt 2 configuration and motion planning for YuHou-00 Humanoid manipulation</description>
+  <description>MoveIt 2 configuration and motion planning for YuHou Humanoid manipulation</description>
   <maintainer email="haunguyen@example.com">Hau Nguyen</maintainer>
   <license>Apache-2.0</license>
 

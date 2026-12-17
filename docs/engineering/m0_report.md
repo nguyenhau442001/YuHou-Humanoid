@@ -78,9 +78,9 @@ Black Pill with the A+ boards wired (servos may stay unplugged: M0 drives no act
 ```powershell
 cmake -S firmware\stm32f411 -B firmware\stm32f411\build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/gcc-arm-none-eabi.cmake
 cmake --build firmware\stm32f411\build
-STM32_Programmer_CLI -c port=SWD -w firmware\stm32f411\build\yuhou00_mcu_m0test.hex -v -rst
+STM32_Programmer_CLI -c port=SWD -w firmware\stm32f411\build\yuhou_mcu_m0test.hex -v -rst
 pip install pyserial
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 m0-accept --minutes 10 --report m0_accept.json
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 m0-accept --minutes 10 --report m0_accept.json
 ```
 
 1. **Full load, 10 min**: Enable; both PCA9685 at 50 Hz; all sensors; `State` 100 Hz; trajectories streamed and
@@ -128,7 +128,7 @@ The MCU cannot report its own hang detection time across the reset; the host-sid
 | `Diag` (1 Hz, 86 bytes) with supervisor timing and OE state; `TestHook` (acceptance image only) | `tools/gen_tables.py` |
 | ClearFault refused while the cause is present | `lib/core/controller/controller.cpp` |
 | POSIX integration test; pty mode with a simulated IWDG for the host tool | `firmware/stm32f411/test/posix/` |
-| `diag` and `m0-accept` commands | `tools/yuhou00_link.py` |
+| `diag` and `m0-accept` commands | `tools/yuhou_link.py` |
 
 ## Host results
 
@@ -186,7 +186,7 @@ Expected margin about 2.5 ms. If the board shows the polled I²C matters, move t
 
 - The STM32 is the only safety authority. micro-ROS may request Enable or ClearFault; it never drives OE, never
   bypasses the supervisor, and a request is refused while its cause is present.
-- `yuhou00_msgs`: compact fixed-size embedded messages, sizes checked against the real CDR; full ROS messages stay on
+- `yuhou_msgs`: compact fixed-size embedded messages, sizes checked against the real CDR; full ROS messages stay on
   the Radxa.
 - Timestamped trajectories into a jitter buffer; the control task never executes ROS callbacks directly. Reject
   trajectories when clock sync is lost or the offset is too large; expired trajectories fall back to the safe state.

@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 import pose_retarget as pr  # noqa: E402
 from pose_clips import Rx, Ry, Rz, person  # noqa: E402,F401
 
-URDF = HERE.parents[1] / "humanoid_description" / "urdf" / "yuhou00_cad.urdf"
+URDF = HERE.parents[1] / "humanoid_description" / "urdf" / "yuhou_cad.urdf"
 LIMITS = pr.load_limits(URDF.read_text())
 
 

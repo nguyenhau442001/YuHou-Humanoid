@@ -15,17 +15,17 @@ Template:
 
 ---
 
-## 2026-12-13 — YuHou-00 in Pinocchio, checked against MuJoCo and the gait's statics
-- **Chose:** `sim/pinocchio/yuhou00_pin.py` loads the same `yuhou00_cad.urdf` into Pinocchio (free-flyer base): CoM,
+## 2026-12-13 — YuHou in Pinocchio, checked against MuJoCo and the gait's statics
+- **Chose:** `sim/pinocchio/yuhou_pin.py` loads the same `yuhou_cad.urdf` into Pinocchio (free-flyer base): CoM,
   frame Jacobians, mass matrix, RNEA and one-foot contact statics. `check_pinocchio.py` compares it with MuJoCo at
   50 random poses (mass, CoM, sole poses and Jacobians, mass matrix, RNEA: all within 1e-8) and with
-  `yuhou00_gait.Model.hold_torques` at 413 single-support instants of the demo plan (3e-15 N·m).
+  `yuhou_gait.Model.hold_torques` at 413 single-support instants of the demo plan (3e-15 N·m).
 - **Why:** The servo sag feed-forward and the servo sizing rest on the gait's hand-written statics; Pinocchio checks
   them, and the MuJoCo twin's rigid-body model, independently. It is also the base for model-based control later
   (whole-body IK, inverse-dynamics feed-forward, centroidal MPC), which MuJoCo does not offer as an API.
 - **Dropped:** Pinocchio as a third simulator (no contact solver; Drake already gives a second engine); replacing
   the gait's statics with Pinocchio (the ROS node would need `pin` on the robot); a separate URDF for Pinocchio.
-- **Files:** `software/ai/sim/pinocchio/`, `humanoid_control/test/test_yuhou00_pinocchio.py`, `Makefile`,
+- **Files:** `software/ai/sim/pinocchio/`, `humanoid_control/test/test_yuhou_pinocchio.py`, `Makefile`,
   `.github/workflows/mechanical.yaml`, `README.md`, `software/ai/README.md`
 
 ## 2026-12-13 — Leg servo sizing script with `--check`
@@ -40,33 +40,33 @@ Template:
 - **Files:** `software/ai/sim/mujoco/servo_sizing.py`, `software/ros2/src/humanoid_control/test/test_servo_sizing.py`,
   `software/ai/sim/mujoco/README.md`, `docs/DECISIONS.md`
 
-## 2026-12-11 — Drive YuHou-00 in MuJoCo without ROS; a stop freezes the reference gait
-- **Chose:** `software/ai/sim/mujoco/yuhou00_drive.py`: teleop (`yuhou00_teleop.Teleop`, gamepad through SDL2 or
+## 2026-12-11 — Drive YuHou in MuJoCo without ROS; a stop freezes the reference gait
+- **Chose:** `software/ai/sim/mujoco/yuhou_drive.py`: teleop (`yuhou_teleop.Teleop`, gamepad through SDL2 or
   the viewer's arrow keys) -> command -> `PolicyRunner` with `--model`, else the residual base with zero action
-  (`io.ActionMap`, the reference gait) -> `YuHou00Sim`. With the reference gait a zero command freezes the gait clock
+  (`io.ActionMap`, the reference gait) -> `YuHouSim`. With the reference gait a zero command freezes the gait clock
   and holds the pose; moving again resumes it.
 - **Why:** No policy is trained on the CAD twin yet, and the residual base is what a policy adds to, so both modes
   share one pipeline. The gait is quasi-static (CoM over the support at every instant): frozen mid-step the twin
   turns 0.5 deg in 3 s; jumping to the standing pose drags the split feet, 9-11 deg of yaw per stop.
-- **Dropped:** Standing pose on stop as in `yuhou00_rl_node.py` (the yaw above); blending to it over 0.6 s, with or
-  without finishing the step (still 3-11 deg); extending the old `yuhou00_visualizer.py` (its 0.2 m/s keys are 10x
+- **Dropped:** Standing pose on stop as in `yuhou_rl_node.py` (the yaw above); blending to it over 0.6 s, with or
+  without finishing the step (still 3-11 deg); extending the old `yuhou_visualizer.py` (its 0.2 m/s keys are 10x
   the trained range); key-hold driving (the MuJoCo viewer reports presses, not releases).
-- **Files:** `software/ai/sim/mujoco/yuhou00_drive.py`, `software/ros2/src/humanoid_control/test/test_yuhou00_drive.py`
+- **Files:** `software/ai/sim/mujoco/yuhou_drive.py`, `software/ros2/src/humanoid_control/test/test_yuhou_drive.py`
 
-## 2026-12-11 — One robot to build: YuHou-00 at 1/3 scale, with YuHou-01's waist, arms and look
-- **Chose:** YuHou-00 (570 mm, hobby servos) is the main robot; the 1.74 m YuHou-01 is archived as the reference
-  design. YuHou-00 takes from YuHou-01: waist yaw (+1 servo), 4-DoF arms (+1 shoulder yaw each) and the Mico shell
+## 2026-12-11 — One robot to build: YuHou at 1/3 scale, with YuHou's waist, arms and look
+- **Chose:** YuHou (570 mm, hobby servos) is the main robot; the 1.74 m YuHou is archived as the reference
+  design. YuHou takes from YuHou: waist yaw (+1 servo), 4-DoF arms (+1 shoulder yaw each) and the Mico shell
   look: 23 DoF, about +110 g. Hip roll moves from DS3218 to DS3225. Plan, one step per commit: decision -> servo
   sizing script with `--check` -> hip roll DS3225 -> waist yaw -> shoulder yaw -> shell -> lessons on the new robot.
 - **Why:** The twin must model the motors that get built; a 1.74 m robot on RobStride actuators was never going to
-  be built, so its sim-to-real gap was total. YuHou-00 is already YuHou-01 at 1/3 (hips +-33 mm, 1.72 kg vs 2.03 kg
-  ideal) and has CAD, firmware, BOM, a servo model and the ROS 2 bridge. Single-support statics on the YuHou-00
+  be built, so its sim-to-real gap was total. YuHou is already YuHou at 1/3 (hips +-33 mm, 1.72 kg vs 2.03 kg
+  ideal) and has CAD, firmware, BOM, a servo model and the ROS 2 bridge. Single-support statics on the YuHou
   twin (CoM over the stance ankle, x2.5 dynamic factor): hip roll 18.4 kg.cm, knee 13.1-18.9, ankle pitch 12.8 and
   ankle roll 8.8 with the ZMP at the foot edge (x1.5); at +6.5 % mass the hip roll needs 19.6 kg.cm, past DS3218 (20)
   margin, within DS3225 (25). Axis offsets along the leg (hip 28.4 mm, ankle 30.7 mm) keep the analytic IK exact.
-- **Dropped:** scaling YuHou-01 to 1/3 as-is (27 servos, a parallel ankle on hobby servos, new CAD from scratch);
-  YuHou-00 unchanged (no waist, 3-DoF arms too few for the imitation work); a MuJoCo ball joint at the hip (no real
-  actuator matches it); a parallel ankle on YuHou-00 (linkages for hobby servos, little gain at this size).
+- **Dropped:** scaling YuHou to 1/3 as-is (27 servos, a parallel ankle on hobby servos, new CAD from scratch);
+  YuHou unchanged (no waist, 3-DoF arms too few for the imitation work); a MuJoCo ball joint at the hip (no real
+  actuator matches it); a parallel ankle on YuHou (linkages for hobby servos, little gain at this size).
 - **Files:** `README.md`, `docs/DECISIONS.md`
 
 ## 2026-12-11 — Expand Claude's write authority; allow push after owner approval
@@ -80,14 +80,14 @@ Template:
   removes that friction without changing the safety guarantee (every diff reviewed before push).
 - **Files:** `AGENTS.md` (§1.1.3, §1.2.1, §1.2.6), `CLAUDE.md` (§1 Authority, §4 Verification), `.claude/settings.json`
 
-## 2026-12-08 — One project name: Bazan and Mico become YuHou-00; a short README that follows every change
-- **Chose:** The 570 mm 20-DoF robot (Bazan BZN-01, earlier Mico) is now YuHou-00: files `bazan_*`/`mico_*` →
-  `yuhou00_*`, classes `Bazan*` → `YuHou00*`, drawing numbers `BZN-*` → `YH0-*` (drawings, URDF, MJCF regenerated).
+## 2026-12-08 — One project name: Bazan and Mico become YuHou; a short README that follows every change
+- **Chose:** The 570 mm 20-DoF robot (Bazan BZN-01, earlier Mico) is now YuHou: files `bazan_*`/`mico_*` →
+  `yuhou_*`, classes `Bazan*` → `YuHou*`, drawing numbers `BZN-*` → `YH0-*` (drawings, URDF, MJCF regenerated).
   The stale `mico_*` copies left by the Mico → Bazan migration are deleted; callers now import the maintained
   modules. The README is cut to ~60 lines; architecture, RL and roadmap move to sub-docs; `AGENTS.md` §1.2.4 makes
   every change reread the README, and `scripts/check_readme.py` (CI) fails on dead links or a README over 100 lines.
 - **Why:** Three names for one robot confused readers; the 658-line README was stale (407 mm, retired policies).
-- **Dropped:** plain `yuhou` (collides with YuHou-01 in names like `yuhou.xml` vs `yuhou01.xml`); keeping Bazan as
+- **Dropped:** plain `yuhou` (collides with YuHou in names like `yuhou.xml` vs `yuhou.xml`); keeping Bazan as
   history (the owner chose one name); a README length rule without a check (drifts).
 - **Files:** every former `bazan_*`/`mico_*` path, `README.md`, `docs/{architecture,roadmap}.md`,
   `software/ai/README.md`, `hardware/README.md`, `software/README.md`, `scripts/check_readme.py`, `AGENTS.md`,
@@ -101,7 +101,7 @@ Template:
 - **Dropped:** Owner stages with `git add -p` and commits (slower, same review); agent commits freely (no review).
 - **Files:** `AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`
 
-## 2026-12-07 — YuHou-01 Rev.C shells: pelvis and waist, fewer leg segments, flat chest
+## 2026-12-07 — YuHou Rev.C shells: pelvis and waist, fewer leg segments, flat chest
 - **Chose:** Visual shells only. White pelvis (belt over the hip yaw RS03s, white hip yaw covers) so the leg reads from the hip ball top (1.0 m, 0.58 H; was 1.16 m, 0.66 H); a navy waist band under a chest
   shell that now starts 70 mm higher; one white block per thigh and shank; chest screen and flag 1-3 mm proud
   (were 6-12 mm). Dropped the white post between the thighs. Rev.C shells use supersphere resolution 32 (Rev.A/B stay
@@ -117,8 +117,8 @@ Template:
   Masses and contacts unchanged. The finger shells now enter the clearance check: thumb opposition is shell-free
   only to −37° (its pivot sits inside the palm shell), wrist pitch hanging to −53° (was reported −65°).
 - **Not z-fighting:** the grey patches on the thighs are shadow-map shadows; they vanish with shadows off.
-- **Files:** `software/ai/sim/mujoco/{yuhou01_mjcf,yuhou01c_mjcf,yuhou01c2_mjcf}.py`, `yuhou01c.xml`, `yuhou01c2.xml`,
-  `docs/engineering/yuhou01_revc_phase{1,2}.md`
+- **Files:** `software/ai/sim/mujoco/{yuhou_mjcf,yuhouc_mjcf,yuhouc2_mjcf}.py`, `yuhouc.xml`, `yuhouc2.xml`,
+  `docs/engineering/yuhou_revc_phase{1,2}.md`
 
 ## 2026-12-07 — YuHou webcam: the person drawn from landmarks, replay exported as video
 - **Chose:** A replay draws the person as a figure from the take's landmarks (filled torso, head, limbs, fingers);
@@ -152,10 +152,10 @@ Template:
   (wrong elsewhere); full IK from scratch (loses the elbow plane the angle retarget reads, the arm's free DoF).
 - **Files:** `software/ros2/src/humanoid_perception/scripts/yuhou_arm_ik.py`, its test, `yuhou_webcam.py`
 
-## 2026-12-07 — YuHou-01 Rev.C: leg shells closed, motor masses on the motors
+## 2026-12-07 — YuHou Rev.C: leg shells closed, motor masses on the motors
 - **Chose:** Each RS04 / RS03 / XM430 envelope carries the motor's datasheet mass, taken off its link's collision geom
   (body totals unchanged). Shell gaps closed with an 85 mm navy ball at the hip centre (thigh block raised to 83 mm
-  below the hip axis to meet it) and a cardan cylinder plus cuff at the ankle. `assembly_yuhou01c.py` gates both in CI. Added the missing right shoulder-pitch envelope in Rev.C2.
+  below the hip axis to meet it) and a cardan cylinder plus cuff at the ankle. `assembly_yuhouc.py` gates both in CI. Added the missing right shoulder-pitch envelope in Rev.C2.
 - **Why:** Link CoMs sat up to 86 mm from the motors (hip yaw link), and the legs showed 11–38 mm gaps. The hip ball
   is centred where all three hip axes cross, so no hip motion sweeps it. 85 mm is the smallest ball that keeps hip
   extension at the +30° target (+31°); 90 mm gave +38°, 80 mm +28°.
@@ -166,12 +166,12 @@ Template:
   instead of 25 mm (owner disliked the side bump). No joint range lost; the 3 mm cross-step forearm contact is gone.
   Cost on hardware: the motor's inner face is 28 mm from the leg centre, so the hip yoke and thigh bearing must fit
   inboard of it. Dropped: a softer dome over the 78 mm motor (still 25 mm proud).
-- **Also fixed:** `clearance_yuhou01.py` subtracted standing contact per body pair, so one touch at qpos0 hid later
+- **Also fixed:** `clearance_yuhou.py` subtracted standing contact per body pair, so one touch at qpos0 hid later
   hits between other shells of the same links (hip pitch showed "full"); it now matches per geom pair.
 - **Effect:** One-foot hip roll +2 % (51.3 Nm), walking RMS 0.76 of the enclosed rating, thermal requirement
   ≤ 0.58 K/W (was 0.73): design B now meets it with 0.02 K/W margin. Phase 1/2 reports rerun.
-- **Files:** `software/ai/sim/mujoco/{yuhou01c_mjcf,yuhou01c2_mjcf,assembly_yuhou01c,thermal_yuhou01c,clearance_yuhou01,reach_yuhou01}.py`,
-  `yuhou01c.xml`, `yuhou01c2.xml`, `docs/engineering/yuhou01_revc_phase{1,2}.md`, `.github/workflows/mechanical.yaml`
+- **Files:** `software/ai/sim/mujoco/{yuhouc_mjcf,yuhouc2_mjcf,assembly_yuhouc,thermal_yuhouc,clearance_yuhou,reach_yuhou}.py`,
+  `yuhouc.xml`, `yuhouc2.xml`, `docs/engineering/yuhou_revc_phase{1,2}.md`, `.github/workflows/mechanical.yaml`
 
 ## 2026-12-07 — YuHou webcam viewer: full screen, joint-angle panel, body frames
 - **Chose:** One 1600x1000 canvas (camera over a 27-joint angle panel, robot at 800x1000 beside it) shown full
@@ -192,9 +192,9 @@ Template:
 - **Dropped:** Agents auto-committing to `main` (the earlier rule) — fast, but it produced diffs no one reviewed.
 - **Files:** `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`
 
-## 2026-12-07 — YuHou-01 self-collision guard between the retarget and the robot
-- **Chose:** `collision_guard_yuhou01.Guard`: each target pose is checked for new shell contact (> 2 mm, as in
-  `clearance_yuhou01.py`); if it collides, each limb group (left arm, right arm, legs, waist/neck) moves from the last
+## 2026-12-07 — YuHou self-collision guard between the retarget and the robot
+- **Chose:** `collision_guard_yuhou.Guard`: each target pose is checked for new shell contact (> 2 mm, as in
+  `clearance_yuhou.py`); if it collides, each limb group (left arm, right arm, legs, waist/neck) moves from the last
   clear pose toward its target by bisection, so a blocked arm stops at the contact and the rest still follows.
   Written by Claude under the full-body retarget delegation; the webcam runs it by default (`--no-guard` turns it off).
 - **Why:** Joint limits cannot keep the shells apart: over 753 arm boundary poses (shoulder roll down to its limit,
@@ -204,8 +204,8 @@ Template:
 - **Dropped:** Narrowing the joint limits (would forbid hugs and arms-in-front poses that are clear; the collision
   depends on several joints together); null-space IK avoidance (needs distance gradients, more code, later if the
   guard's stop-at-contact feels sticky). Cost: 0.36 ms per clear pose, up to ~20 ms when bisecting (webcam 32 fps).
-- **Files:** `software/ai/sim/mujoco/{collision_guard_yuhou01,yuhou_webcam}.py`,
-  `software/ros2/src/humanoid_control/test/test_yuhou01_self_collision.py`, `.github/workflows/mechanical.yaml`
+- **Files:** `software/ai/sim/mujoco/{collision_guard_yuhou,yuhou_webcam}.py`,
+  `software/ros2/src/humanoid_control/test/test_yuhou_self_collision.py`, `.github/workflows/mechanical.yaml`
 
 ## 2026-12-08 — Reproducible environment: uv lockfile + Docker image
 - **Chose:** `pyproject.toml` + `uv.lock` (Python 3.12, 120 packages, groups dev/cad/rl/vision/hw) and a `Makefile`
@@ -219,7 +219,7 @@ Template:
 - **Files:** `pyproject.toml`, `uv.lock`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`,
   `.github/workflows/lint.yaml`
 
-## 2026-12-08 — Non-ideal servos, latency, sensor noise and per-link randomization in the YuHou-00 RL env
+## 2026-12-08 — Non-ideal servos, latency, sensor noise and per-link randomization in the YuHou RL env
 - **Chose:** `sim_realism.py`, on by default when `domain_rand` is: torque-speed window (stall at rest to zero at
   the URDF no-load speed), Coulomb 6 % of stall + viscous friction, 1° backlash/deadband play on the target, 10-30 ms
   command latency (queue on sim time), gyro noise + bias + random walk, gravity noise, pot noise + 12-bit + offset with
@@ -229,46 +229,46 @@ Template:
   and the MPU6050 open on the robot. All MEASURE values get replaced by the P0 bench system identification.
 - **Dropped:** a learned actuator net (needs bench data first); backlash as a two-body gear contact (stiff, slow).
   Cost: 1640 → 1050 policy steps/s. Written by Claude as simulation (not a controller); owner reviews.
-- **Files:** `software/ros2/src/humanoid_control/scripts/{sim_realism,yuhou00_rl_env}.py`,
+- **Files:** `software/ros2/src/humanoid_control/scripts/{sim_realism,yuhou_rl_env}.py`,
   `software/ros2/src/humanoid_control/test/test_sim_realism.py`
 
-## 2026-12-08 — Sim-to-sim: the YuHou-00 gait in MuJoCo and Drake
-- **Chose:** `software/ai/sim/sim2sim_yuhou00.py` drives the same CAD URDF with the same controller (yuhou00_gait through
+## 2026-12-08 — Sim-to-sim: the YuHou gait in MuJoCo and Drake
+- **Chose:** `software/ai/sim/sim2sim_yuhou.py` drives the same CAD URDF with the same controller (yuhou_gait through
   the bridge's servo law: kp, kv, stall clip, armature) in MuJoCo and in Drake (MultibodyPlant, SAP, hydroelastic:
   compliant 5 MPa soles on a rigid floor). Result: both walk; 5 mm / 365 mm apart, heading 2.6°, leg RMSE 0.1°,
   base RMSE 3.4 mm. Drake with friction 0.4-0.6 and mass ×0.85-1.25 still walks (≤ 6 mm from MuJoCo).
 - **Why:** An engine-independent result is evidence the twin is not tuned to one solver's quirks; the same harness
   takes a trained policy (ONNX) in place of the gait: `--policy`, same 47-dim observation and ActionMap as
-  yuhou00_rl_env (checked: a policy falls at 2.7 s through the harness and at ~150 steps = 3 s in its own env).
+  yuhou_rl_env (checked: a policy falls at 2.7 s through the harness and at ~150 steps = 3 s in its own env).
 - **Dropped:** PyBullet (its sdist no longer builds against the current macOS SDK); Isaac Lab / Gazebo (no NVIDIA GPU
   on the Mac; Gazebo needs the ROS stack). Drake point contact: one box corner per foot (left 4.6 N / right 24.7 N
   standing), the robot spun and fell at 8.5 s; a compliant floor half space is refused and silently falls back to
   point contact, so the floor is rigid hydroelastic.
-- **Files:** `software/ai/sim/sim2sim_yuhou00.py`, `pyproject.toml` (group sim2sim), `uv.lock`, `Makefile`,
+- **Files:** `software/ai/sim/sim2sim_yuhou.py`, `pyproject.toml` (group sim2sim), `uv.lock`, `Makefile`,
   `.github/workflows/mechanical.yaml`
 
-## 2026-12-08 — Quantitative benchmark of the YuHou-00 baseline controller
-- **Chose:** `software/ai/sim/benchmark_yuhou00.py` → `docs/engineering/benchmark/yuhou00_baseline.{json,png}`: joint
+## 2026-12-08 — Quantitative benchmark of the YuHou baseline controller
+- **Chose:** `software/ai/sim/benchmark_yuhou.py` → `docs/engineering/benchmark/yuhou_baseline.{json,png}`: joint
   tracking RMSE over the walk (legs ≤ 0.57°, hip roll and knee worst), cost of transport 1.27 (positive servo work /
   m g d over 365 mm), largest 50 ms push survived standing per direction (0.36 N s fore/aft, 0.52-0.55 N s sideways
-  and diagonal). Baseline = yuhou00_gait through the position servos; a trained policy gets the same metrics.
+  and diagonal). Baseline = yuhou_gait through the position servos; a trained policy gets the same metrics.
 - **Why:** "Walks better" needs numbers; these are the ones a policy has to beat. Control jitter stays a board
   number (`m0-accept`), so the benchmark says "pending" instead of reporting host timing.
 - **Dropped:** the old `rl_benchmark.md` composite scores (twin retired, weights arbitrary); host loop jitter.
-- **Files:** `software/ai/sim/benchmark_yuhou00.py`, `docs/engineering/benchmark/`, `Makefile`
+- **Files:** `software/ai/sim/benchmark_yuhou.py`, `docs/engineering/benchmark/`, `Makefile`
 
-## 2026-12-11 — RL-ready YuHou-01 twin: sensors, home keyframe, locomotion variant
-- **Chose:** `yuhou01c2_mjcf.py` now adds a pelvis IMU (framequat, gyro, accelerometer, velocimeter on the `imu` site),
+## 2026-12-11 — RL-ready YuHou twin: sensors, home keyframe, locomotion variant
+- **Chose:** `yuhouc2_mjcf.py` now adds a pelvis IMU (framequat, gyro, accelerometer, velocimeter on the `imu` site),
   a touch sensor under each sole (a thin box site over the foot collision box) and a `home` keyframe (hip -0.25,
   knee 0.50, ankle -0.25 rad, pelvis lowered to put the soles at z = 0, actuator targets = their lengths in that pose).
-  `yuhou01c2_loco_mjcf.py` derives `yuhou01c2_loco.xml` (MjSpec: finger joints, actuators and couplings removed).
+  `yuhouc2_loco_mjcf.py` derives `yuhouc2_loco.xml` (MjSpec: finger joints, actuators and couplings removed).
 - **Why:** A policy may only observe what the robot can measure; resets need a pose a step can start from (a
   straight knee sits on its limit); the hands are not used for walking and cost speed (22.8k -> 38.4k steps/s on one
   core). Checked: standing soles read 536.5 N = m g; home stands through a 200 N x 0.1 s push; loco loads in MJX.
-- **Dropped:** sensors in yuhou01_mjcf.py (would change the frozen Rev.A/B/Phase 1 files); the existing point
+- **Dropped:** sensors in yuhou_mjcf.py (would change the frozen Rev.A/B/Phase 1 files); the existing point
   `{l,r}_sole` site as the touch volume (misses the four corner contacts); a motor torque-speed limit in the MJCF
   (belongs in the RL environment, owner-written, where it can be randomised).
-- **Files:** `software/ai/sim/mujoco/{yuhou01c2_mjcf,yuhou01c2_loco_mjcf}.py`, `yuhou01c2.xml`, `yuhou01c2_loco.xml`,
+- **Files:** `software/ai/sim/mujoco/{yuhouc2_mjcf,yuhouc2_loco_mjcf}.py`, `yuhouc2.xml`, `yuhouc2_loco.xml`,
   `software/ai/sim/mujoco/README.md`, `Makefile`, `.github/workflows/mechanical.yaml`
 
 ## 2026-12-11 — Agents may write core code, in small increments, with an in-depth owner review
@@ -276,19 +276,19 @@ Template:
   diff (aim < ~100 changed lines of core logic), each review package stating the math, the limits enforced, the
   fail-safe behaviour and a sim run or test; the owner reviews core diffs line by line.
 - **Why:** The owner wants the control work to move faster while still understanding every line of it.
-- **Dropped:** owner-only core code (too slow for the YuHou-01 roadmap); large controller drops (cannot be reviewed).
+- **Dropped:** owner-only core code (too slow for the YuHou roadmap); large controller drops (cannot be reviewed).
 - **Files:** `AGENTS.md`, `CLAUDE.md`
 
 ## 2026-12-11 — Sole touch pads 10 mm larger than the foot; lessons in docs/learn
 - **Chose:** the `{l,r}_foot_touch` sites are now 0.15 x 0.065 x 0.012 m half-size (the foot box sole + 10 mm).
-  New `docs/learn/`: five short lessons (Vietnamese) built from the YuHou-01 work, each with an SVG figure and a
+  New `docs/learn/`: five short lessons (Vietnamese) built from the YuHou work, each with an SVG figure and a
   script under `docs/learn/code/`; `md_html.py` renders them to HTML too and now embeds SVG as `image/svg+xml`.
 - **Why:** With pads exactly the size of the sole the corner contacts sat on the site edge: standing at `home`
   (0.02 deg tilt) the pads read 268 N for 536.5 N of weight. Now both models read m g at `qpos0` and at `home`.
   The lessons keep the reasoning next to the code, so the owner relearns the fundamentals from his own robot.
 - **Dropped:** a pad exactly the sole size (edge contacts drop out); SVG inline in the Markdown (GitHub strips it,
   so the figures are files referenced as images, still embedded by md_html.py).
-- **Files:** `software/ai/sim/mujoco/{yuhou01c2_mjcf.py,yuhou01c2.xml,yuhou01c2_loco.xml}`, `docs/learn/`,
+- **Files:** `software/ai/sim/mujoco/{yuhouc2_mjcf.py,yuhouc2.xml,yuhouc2_loco.xml}`, `docs/learn/`,
   `docs/engineering/md_html.py`, `README.md`
 
 ## 2026-12-13 — Braking out of a turn stays on the turn plan
@@ -297,18 +297,18 @@ Template:
 - **Why:** That switch jumped the leg targets ~15 deg in one control tick; the twin fell in 6 of 20 turn-stops with
   every foot length (96/120/140 mm). With the hold: 0 of 120, peak pitch 1 deg instead of 3.5.
 - **Dropped:** a longer foot (the falls do not depend on it); a slower stick ramp (still crosses the switch).
-- **Files:** `software/ros2/src/humanoid_control/scripts/yuhou00_policy_io.py`, its test
+- **Files:** `software/ros2/src/humanoid_control/scripts/yuhou_policy_io.py`, its test
 
 ## 2026-12-13 — Foot-length benchmark in the twin
-- **Chose:** `software/ai/sim/foot_benchmark_yuhou00.py`: 96/120/140 mm soles, ankle axes fixed, two groups (A: contact
+- **Chose:** `software/ai/sim/foot_benchmark_yuhou.py`: 96/120/140 mm soles, ankle axes fixed, two groups (A: contact
   box only; B: + printed sole mass, 0.41 g/mm per foot), static stand, 100 ms push sweep on base_link (+x/-x),
   walk-stop and turn-stop through Teleop's ramp, 20 seeded trials per condition, the same seeds for every foot.
 - **Why:** Choose the sole from measured fall limits, not from the static tip angle alone.
 - **Dropped:** a push on the torso top (the existing benchmark pushes base_link: same point, comparable); a 90 deg
   turn (the reference gait plans 60 deg at most).
-- **Files:** `software/ai/sim/foot_benchmark_yuhou00.py`
+- **Files:** `software/ai/sim/foot_benchmark_yuhou.py`
 
-## 2026-12-13 — YuHou-00 sole 120 mm, inner toe and heel corners chamfered 15 mm
+## 2026-12-13 — YuHou sole 120 mm, inner toe and heel corners chamfered 15 mm
 - **Chose:** `leg.SOLE` length 96 -> 120 mm, ankle axes unchanged (2 x 12 mm front and back); 45 deg 15 mm chamfer on
   the inner (-y) toe and heel corners of the foot plate and the TPU sole; the two inner sole screws move to 18 mm from
   the toe/heel and 6 mm from the inner edge. FSRs follow the length (x = ±44). Twin 1737 g (+17), CoM 257 mm.
@@ -319,7 +319,7 @@ Template:
   a shorter sole (gives back the push margin). The twin's contact box stays a full 120 mm box (corners: 2 x 112 mm2).
 - **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, meshes, MJCF, servo loads, docs
 
-## 2026-12-14 — YuHou-00 elbow: U forearm with an idler, centred under the upper arm
+## 2026-12-14 — YuHou elbow: U forearm with an idler, centred under the upper arm
 - **Chose:** the elbow gets the MR63ZZ idler on the outer side with the leg gap (`J.LEG_GAP` 4.6, the one-piece U
   comes off the spline once the idler screw is out); the forearm is a U (horn plate inside, idler plate outside)
   bridged 30 mm below the axis, its bar and mitten centred under the upper arm; the bridge's front top edge is
@@ -331,16 +331,16 @@ Template:
   Inner face unchanged (y 64.5): hip clearance unchanged. Each elbow is 11 mm wider outside (y 102.2 -> 113.1).
 - **Dropped:** a bent single-sided bar (still a cantilever, hits the case in flex); moving the upper arm in (defeats
   the A-pose hip clearance); a flipped servo (offset moves outside); the default 0.8 mm gap (U cannot leave the spline).
-- **Gait:** with the new arm mass the gait's CoM loop (`yuhou00_gait.whole_body`, warm-started) converges more slowly
+- **Gait:** with the new arm mass the gait's CoM loop (`yuhou_gait.whole_body`, warm-started) converges more slowly
   and stopping at a 1 um step left the legs up to 7e-5 rad apart depending on the call history
   (`test_braking_out_of_a_turn_stays_on_the_turn_plan` failed). It now stops at 0.01 um, 60 iterations at most
   (31 used): 1.5e-7 rad. The demo walk and the drive check are unchanged (363 mm, +61.6 deg; +59 mm, not fallen).
-- **Files:** `hardware/mechanical/body.py`, `skin.py`, `gen_manual.py`, `yuhou00_gait.py`, regenerated URDF, elbow
+- **Files:** `hardware/mechanical/body.py`, `skin.py`, `gen_manual.py`, `yuhou_gait.py`, regenerated URDF, elbow
   meshes, MJCF, servo loads, docs
 
 ## 2026-12-14 — RL training on the CAD twin: process workers, cached reference gait, bounded lateral penalty
-- **Chose:** `SubprocVectorYuHou00Env` (environments in worker processes), an LRU cache on the reference gait
-  (`yuhou00_policy_io._reference`, keyed on the 50 Hz time and the gait mode), a running observation normalizer that
+- **Chose:** `SubprocVectorYuHouEnv` (environments in worker processes), an LRU cache on the reference gait
+  (`yuhou_policy_io._reference`, keyed on the 50 Hz time and the gait mode), a running observation normalizer that
   the ONNX export carries (the node still feeds raw obs), checkpoints every 20 iterations in `software/ai/runs/<tag>/`
   with a CSV log (episode length, fall rate), and a lateral-velocity penalty bounded to [-0.5, 0].
 - **Why:** The thread pool ran 16 envs at ~250 steps/s, slower than one env: the Python gait FK/IK (~90 % of a step)
@@ -348,29 +348,29 @@ Template:
   fall against a -5 termination, so dying early paid; the velocity command (~0.009 in obs) was invisible unscaled.
 - **Dropped:** Rescaling the command inside `obs64` (changes the robot node's contract); Genesis/MJX batching (the gait
   and sensors are Python, not the physics); keeping the Gemini MCP (removed, not needed).
-- **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env,yuhou00_policy_io}.py`, `.gitignore`,
+- **Files:** `humanoid_control/scripts/{train_yuhou_ppo,yuhou_rl_env,yuhou_policy_io}.py`, `.gitignore`,
   `.mcp.json`, `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `software/ai/README.md`
 
 ## 2026-12-14 — Several robots in one MuJoCo scene for RL (`--robots-per-env`)
-- **Chose:** `YuHou00Scene`: n robots (`r<k>_` names, `MjSpec.attach_body`, 1 m grid) in one model and MjData;
-  each is a `YuHou00Env` with its own qpos/qvel slice, episode, reset and per-robot randomization (masses, CoM,
+- **Chose:** `YuHouScene`: n robots (`r<k>_` names, `MjSpec.attach_body`, 1 m grid) in one model and MjData;
+  each is a `YuHouEnv` with its own qpos/qvel slice, episode, reset and per-robot randomization (masses, CoM,
   servo gains, torque sag through `sim_realism.Realism(bodies=...)`). Floor friction and slope are the scene's,
   redrawn every episode length. Every robot in every scene and worker feeds one PPO batch. Default stays 1.
 - **Why:** The owner asked for many robots per environment. A robot alone in a scene runs bit for bit like
-  `YuHou00Env` (test). Measured on the M4: physics per robot is flat (~60–70k robot-steps/s for 1–16 robots a
+  `YuHouEnv` (test). Measured on the M4: physics per robot is flat (~60–70k robot-steps/s for 1–16 robots a
   scene) and training throughput is ~7 % lower at 8 a scene (3.1k vs 3.3k steps/s): the per-robot Python (gait,
   sensors, reward), not the physics, is the cost.
 - **Dropped:** Per-robot slope (gravity is global to a model); floor friction per robot (contact friction is the
   max of both geoms).
-- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,yuhou00_mujoco,sim_realism,train_yuhou00_ppo}.py`,
-  `humanoid_control/test/test_yuhou00_rl.py`, `software/ai/README.md`
+- **Files:** `humanoid_control/scripts/{yuhou_rl_env,yuhou_mujoco,sim_realism,train_yuhou_ppo}.py`,
+  `humanoid_control/test/test_yuhou_rl.py`, `software/ai/README.md`
 
 ## 2026-12-14 — RL forward-progress reward capped at the command
 - **Chose:** `r_vel_forward` clips progress (v / command) at 1.0 instead of 1.5.
 - **Why:** The stage-1 policy (flat floor, 4.5M steps) walked 1.65 V_REF on a 1.05 V_REF command: the bonus for
   running past the command outweighed the tracking term it lost.
 - **Dropped:** Dropping the progress term (it helps the policy start walking from the reference's 0.65 V_REF).
-- **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
+- **Files:** `humanoid_control/scripts/yuhou_rl_env.py`
 
 ## 2026-12-14 — Domain-randomization curriculum for RL (`--dr-curriculum`)
 - **Chose:** One level in [0, 1] scales every domain randomization toward nominal (floor friction, slope, drop and
@@ -381,7 +381,7 @@ Template:
   the policy resumed from the flat-floor stage still fell in ~85 % of its episodes after 400 iterations.
 - **Dropped:** Enabling the randomizations one at a time (more flags, same effect); a fixed schedule by iteration
   (ignores whether the policy keeps up).
-- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,sim_realism,train_yuhou00_ppo}.py`, `software/ai/README.md`
+- **Files:** `humanoid_control/scripts/{yuhou_rl_env,sim_realism,train_yuhou_ppo}.py`, `software/ai/README.md`
 
 ## 2026-12-14 — PPO bootstraps the value of episodes cut by the time limit
 - **Chose:** The worker processes return the last observation of each robot truncated at `max_episode_steps`; the
@@ -389,29 +389,29 @@ Template:
 - **Why:** Truncation counted as a fall: the critic learned that step ~500 is worth nothing, which biases the
   advantage of every late-episode step toward cautious, end-of-episode behaviour.
 - **Dropped:** Episodes long enough that the cut does not matter (500 steps at γ = 0.99 is only ~5 horizons).
-- **Files:** `humanoid_control/scripts/{yuhou00_rl_env,train_yuhou00_ppo}.py`, `humanoid_control/test/test_yuhou00_rl.py`
+- **Files:** `humanoid_control/scripts/{yuhou_rl_env,train_yuhou_ppo}.py`, `humanoid_control/test/test_yuhou_rl.py`
 
 ## 2026-12-14 — Omnidirectional RL commands: stride from vx everywhere, right turn = mirrored left turn
 - **Chose:** The residual reference always takes its stride from the commanded vx (0 walks in place, negative walks
-  back), and a negative turn command plays the left turn mirrored left <-> right (`yuhou00_policy_io.mirror`).
+  back), and a negative turn command plays the left turn mirrored left <-> right (`yuhou_policy_io.mirror`).
   Commands off the straight track: 40 % walk forward/back, 20 % walk while turning, 20 % turn in place either way,
   10 % sidestep, 10 % stand. The straight-track yaw lock applies only under 0.1 W_REF.
 - **Why:** Off the straight track the reference walked a full forward stride for every command, backward and stop
   included, and could only turn left. With zero action it now walks back 163 mm, turns -33° as it turns +31°, and
   stays up for 500 steps in every command class; the mirror matches the walk's own half-cycle within 0.002 rad.
-- **Dropped:** A planned right turn in `yuhou00_gait` (more plan code; the mirror is exact for a symmetric robot);
+- **Dropped:** A planned right turn in `yuhou_gait` (more plan code; the mirror is exact for a symmetric robot);
   references for sidestep and walk-while-turning (the policy learns them as residuals).
-- **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`, `humanoid_control/test/test_yuhou00_policy_io.py`
+- **Files:** `humanoid_control/scripts/{yuhou_policy_io,yuhou_rl_env}.py`, `humanoid_control/test/test_yuhou_policy_io.py`
 
 ## 2026-12-14 — Reference gait tabulated once for training workers
-- **Chose:** `yuhou00_rl_env.reference_table` tabulates the residual reference for every command mode (both turns,
+- **Chose:** `yuhou_rl_env.reference_table` tabulates the residual reference for every command mode (both turns,
   71 strides) over an episode (36.5k entries, 3.8 MB, ~20 s in parallel) into `software/ai/runs/cache/`, keyed on
   the gait, policy-I/O and URDF contents; worker processes preload it. The in-process cache is a bounded dict.
 - **Why:** Each worker spent ~90 s of CPU warming the cache on the gait's FK/IK after every (re)start, and its
   misses stalled the lockstep rollout. Table and lazy values agree within 1e-6 rad (the gait's warm start).
 - **Dropped:** Leaving it lazy (every restart pays again); offloading training to the GPU (measured: the 100k-param
   MLP updates in 143 ms on the CPU and 211 ms on MPS, inference 27 vs 268 ms; ~90 % of an iteration is simulation).
-- **Files:** `humanoid_control/scripts/{yuhou00_policy_io,yuhou00_rl_env}.py`
+- **Files:** `humanoid_control/scripts/{yuhou_policy_io,yuhou_rl_env}.py`
 
 ## 2026-12-14 — RL velocity tracking on the step-averaged velocity, kernels one reference speed wide
 - **Chose:** vx, vy and yaw-rate tracking (and forward progress) score an exponential average of the base-frame
@@ -421,7 +421,7 @@ Template:
   old reward scored a correct left turn 0.21 against 0.13 for a wrong-way command; now 0.82 against 0.18. After 200
   omnidirectional iterations the policy still turned left on a right-turn command and fell walking backward.
 - **Dropped:** A wider kernel on the instantaneous velocity (still noise-dominated).
-- **Files:** `humanoid_control/scripts/yuhou00_rl_env.py`
+- **Files:** `humanoid_control/scripts/yuhou_rl_env.py`
 
 ## 2026-12-14 — RL training on CPU and GPU together: async PPO learner on MPS (`--gpu-learner`)
 - **Chose:** `--gpu-learner`: the MuJoCo workers and policy inference stay on the CPU, and the PPO update runs on MPS
@@ -434,11 +434,11 @@ Template:
   (0.17 → 0.42); decoupled PPO brings it to 0.10–0.12.
 - **Dropped:** Simulating on the GPU (Genesis Metal is slower than MuJoCo CPU on the M4, see the 2026-12-13 bench,
   and the env logic is per-robot Python); policy inference on MPS (268 vs 27 ms per rollout).
-- **Files:** `humanoid_control/scripts/train_yuhou00_ppo.py`, `test/test_yuhou00_rl.py`
+- **Files:** `humanoid_control/scripts/train_yuhou_ppo.py`, `test/test_yuhou_rl.py`
 - **Default:** on whenever MPS is available (`--no-gpu-learner` for the old lockstep MPS loop, `--cpu` for all-CPU), so
   every training run uses both the CPU and the GPU unless asked otherwise.
 
-## 2026-12-16 — YuHou-00 sole widened outboard to 80.4 mm
+## 2026-12-16 — YuHou sole widened outboard to 80.4 mm
 - **Chose:** `leg.SOLE_OUT` = 24 mm: the foot plate and TPU sole reach 24 mm further outboard (+y), 56.4 -> 80.4 mm
   wide; inner edge, chamfers, FSRs and ankle axes unchanged; the two outer sole screws follow the edge (y = +51.2).
   Twin 1790 g (+42 g, solid upper bound), CoM 252 mm.
@@ -462,11 +462,11 @@ Template:
 - **Kept:** the s3_omni run stays at DR 0.9: on the 80 mm sole its fall rate there is 0.29, below the 0.40 it had at
   0.8 on the old sole.
 - **Dropped:** a random start of `step_count` (it is also the gait clock, so the reference would start mid-stride).
-- **Files:** `humanoid_control/scripts/{train_yuhou00_ppo,yuhou00_rl_env}.py`, `test/test_yuhou00_rl.py`
+- **Files:** `humanoid_control/scripts/{train_yuhou_ppo,yuhou_rl_env}.py`, `test/test_yuhou_rl.py`
 
 ## 2026-12-18 — The mini is the only YuHou; the webcam viewer moves to it
-- **Chose:** The small biped from `hardware/mechanical` is the one YuHou; the 1.74 m YuHou-01 (Rev.B to D6) is dropped
-  and its files go in the next change. `yuhou_webcam.py` now poses `yuhou00.xml` through `pose_retarget.Retargeter`
+- **Chose:** The small biped from `hardware/mechanical` is the one YuHou; the 1.74 m YuHou (Rev.B to D6) is dropped
+  and its files go in the next change. `yuhou_webcam.py` now poses `yuhou.xml` through `pose_retarget.Retargeter`
   (the retarget `pose_imitation_node` already uses): Pose only, no hands, wrist IK or shell guard, which the mini
   lacks. Takes and `make demo` replay unchanged.
 - **Dropped:** Porting `yuhou_retarget` / `yuhou_arm_ik` (6-DoF arms, waist, wrists: joints the mini does not have).

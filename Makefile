@@ -3,7 +3,7 @@
 #   make test     the review checks of AGENTS.md 1.1.4 that need no ROS (pytest, flake8, docs) + sim self-checks
 #   make demo     YuHou copies the recorded "wave" take; writes demo_wave.mp4 (no camera needed)
 #   make benchmark  tracking RMSE, cost of transport, push survived -> docs/engineering/benchmark/
-#   make sim2sim  the YuHou-00 gait in MuJoCo and in Drake, nominal and with Drake's friction and mass changed
+#   make sim2sim  the YuHou gait in MuJoCo and in Drake, nominal and with Drake's friction and mass changed
 RUN = uv run --locked
 SIM = software/ai/sim/mujoco
 
@@ -23,8 +23,8 @@ demo:
 	$(RUN) python $(SIM)/yuhou_webcam.py --replay wave --headless --out demo_wave.mp4
 
 sim2sim:
-	$(RUN) --group sim2sim python software/ai/sim/sim2sim_yuhou00.py
-	$(RUN) --group sim2sim python software/ai/sim/sim2sim_yuhou00.py --friction 0.5 --mass 1.2
+	$(RUN) --group sim2sim python software/ai/sim/sim2sim_yuhou.py
+	$(RUN) --group sim2sim python software/ai/sim/sim2sim_yuhou.py --friction 0.5 --mass 1.2
 
 benchmark:
-	$(RUN) python software/ai/sim/benchmark_yuhou00.py
+	$(RUN) python software/ai/sim/benchmark_yuhou.py

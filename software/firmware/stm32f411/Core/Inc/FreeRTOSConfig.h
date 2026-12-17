@@ -1,11 +1,11 @@
-/* FreeRTOS configuration for YuHou-00 on the STM32F411 Black Pill (96 MHz Cortex-M4F). */
+/* FreeRTOS configuration for YuHou on the STM32F411 Black Pill (96 MHz Cortex-M4F). */
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
 #include <stdint.h>
 extern uint32_t SystemCoreClock;
-uint32_t yuhou00_runtime_counter(void);   /* TIM5, 1 MHz, 32-bit: also the control loop's clock */
-void yuhou00_trace_malloc(void);          /* counts allocations after the scheduler starts */
+uint32_t yuhou_runtime_counter(void);   /* TIM5, 1 MHz, 32-bit: also the control loop's clock */
+void yuhou_trace_malloc(void);          /* counts allocations after the scheduler starts */
 
 #define configUSE_PREEMPTION                     1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION  1
@@ -30,7 +30,7 @@ void yuhou00_trace_malloc(void);          /* counts allocations after the schedu
 #define configSUPPORT_DYNAMIC_ALLOCATION         1
 #define configTOTAL_HEAP_SIZE                    (24 * 1024)
 #define configAPPLICATION_ALLOCATED_HEAP         0
-#define traceMALLOC(pvAddress, uiSize)           yuhou00_trace_malloc()
+#define traceMALLOC(pvAddress, uiSize)           yuhou_trace_malloc()
 
 /* Hooks and checks */
 #define configUSE_IDLE_HOOK                      0
@@ -44,7 +44,7 @@ void yuhou00_trace_malloc(void);          /* counts allocations after the schedu
 #define configGENERATE_RUN_TIME_STATS            1
 #define configRUN_TIME_COUNTER_TYPE              uint32_t
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() /* TIM5 is started in main() before the scheduler */
-#define portGET_RUN_TIME_COUNTER_VALUE()         yuhou00_runtime_counter()
+#define portGET_RUN_TIME_COUNTER_VALUE()         yuhou_runtime_counter()
 
 #define configUSE_TIMERS                         0
 #define configUSE_CO_ROUTINES                    0

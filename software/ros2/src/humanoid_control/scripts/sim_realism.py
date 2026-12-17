@@ -1,5 +1,5 @@
-"""Non-ideal servos, latency and sensors for the YuHou-00 MuJoCo twin, and per-episode domain randomization of the
-physics. yuhou00_mujoco gives each joint an ideal position servo (kp, kv, a flat stall-torque clip); this adds what a
+"""Non-ideal servos, latency and sensors for the YuHou MuJoCo twin, and per-episode domain randomization of the
+physics. yuhou_mujoco gives each joint an ideal position servo (kp, kv, a flat stall-torque clip); this adds what a
 hobby servo and the MPU6050 / servo pots do on the robot. Numbers marked MEASURE are catalogue values or
 assumptions until the P0 bench system identification replaces them.
 

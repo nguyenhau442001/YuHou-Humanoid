@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Pinocchio against MuJoCo and against the gait's own statics, on the same CAD URDF (yuhou00_cad.urdf).
+"""Pinocchio against MuJoCo and against the gait's own statics, on the same CAD URDF (yuhou_cad.urdf).
 
     python3 sim/pinocchio/check_pinocchio.py            # report
     python3 sim/pinocchio/check_pinocchio.py --poses 200
 
 At random poses (joints inside their limits, base anywhere, any orientation) it compares total mass, whole-body
 CoM, sole poses and Jacobians, the mass matrix and inverse dynamics (RNEA, random v and a) with MuJoCo's
-yuhou00.xml model (cad_mjcf: armature, damping and contacts taken out). Then it checks
-yuhou00_gait.Model.hold_torques, the hand-written statics behind the servo sag feed-forward, against Pinocchio's
+yuhou.xml model (cad_mjcf: armature, damping and contacts taken out). Then it checks
+yuhou_gait.Model.hold_torques, the hand-written statics behind the servo sag feed-forward, against Pinocchio's
 contact statics on one foot, at random poses and along the demo plan. Exit 1 if any error is above its tolerance.
 """
 import argparse
@@ -21,14 +21,14 @@ import pinocchio as pin
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "mujoco"))
-from yuhou00_pin import JOINTS, SOLES, YuHou00Pin, gait  # noqa: E402
-from yuhou00_mjcf import mm  # noqa: E402
+from yuhou_pin import JOINTS, SOLES, YuHouPin, gait  # noqa: E402
+from yuhou_mjcf import mm  # noqa: E402
 
 TOL = {"mass_g": 1e-3, "com_mm": 1e-3, "sole_mm": 1e-3, "jac": 1e-6, "M": 1e-7, "rnea": 1e-6, "hold_Nm": 1e-4}
 
 
 def mujoco_model():
-    """yuhou00.xml as the bridge builds it, minus what Pinocchio does not model: rotor armature, joint damping,
+    """yuhou.xml as the bridge builds it, minus what Pinocchio does not model: rotor armature, joint damping,
     contacts and limits."""
     m = mujoco.MjModel.from_xml_string(mm.cad_mjcf(armature=0.0))
     m.dof_damping[:] = 0.0
@@ -126,7 +126,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     rng = np.random.default_rng(args.seed)
-    robot = YuHou00Pin()
+    robot = YuHouPin()
     print(f"Pinocchio {pin.__version__}: {len(JOINTS)} joints + free base, nq {robot.model.nq}, nv {robot.model.nv}, "
           f"mass {robot.mass * 1e3:.1f} g")
     err = compare_mujoco(robot, args.poses, rng)

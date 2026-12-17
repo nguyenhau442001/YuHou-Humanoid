@@ -58,7 +58,7 @@ def walking_currents():
     """Branch currents over the demo (crouch, 8 steps, 60° turn, wave) in the MuJoCo twin, sampled at 200 Hz."""
     from check_mujoco import mm
     gait = mm.gait
-    sim = mm.YuHou00Sim(mm.cad_mjcf())
+    sim = mm.YuHouSim(mm.cad_mjcf())
     sim.reset()
     sim.step(1000)
     t, p = gait.trajectory_points(50.0, 2.0)

@@ -5,7 +5,7 @@
 #define FREERTOS_CONFIG_H
 
 #include <stdint.h>
-void yuhou00_trace_malloc(void);
+void yuhou_trace_malloc(void);
 
 #define configUSE_PREEMPTION                     1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION  0
@@ -25,7 +25,7 @@ void yuhou00_trace_malloc(void);
 #define configSUPPORT_STATIC_ALLOCATION          1
 #define configSUPPORT_DYNAMIC_ALLOCATION         1
 #define configTOTAL_HEAP_SIZE                    (24 * 1024)
-#define traceMALLOC(pvAddress, uiSize)           yuhou00_trace_malloc()
+#define traceMALLOC(pvAddress, uiSize)           yuhou_trace_malloc()
 
 #define configUSE_IDLE_HOOK                      0
 #define configUSE_TICK_HOOK                      0

@@ -1,4 +1,4 @@
-/* Board configuration for YuHou-00 on the STM32F411CEU6 Black Pill. Written in STM32CubeMX's layout so the
+/* Board configuration for YuHou on the STM32F411CEU6 Black Pill. Written in STM32CubeMX's layout so the
  * project can be regenerated from CubeMX later; peripheral settings are listed in firmware/stm32f411/README.md. */
 #ifndef MAIN_H
 #define MAIN_H
@@ -32,7 +32,7 @@ extern DMA_HandleTypeDef hdma_usart1_tx;
 
 void Error_Handler(void);
 void MX_IWDG_Init(uint32_t reload);   /* started by the supervisor task, never by main() */
-uint32_t yuhou00_reset_flags(void);      /* RCC->CSR captured at boot, before the flags are cleared */
+uint32_t yuhou_reset_flags(void);      /* RCC->CSR captured at boot, before the flags are cleared */
 void app_start(void);                 /* app/tasks.cpp: creates the tasks and starts the scheduler */
 
 #ifdef __cplusplus

@@ -1,4 +1,4 @@
-"""Boards and modules that ride in YuHou-00's torso and head, as envelopes for the CAD.
+"""Boards and modules that ride in YuHou's torso and head, as envelopes for the CAD.
 
 Every size is in millimetres. MEASURE: these come from datasheets and shop listings and differ between clones.
 Measure the module you bought (outline, hole centres, tallest part) with calipers and update this file before

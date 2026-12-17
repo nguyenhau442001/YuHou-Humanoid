@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 constexpr uint32_t LOOP_HZ = 200;            // sensing, safety and trajectory interpolation
 constexpr uint32_t STATE_EVERY = 2;          // send State every 2nd loop: 100 Hz
@@ -39,4 +39,4 @@ constexpr float BATT_SHUNT_OHM = 0.005f;     // battery-lead INA226, shunt chang
 constexpr int TRAJ_QUEUE = 64;               // points buffered on the MCU
 constexpr int MAX_FRAME = 512;               // bytes before COBS
 
-}  // namespace yuhou00
+}  // namespace yuhou

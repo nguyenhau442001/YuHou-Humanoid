@@ -1,11 +1,11 @@
-# YuHou-00 MCU firmware (STM32F411CEU6, FreeRTOS). Two images:
-#   yuhou00_mcu        release
-#   yuhou00_mcu_m0test release + TestHook (overrun / hang injection) for the M0 acceptance run
+# YuHou MCU firmware (STM32F411CEU6, FreeRTOS). Two images:
+#   yuhou_mcu        release
+#   yuhou_mcu_m0test release + TestHook (overrun / hang injection) for the M0 acceptance run
 # Build (PowerShell or bash):
 #   cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/gcc-arm-none-eabi.cmake -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build
 cmake_minimum_required(VERSION 3.22)
-project(yuhou00_mcu C CXX ASM)
+project(yuhou_mcu C CXX ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -54,16 +54,16 @@ set(APP_SRC
 set(APP_INC app hardware ${CORE} ${CORE}/controller ${CORE}/trajectory ${CORE}/joint_manager
     ${CORE}/link ${CORE}/safety ${CORE}/timing ${CORE}/power ${CORE}/generated)
 
-option(YUHOU00_BENCH "P0 bench: no arms PCA9685, no IMU" OFF)
+option(YUHOU_BENCH "P0 bench: no arms PCA9685, no IMU" OFF)
 set(BOARD_DEFS)
-if(YUHOU00_BENCH)
-  set(BOARD_DEFS YUHOU00_HAS_IMU=0 YUHOU00_HAS_ARMS_PCA=0)
+if(YUHOU_BENCH)
+  set(BOARD_DEFS YUHOU_HAS_IMU=0 YUHOU_HAS_ARMS_PCA=0)
 endif()
 
-function(yuhou00_image name hooks)
+function(yuhou_image name hooks)
   add_executable(${name} ${APP_SRC})
   target_include_directories(${name} PRIVATE ${APP_INC})
-  target_compile_definitions(${name} PRIVATE YUHOU00_TEST_HOOKS=${hooks} ${BOARD_DEFS})
+  target_compile_definitions(${name} PRIVATE YUHOU_TEST_HOOKS=${hooks} ${BOARD_DEFS})
   target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:C,CXX>:-Wall -Wextra -Werror -Wno-missing-field-initializers>)
   target_link_libraries(${name} PRIVATE vendor)
   target_link_options(${name} PRIVATE -T${CMAKE_CURRENT_SOURCE_DIR}/STM32F411CEUx_FLASH.ld
@@ -74,5 +74,5 @@ function(yuhou00_image name hooks)
     COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${name}>)
 endfunction()
 
-yuhou00_image(yuhou00_mcu 0)
-yuhou00_image(yuhou00_mcu_m0test 1)
+yuhou_image(yuhou_mcu 0)
+yuhou_image(yuhou_mcu_m0test 1)

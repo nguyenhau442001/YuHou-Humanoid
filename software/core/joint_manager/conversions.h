@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 float clampf(float v, float lo, float hi);
 
@@ -42,4 +42,4 @@ struct Lowpass {
   }
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

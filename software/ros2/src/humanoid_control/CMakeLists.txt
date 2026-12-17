@@ -35,23 +35,23 @@ install(TARGETS joint_trajectory_bridge_node
 )
 
 install(PROGRAMS
-  scripts/yuhou00_gait.py
-  scripts/yuhou00_playback.py
-  scripts/yuhou00_mujoco_bridge.py
-  scripts/yuhou00_rl_node.py
-  scripts/yuhou00_teleop.py
-  scripts/train_yuhou00_ppo.py
-  scripts/benchmark_yuhou00_sim.py
+  scripts/yuhou_gait.py
+  scripts/yuhou_playback.py
+  scripts/yuhou_mujoco_bridge.py
+  scripts/yuhou_rl_node.py
+  scripts/yuhou_teleop.py
+  scripts/train_yuhou_ppo.py
+  scripts/benchmark_yuhou_sim.py
   scripts/model_registry.py
-  scripts/eval_yuhou00_benchmark.py
-  scripts/yuhou00_visualizer.py
-  scripts/auto_train_yuhou00_evolution.py
+  scripts/eval_yuhou_benchmark.py
+  scripts/yuhou_visualizer.py
+  scripts/auto_train_yuhou_evolution.py
   DESTINATION lib/${PROJECT_NAME}
 )
-# imported by yuhou00_mujoco_bridge.py and yuhou00_rl_node.py from the same folder
+# imported by yuhou_mujoco_bridge.py and yuhou_rl_node.py from the same folder
 install(FILES
-  scripts/yuhou00_mujoco.py
-  scripts/yuhou00_rl_env.py
+  scripts/yuhou_mujoco.py
+  scripts/yuhou_rl_env.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -65,10 +65,10 @@ install(DIRECTORY config launch models
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
-  ament_add_pytest_test(test_yuhou00_playback test/test_yuhou00_playback.py TIMEOUT 120)
-  ament_add_pytest_test(test_yuhou00_mujoco test/test_yuhou00_mujoco.py TIMEOUT 300)
-  ament_add_pytest_test(test_yuhou00_rl test/test_yuhou00_rl.py TIMEOUT 120)
-  ament_add_pytest_test(test_yuhou00_teleop test/test_yuhou00_teleop.py TIMEOUT 60)
+  ament_add_pytest_test(test_yuhou_playback test/test_yuhou_playback.py TIMEOUT 120)
+  ament_add_pytest_test(test_yuhou_mujoco test/test_yuhou_mujoco.py TIMEOUT 300)
+  ament_add_pytest_test(test_yuhou_rl test/test_yuhou_rl.py TIMEOUT 120)
+  ament_add_pytest_test(test_yuhou_teleop test/test_yuhou_teleop.py TIMEOUT 60)
 endif()
 
 ament_export_include_directories(include)

@@ -1,4 +1,4 @@
-"""YuHou-00 leg v3: six servo joints, six printed links, every hole placed.
+"""YuHou leg v3: six servo joints, six printed links, every hole placed.
 
 Leg frame (left leg; the right leg is its mirror in y): origin at the hip point H on the hip-pitch axis, x forward,
 y outboard, z up, legs straight. Decisions D1 (wide legs) and D2B (hip and ankle roll axes offset from the pitch
