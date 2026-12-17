@@ -1,8 +1,8 @@
-# 🚀 Lộ trình Nâng cấp Robot YuHou-00 (Upgrade Roadmap)
+# 🚀 Lộ trình Nâng cấp Robot YuHou (Upgrade Roadmap)
 
-Tài liệu này tổng hợp phân tích kỹ thuật, các điểm nghẽn vật lý (thermal, latency, power, structure) và lộ trình nâng cấp thực tế cho robot YuHou-00 từ phiên bản nguyên mẫu giá rẻ (Hobby Servos) đến nền tảng bipedal chuyên nghiệp.
+Tài liệu này tổng hợp phân tích kỹ thuật, các điểm nghẽn vật lý (thermal, latency, power, structure) và lộ trình nâng cấp thực tế cho robot YuHou từ phiên bản nguyên mẫu giá rẻ (Hobby Servos) đến nền tảng bipedal chuyên nghiệp.
 
-Số liệu lấy từ robot sinh ra từ CAD (1083 g, cao 407 mm): `mass_budget.md` và `torque_validation.md` (MuJoCo trên `yuhou00_cad.urdf`).
+Số liệu lấy từ robot sinh ra từ CAD (1083 g, cao 407 mm): `mass_budget.md` và `torque_validation.md` (MuJoCo trên `yuhou_cad.urdf`).
 
 ---
 
@@ -23,7 +23,7 @@ Số liệu lấy từ robot sinh ra từ CAD (1083 g, cao 407 mm): `mass_budget
 flowchart LR
   P1["<b>Giai đoạn 1: Ngắn hạn (Zero-Cost / Low-Cost)</b><br/>• In LW-PLA / TPU Sole<br/>• Tụ Low-ESR 2200µF<br/>• Action Smoothing RL<br/>• Tinh chỉnh LEAN / T_SWING"]
   P2["<b>Giai đoạn 2: Trung hạn (Độ bền P1/P2)</b><br/>• Khung PETG-CF<br/>• Vòng bi đối đỉnh Idler Horn<br/>• Đo nhiệt NTC + Shunt INA226<br/>• UBEC 12A Peak + Mass sao"]
-  P3["<b>Giai đoạn 3: Dài hạn (YuHou-00 2.0 Pro)</b><br/>• Smart Bus Servos (STS3215/Dynamixel)<br/>• Cơ cấu Parallel Linkage hông<br/>• Actuator Net Sim2Real<br/>• Đo lường ZMP / LIPM khép vòng"]
+  P3["<b>Giai đoạn 3: Dài hạn (YuHou 2.0 Pro)</b><br/>• Smart Bus Servos (STS3215/Dynamixel)<br/>• Cơ cấu Parallel Linkage hông<br/>• Actuator Net Sim2Real<br/>• Đo lường ZMP / LIPM khép vòng"]
 
   P1 --> P2 --> P3
 ```
@@ -46,8 +46,8 @@ flowchart LR
    - Bù dòng xả tức thời trong 1–5 ms đầu khi motor đảo chiều, dập tắt gai điện áp (voltage spikes).
 
 4. **Tối ưu phần mềm & Hàm thưởng RL (Action Smoothing & Gait Tuning):**
-   - Trong `yuhou00_gait.py`: rút ngắn pha một chân (`T_SWING`) và chọn cặp `LEAN` / `H0` theo số đo P0 — nghiêng xương chậu nhiều thì đỡ tải `hip_roll` nhưng gối phải gập sâu hơn (`H0_LEANED`), tải `knee` tăng.
-   - Trong huấn luyện RL (`train_yuhou00_ppo.py`): Bật phạt gia tốc hành động $\|\ddot{a}\| = \|a_t - 2a_{t-1} + a_{t-2}\|^2$ để triệt tiêu hiện tượng rung giật tần số cao (chattering).
+   - Trong `yuhou_gait.py`: rút ngắn pha một chân (`T_SWING`) và chọn cặp `LEAN` / `H0` theo số đo P0 — nghiêng xương chậu nhiều thì đỡ tải `hip_roll` nhưng gối phải gập sâu hơn (`H0_LEANED`), tải `knee` tăng.
+   - Trong huấn luyện RL (`train_yuhou_ppo.py`): Bật phạt gia tốc hành động $\|\ddot{a}\| = \|a_t - 2a_{t-1} + a_{t-2}\|^2$ để triệt tiêu hiện tượng rung giật tần số cao (chattering).
 
 ---
 
@@ -73,8 +73,8 @@ flowchart LR
 
 ---
 
-### 🔴 Giai đoạn 3: Kiến trúc Thế hệ mới (YuHou-00 2.0 Pro Platform)
-*Mục tiêu: Đưa YuHou-00 tiệm cận tiêu chuẩn robot bipedal nghiên cứu chuyên nghiệp (như Robotis OP3, K-Scale).*
+### 🔴 Giai đoạn 3: Kiến trúc Thế hệ mới (YuHou 2.0 Pro Platform)
+*Mục tiêu: Đưa YuHou tiệm cận tiêu chuẩn robot bipedal nghiên cứu chuyên nghiệp (như Robotis OP3, K-Scale).*
 
 1. **Chuyển đổi toàn bộ sang Smart Bus Servos (Serial TTL / RS-485):**
    - Thay thế toàn bộ servo PWM phổ thông bằng dòng **Feetech STS3215** (mô-men 19 kg·cm @ 7.4V, vỏ nhôm CNC, nhông thép) hoặc **Dynamixel XC330 / XL430**.

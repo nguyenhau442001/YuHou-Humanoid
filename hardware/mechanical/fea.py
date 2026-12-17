@@ -224,7 +224,7 @@ def shin(hybrid_parts=None):
     import leg as LEG
     import shell as SH
     lg = LEG.Leg()
-    sh = SH.YuHou00Shell(leg=lg)
+    sh = SH.YuHouShell(leg=lg)
     _, items = A.weigh(sh.leg, sh.body, sh)
     weight = sum(g for _, _, g, _ in items)
     stall = hw.MG92B_STALL_NMM if hasattr(hw, "MG92B_STALL_NMM") else 343.0

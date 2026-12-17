@@ -1,4 +1,4 @@
-// FreeRTOS tasks of the YuHou-00 MCU. See app.h for the task table.
+// FreeRTOS tasks of the YuHou MCU. See app.h for the task table.
 #include <string.h>
 
 #include "app.h"
@@ -12,7 +12,7 @@
 #include "seqlock.h"
 #include "supervisor.h"
 
-namespace yuhou00 {
+namespace yuhou {
 namespace app {
 
 TaskHandle_t task_handles[N_TASKS];
@@ -219,13 +219,13 @@ void create_tasks(bool test_hooks) {
 }
 
 }  // namespace app
-}  // namespace yuhou00
+}  // namespace yuhou
 
 // ---------------------------------------------------------------- FreeRTOS hooks
 extern "C" {
 
-void yuhou00_trace_malloc(void) {
-  if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) yuhou00::app::alloc_after_start.fetch_add(1);
+void yuhou_trace_malloc(void) {
+  if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) yuhou::app::alloc_after_start.fetch_add(1);
 }
 
 void vApplicationGetIdleTaskMemory(StaticTask_t** tcb, StackType_t** stack, configSTACK_DEPTH_TYPE* words) {
@@ -238,11 +238,11 @@ void vApplicationGetIdleTaskMemory(StaticTask_t** tcb, StackType_t** stack, conf
 
 // A task overran its stack: memory is no longer trusted. Outputs off, stop, and let the IWDG reset the MCU.
 void vApplicationStackOverflowHook(TaskHandle_t, char*) {
-  yuhou00::board::emergency_outputs_off();
+  yuhou::board::emergency_outputs_off();
   taskDISABLE_INTERRUPTS();
   for (;;) {
   }
 }
-void vApplicationMallocFailedHook(void) { yuhou00::app::alloc_after_start.fetch_add(1); }
+void vApplicationMallocFailedHook(void) { yuhou::app::alloc_after_start.fetch_add(1); }
 
 }  // extern "C"

@@ -1,4 +1,4 @@
-"""sim_realism: each non-ideal model does what its docstring says on the YuHou-00 twin (torque-speed window, backlash
+"""sim_realism: each non-ideal model does what its docstring says on the YuHou twin (torque-speed window, backlash
 play, command latency, sensor noise and bias, randomization within its ranges and back to nominal), and the
 environment with it still stands. Skipped where MuJoCo is missing.
 
@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 try:
     import mujoco
-    import yuhou00_rl_env as E
+    import yuhou_rl_env as E
     import sim_realism as sr
 except ImportError:
     mujoco = None
@@ -39,7 +39,7 @@ def test_backlash_play():
 @needs_mujoco
 def test_latency_and_torque_window_in_the_model():
     np.random.seed(0)
-    env = E.YuHou00Env(realism=True)
+    env = E.YuHouEnv(realism=True)
     env.reset(command=[0, 0, 0])
     r, m, d = env.real, env.model, env.data
     r.latency, r.backlash = 0.020, 0.0
@@ -58,7 +58,7 @@ def test_latency_and_torque_window_in_the_model():
 @needs_mujoco
 def test_sensors_noise_bias_and_quantisation():
     np.random.seed(1)
-    env = E.YuHou00Env(realism=True)
+    env = E.YuHouEnv(realism=True)
     env.reset(command=[0, 0, 0])
     r = env.real
     q = np.full(12, 0.3)
@@ -73,7 +73,7 @@ def test_sensors_noise_bias_and_quantisation():
 @needs_mujoco
 def test_randomization_ranges_and_nominal():
     np.random.seed(2)
-    env = E.YuHou00Env(realism=True)
+    env = E.YuHouEnv(realism=True)
     r, m = env.real, env.model
     nominal = r.nominal["body_mass"]
     r.randomize(m, True)
@@ -90,7 +90,7 @@ def test_randomization_ranges_and_nominal():
 @needs_mujoco
 def test_env_stands_with_realism():
     np.random.seed(3)
-    env = E.YuHou00Env(realism=True, max_episode_steps=150)
+    env = E.YuHouEnv(realism=True, max_episode_steps=150)
     env.reset(command=[0, 0, 0])
     for _ in range(150):
         obs, _, term, _, _ = env.step(np.zeros(env.act_dim))

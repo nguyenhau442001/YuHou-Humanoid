@@ -7,17 +7,17 @@
 Low-cost bipedal humanoids designed in code (parametric CAD → URDF → MuJoCo), built from parts sold in
 Ho Chi Minh City. *Cute outside, capable inside. Made in Vietnam 🇻🇳.*
 
-| <img src="docs/images/yuhou00.png" width="200" alt="YuHou-00 in MuJoCo"> | <img src="docs/images/dynamic_walk.gif" width="240" alt="YuHou-00 walking"> |
+| <img src="docs/images/yuhou.png" width="200" alt="YuHou in MuJoCo"> | <img src="docs/images/dynamic_walk.gif" width="240" alt="YuHou walking"> |
 | :---: | :---: |
-| YuHou-00, the CAD twin | YuHou-00 walking in MuJoCo |
+| YuHou, the CAD twin | YuHou walking in MuJoCo |
 
 ## The robot
 
 | Robot | What it is | Status | Start here |
 | --- | --- | --- | --- |
-| **YuHou-00** (main) | 570 mm servo humanoid, the robot that gets built: printable CAD, STM32 firmware, ROS 2, RL. Growing to 23 DoF with a waist yaw and 4-DoF arms | CAD and sim done; hybrid upgrade in progress | [architecture](docs/architecture.md) |
+| **YuHou** (main) | 570 mm servo humanoid, the robot that gets built: printable CAD, STM32 firmware, ROS 2, RL. Growing to 23 DoF with a waist yaw and 4-DoF arms | CAD and sim done; hybrid upgrade in progress | [architecture](docs/architecture.md) |
 
-YuHou-00 at a glance (generated from the CAD by `docs/engineering/gen_docs.py`):
+YuHou at a glance (generated from the CAD by `docs/engineering/gen_docs.py`):
 
 <!-- gen:readme_spec -->
 | Height | Mass | DoF | Compute | Sensors | BOM |
@@ -32,7 +32,7 @@ make setup                 # .venv from uv.lock
 make test                  # pytest, flake8, docs and sim checks (no ROS needed)
 make demo                  # YuHou replays the recorded "wave" take -> demo_wave.mp4
 python3 software/ai/sim/mujoco/yuhou_webcam.py                        # YuHou copies you from the webcam
-python3 software/ros2/src/humanoid_control/scripts/yuhou00_visualizer.py   # YuHou-00 3D sim (K = kick, I = ice)
+python3 software/ros2/src/humanoid_control/scripts/yuhou_visualizer.py   # YuHou 3D sim (K = kick, I = ice)
 ```
 
 ROS 2, RViz2 and the macOS / Ubuntu setup: [Getting started](docs/getting_started.md).

@@ -1,4 +1,4 @@
-# YuHou-00 system architecture
+# YuHou system architecture
 
 The 570 mm, 20-DoF build: compute and real-time domains, power, dataflow, firmware pipeline and coordinate frames. Moved from the top-level README.
 
@@ -124,11 +124,11 @@ flowchart LR
 flowchart TB
   subgraph APP["Application Domain · ROS 2 Jazzy (Mac / Ubuntu VM / Radxa Zero 3W)"]
     direction TB
-    GAIT["<b>yuhou00_gait.py</b><br/>demo gait: walk 8 steps, turn 60°, wave"]
+    GAIT["<b>yuhou_gait.py</b><br/>demo gait: walk 8 steps, turn 60°, wave"]
     RL_NODE["<b>rl_locomotion_node</b><br/>ONNX Policy inference @ 50 Hz"]
-    PLAY["<b>yuhou00_playback.py</b><br/>kinematic playback, no physics"]
-    RSP["<b>robot_state_publisher</b><br/>yuhou00_cad.urdf"]
-    RVIZ["<b>RViz2</b><br/>rviz/yuhou00.rviz · fixed frame odom"]
+    PLAY["<b>yuhou_playback.py</b><br/>kinematic playback, no physics"]
+    RSP["<b>robot_state_publisher</b><br/>yuhou_cad.urdf"]
+    RVIZ["<b>RViz2</b><br/>rviz/yuhou.rviz · fixed frame odom"]
     subgraph PERC["humanoid_perception"]
       CAM["camera_subscriber_node<br/>RGB-D sync"]
       ONNX["onnx_inference_node<br/>ONNX Runtime"]
@@ -138,7 +138,7 @@ flowchart TB
   end
 
   subgraph SIM["Physics Backends · Interchangeable Topics"]
-    MJ["<b>MuJoCo 3.8+</b><br/>yuhou00_mujoco_bridge.py · 1 ms steps"]
+    MJ["<b>MuJoCo 3.8+</b><br/>yuhou_mujoco_bridge.py · 1 ms steps"]
   end
 
   subgraph MCU["Real-Time Domain · STM32F411 · FreeRTOS"]
@@ -187,5 +187,5 @@ One robot description, generated from the printable CAD (`hardware/mechanical/ge
 
 | Model Target | Source File |
 | :--- | :--- |
-| ROS 2, RViz2, MoveIt, firmware joint table | [`src/humanoid_description/urdf/yuhou00_cad.urdf`](../software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf) |
-| MuJoCo Engine | [`sim/mujoco/yuhou00.xml`](../software/ai/sim/mujoco/yuhou00.xml), built from the same URDF by `sim/mujoco/yuhou00_mjcf.py` |
+| ROS 2, RViz2, MoveIt, firmware joint table | [`src/humanoid_description/urdf/yuhou_cad.urdf`](../software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf) |
+| MuJoCo Engine | [`sim/mujoco/yuhou.xml`](../software/ai/sim/mujoco/yuhou.xml), built from the same URDF by `sim/mujoco/yuhou_mjcf.py` |

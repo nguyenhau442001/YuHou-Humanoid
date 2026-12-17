@@ -5,7 +5,7 @@
 
 #include "conversions.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 namespace {
 constexpr uint8_t TRAJ_REPLACE = 0x01;
@@ -305,4 +305,4 @@ size_t Controller::take_tx(uint8_t* out, size_t cap) {
   return n;
 }
 
-}  // namespace yuhou00
+}  // namespace yuhou

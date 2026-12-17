@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 constexpr uint32_t TABLE_HASH = 0x898D9A81u;  // reported in Info; the host checks it
 constexpr int NJ = 20;
@@ -35,4 +35,4 @@ constexpr float NTC_BETA[] = {3950.000000f, 3950.000000f};
 constexpr const char* FSR_SITES[] = {"l_heel", "l_toe", "r_heel", "r_toe"};
 constexpr uint16_t FSR_ZERO[] = {0, 0, 0, 0};
 
-}  // namespace yuhou00
+}  // namespace yuhou

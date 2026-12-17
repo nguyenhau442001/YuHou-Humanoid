@@ -1,4 +1,4 @@
-# YuHou-00 MCU firmware (STM32F411, FreeRTOS)
+# YuHou MCU firmware (STM32F411, FreeRTOS)
 
 Real-time domain of [`docs/engineering/hardware_architecture.md`](../../../docs/engineering/hardware_architecture.md):
 STM32F411CEU6 Black Pill, FreeRTOS V11.1.0, ST HAL. Servo PWM through two PCA9685, pot, FSR, current, voltage and
@@ -14,7 +14,7 @@ board acceptance procedure: [`docs/engineering/m0_report.md`](../../../docs/engi
 | `Drivers/`, `FreeRTOS/` | ST HAL, CMSIS, FreeRTOS kernel: vendored at pinned commits by `tools/fetch_drivers.py` (see `Drivers/VERSIONS.md`) |
 | `test/posix/` | The same tasks on the FreeRTOS POSIX port with a simulated board: overrun, hang, watchdog-reset and OE scenarios |
 | `config/calibration.json` | Per-joint servo and pot calibration, NTC, FSR |
-| `tools/` | `gen_tables.py` (generated headers), `fetch_drivers.py`, `yuhou00_link.py` (host tool, M0 acceptance) |
+| `tools/` | `gen_tables.py` (generated headers), `fetch_drivers.py`, `yuhou_link.py` (host tool, M0 acceptance) |
 
 ## Tasks
 
@@ -38,8 +38,8 @@ cmake -S firmware\stm32f411 -B firmware\stm32f411\build -G Ninja `
 cmake --build firmware\stm32f411\build
 ```
 
-Images: `yuhou00_mcu.elf/.hex/.bin` (release) and `yuhou00_mcu_m0test.*` (adds `TestHook` overrun and hang injection,
-for the acceptance run only). Add `-DYUHOU00_BENCH=ON` for the P0 bench (one PCA9685, no IMU).
+Images: `yuhou_mcu.elf/.hex/.bin` (release) and `yuhou_mcu_m0test.*` (adds `TestHook` overrun and hang injection,
+for the acceptance run only). Add `-DYUHOU_BENCH=ON` for the P0 bench (one PCA9685, no IMU).
 
 STM32CubeIDE: *File → Import → Existing CMake project* on `firmware/stm32f411`, or open it with the CMake support of
 VS Code + STM32 extension. There is no `.ioc` yet (see the M0 report); peripheral settings are in `Core/Src/main.c`
@@ -48,11 +48,11 @@ and `Core/Src/stm32f4xx_hal_msp.c` in CubeMX's layout.
 Flash with an ST-LINK (STM32CubeProgrammer):
 
 ```powershell
-STM32_Programmer_CLI -c port=SWD -w firmware\stm32f411\build\yuhou00_mcu.hex -v -rst
+STM32_Programmer_CLI -c port=SWD -w firmware\stm32f411\build\yuhou_mcu.hex -v -rst
 ```
 
 or over USB with the ROM bootloader: hold **BOOT0**, tap **NRST**, release BOOT0, then
-`STM32_Programmer_CLI -c port=USB1 -w firmware\stm32f411\build\yuhou00_mcu.bin 0x08000000 -v -go`.
+`STM32_Programmer_CLI -c port=USB1 -w firmware\stm32f411\build\yuhou_mcu.bin 0x08000000 -v -go`.
 
 Host tests (WSL or Linux; CI runs them on every push):
 
@@ -64,7 +64,7 @@ python firmware/stm32f411/tools/gen_tables.py --check
 python firmware/stm32f411/tools/fetch_drivers.py --check
 ```
 
-After any change to `yuhou00_cad.urdf` (regenerated from the CAD), `hardware.py`, `yuhou00_gait.py` or `config/calibration.json`: `python tools/gen_tables.py`, then
+After any change to `yuhou_cad.urdf` (regenerated from the CAD), `hardware.py`, `yuhou_gait.py` or `config/calibration.json`: `python tools/gen_tables.py`, then
 rebuild. CI fails if the generated files are stale.
 
 ## Wiring
@@ -86,7 +86,7 @@ TX/RX (adapter TX → PA10, adapter RX ← PA9), and do not feed the adapter's 5
 The FreeRTOS firmware talks on USART1 only (USB CDC was dropped: micro-ROS runs on this UART from M1). PCA9685 V+
 is **not** the servo supply path. Each pot wiper goes through its op-amp buffer before the mux.
 
-Joint order on the wire and on the PCA9685 channels is `yuhou00_gait.JOINTS`: legs board channels 0..11 = l_hip_yaw,
+Joint order on the wire and on the PCA9685 channels is `yuhou_gait.JOINTS`: legs board channels 0..11 = l_hip_yaw,
 l_hip_roll, l_hip_pitch, l_knee, l_ankle_pitch, l_ankle_roll, then the same for the right leg; arms board channels
 0..7 = l_shoulder_pitch, l_shoulder_roll, l_elbow, r_shoulder_pitch, r_shoulder_roll, r_elbow, neck_yaw, head_pitch.
 
@@ -109,7 +109,7 @@ Nothing re-enables the servos after a reset. Thresholds are in `lib/core/config.
 ## Protocol
 
 Frames are COBS(type, seq, payload, CRC-16/CCITT-FALSE little-endian) followed by `0x00`. Little-endian payloads,
-layouts in `lib/core/generated/protocol.h` and `tools/yuhou00_protocol.py` (generated together).
+layouts in `lib/core/generated/protocol.h` and `tools/yuhou_protocol.py` (generated together).
 
 | Type | Direction | Payload |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ layouts in `lib/core/generated/protocol.h` and `tools/yuhou00_protocol.py` (gene
 | `0x03 Traj` | host → MCU | `flags` (bit 0: replace queue), `n` ≤ 8, then n × (`dt_ms`, 20 × int16 angle in 1e-4 rad) |
 | `0x04 ClearFault` | host → MCU | none; refused (and logged) while a cause is present |
 | `0x06 RawPulse` | host → MCU | `joint`, `pulse_us` (calibration) |
-| `0x07 TestHook` | host → MCU | `action` (1 overrun, 2 hang), `arg_ms`; only in `yuhou00_mcu_m0test` |
+| `0x07 TestHook` | host → MCU | `action` (1 overrun, 2 hang), `arg_ms`; only in `yuhou_mcu_m0test` |
 | `0x80 State` | MCU → host | 100 Hz: time, mode, faults, angles, raw mux ADC, temperatures, currents, rail voltages, IMU, worst loop time, link errors |
 | `0x81 Info` | MCU → host | firmware and protocol version, joint count, joint-table hash |
 | `0x82 Log` | MCU → host | level, text |
@@ -128,17 +128,17 @@ layouts in `lib/core/generated/protocol.h` and `tools/yuhou00_protocol.py` (gene
 
 ```powershell
 pip install pyserial
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 info
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 diag
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 monitor --csv run.csv
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 m0-accept --minutes 10 --report m0_accept.json
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 info
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 diag
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 monitor --csv run.csv
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 m0-accept --minutes 10 --report m0_accept.json
 ```
 
 `calibrate` and `p0-thermal` work as before (see the hardware doc for the P0 rig):
 
 ```powershell
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 calibrate --joint l_knee
-python firmware\stm32f411\tools\yuhou00_link.py --port COM5 p0-thermal --joint l_hip_roll --hold-deg 0 --lift-deg 10 --stall-a 0.85 --csv p0_left.csv
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 calibrate --joint l_knee
+python firmware\stm32f411\tools\yuhou_link.py --port COM5 p0-thermal --joint l_hip_roll --hold-deg 0 --lift-deg 10 --stall-a 0.85 --csv p0_left.csv
 ```
 
 Calibration: the tool pulses one servo at 1100 µs and 1900 µs; type the measured joint angle at each (URDF sign),

@@ -6,7 +6,7 @@
 
 #include "config.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 uint16_t crc16(const uint8_t* data, size_t n, uint16_t crc = 0xFFFF);
 size_t cobs_encode(const uint8_t* in, size_t n, uint8_t* out);           // out needs n + n/254 + 1
@@ -36,4 +36,4 @@ class FrameParser {
   uint16_t errors_ = 0;
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

@@ -20,7 +20,7 @@
 #include <atomic>
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 struct SupervisorConfig {
   uint32_t period_us = 5000;       // control period
@@ -90,4 +90,4 @@ class Supervisor {
   uint32_t seen_bad_ = 0;
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

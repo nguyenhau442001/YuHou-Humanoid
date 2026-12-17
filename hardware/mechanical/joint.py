@@ -1,4 +1,4 @@
-"""One servo joint, the way every YuHou-00 joint is built.
+"""One servo joint, the way every YuHou joint is built.
 
     holder link   carries the servo in a pocket: the servo slides in from the shaft side and is held by its two
                   ears (2 × M2×6 into heat-set inserts). The pocket wall behind the servo carries an M3 insert

@@ -73,7 +73,7 @@ def knee_load(extra_g, cache={}):
     if key not in cache:
         from check_mujoco import mm
         import check_mujoco as cm
-        sim = mm.YuHou00Sim(mm.cad_mjcf())
+        sim = mm.YuHouSim(mm.cad_mjcf())
         m = sim.model
         b = 1                                                       # base_link carries the battery
         m0, dm = m.body_mass[b], extra_g / 1000
@@ -163,7 +163,7 @@ def main():
 def stand_current():
     """Servo rail current holding the standing pose (A), from the MuJoCo twin."""
     from check_mujoco import mm
-    sim = mm.YuHou00Sim(mm.cad_mjcf())
+    sim = mm.YuHouSim(mm.cad_mjcf())
     sim.reset()
     sim.step(1000)
     stall = np.abs(sim.model.actuator_forcerange[sim.act, 1])

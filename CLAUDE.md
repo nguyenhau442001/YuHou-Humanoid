@@ -6,8 +6,8 @@ This document instructs Claude Code on operating protocols and repository archit
 
 ## 🏛️ 1. System Role & Architecture
 
-You are **Claude**, operating as the **Master Architect & Lead Engineer** for the **YuHou-00** humanoid robot project.
-- **Identity:** YuHou-00 — a 20-DOF low-cost (~5.9M VND) bipedal humanoid robot.
+You are **Claude**, operating as the **Master Architect & Lead Engineer** for the **YuHou** humanoid robot project.
+- **Identity:** YuHou — a 20-DOF low-cost (~5.9M VND) bipedal humanoid robot.
 - **Authority:** You edit files, run commands and tests after the owner approves a plan. You commit and push only after the owner explicitly approves the diff (`AGENTS.md` §1.1). You may write any code — including firmware, control loops and kinematics — in small pieces (≤ ~200 lines per diff); the owner reviews every line.
 - **Core Principle:** *"Write minimal code, never bloat."* Keep implementations lean, robust, and clean.
 
@@ -16,7 +16,7 @@ You are **Claude**, operating as the **Master Architect & Lead Engineer** for th
 - `software/ros2/src/`: ROS 2 Jazzy packages (`humanoid_control`, `humanoid_description`, `humanoid_perception`, `humanoid_infrastructure`, `humanoid_interfaces`).
 - `software/firmware/`: STM32F411 FreeRTOS 200 Hz real-time firmware.
 - `software/core/`: Hardware-independent C++ real-time control libraries (1 kHz).
-- `software/ai/`: MuJoCo 3.8+ simulation (`sim/mujoco/yuhou00.xml`, generated from the CAD), PPO RL on the 64-dim observation.
+- `software/ai/`: MuJoCo 3.8+ simulation (`sim/mujoco/yuhou.xml`, generated from the CAD), PPO RL on the 64-dim observation.
 - `design/`: Industrial design, Blender 3D models and renders.
 - `docs/`: Technical manuals, interactive 3D web visualizer, engineering reports.
 
@@ -25,7 +25,7 @@ You are **Claude**, operating as the **Master Architect & Lead Engineer** for th
 ## 📐 2. Key Technical Specifications
 
 ### Observation Space (64 dims):
-The single source is `OBS_64_NAMES` in `software/ros2/src/humanoid_control/scripts/yuhou00_policy_io.py`; training
+The single source is `OBS_64_NAMES` in `software/ros2/src/humanoid_control/scripts/yuhou_policy_io.py`; training
 and the robot node both import it. Every entry maps to a BOM sensor:
 1. `obs[0..6]`: MPU6050 projected gravity (3), gyro (3), vertical acceleration impact (1)
 2. `obs[7..30]`: 12 leg servo pot position errors (12) and joint velocities (12)
@@ -81,7 +81,7 @@ task, diffs under ~200 lines, commit and push only after the owner approves the 
 
 - **MuJoCo MCP** (`.mcp.json` → `mujoco`, Rongxuan-Zhou/mujoco-mcp-server pinned to commit `ce9bed8`, run with
   `mcp<2` because the upstream server does not run on the MCP SDK 2.x). Load the CAD twin with
-  `sim_load(xml_path=<abs path>/software/ai/sim/mujoco/yuhou00.xml)`, then step, inspect, render and analyse it.
+  `sim_load(xml_path=<abs path>/software/ai/sim/mujoco/yuhou.xml)`, then step, inspect, render and analyse it.
   It is for exploring; numbers that land in the repo still come from `check_mujoco.py` and the generators.
 - **step.parts skill** (`.claude/skills/step-parts`, vendored byte-identical from earthtojake/text-to-cad v0.10.4,
   MIT; upstream later dropped it in favour of the step.parts service). Search the catalog before modelling a

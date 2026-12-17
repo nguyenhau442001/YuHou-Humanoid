@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""YuHou-00 copies your upper body from a webcam: MediaPipe Pose -> pose_retarget.Retargeter -> /joint_states.
+"""YuHou copies your upper body from a webcam: MediaPipe Pose -> pose_retarget.Retargeter -> /joint_states.
 
-The legs come from another JointState source (base_topic, e.g. yuhou00_playback.py in the standing pose, remapped);
+The legs come from another JointState source (base_topic, e.g. yuhou_playback.py in the standing pose, remapped);
 this node overrides the arm and head joints and republishes all of them on /joint_states. Without a base source it
 publishes the arm and head joints only. With output:=commands it drives the MuJoCo bridge (or the robot) instead:
 each frame becomes a one-point JointTrajectory for the arm and head joints, reached in one frame period, on
@@ -9,8 +9,8 @@ each frame becomes a one-point JointTrajectory for the arm and head joints, reac
 
 Needs MediaPipe (pip install mediapipe, 0.10.x Tasks API) and the Pose Landmarker model, downloaded once to
 model_path. On macOS run it natively (not in a container) so it can open the camera.
-    ros2 launch humanoid_perception yuhou00_imitation.launch.py             # RViz only, no physics
-    ros2 launch humanoid_perception yuhou00_imitation_mujoco.launch.py      # MuJoCo physics
+    ros2 launch humanoid_perception yuhou_imitation.launch.py             # RViz only, no physics
+    ros2 launch humanoid_perception yuhou_imitation_mujoco.launch.py      # MuJoCo physics
 """
 import os
 import time
@@ -23,7 +23,7 @@ import pose_retarget as pr
 
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/"
              "pose_landmarker_lite.task")
-MODEL_PATH = "~/.cache/yuhou00/pose_landmarker_lite.task"
+MODEL_PATH = "~/.cache/yuhou/pose_landmarker_lite.task"
 
 
 def ensure_model(path, url, log):
@@ -152,7 +152,7 @@ def make_node():
             for i, j in enumerate(pr.UPPER_JOINTS):
                 cv2.putText(img, f"{j:17s} {np.degrees(q[j]):6.1f}", (10, 50 + 20 * i), cv2.FONT_HERSHEY_PLAIN,
                             1.1, (255, 255, 255), 1)
-            cv2.imshow("yuhou00 pose imitation (q to quit)", img)
+            cv2.imshow("yuhou pose imitation (q to quit)", img)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 raise KeyboardInterrupt
 

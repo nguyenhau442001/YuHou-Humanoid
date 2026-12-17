@@ -6,9 +6,9 @@
 Sources (all of them describe the robot generated from the CAD):
     docs/engineering/cad_mass.json                    hardware/mechanical/gen_urdf.py (mass, CoM, height, groups)
     software/ai/sim/mujoco/servo_loads.csv            python sim/mujoco/check_mujoco.py (MuJoCo, the demo gait)
-    software/ros2/src/humanoid_control/scripts/yuhou00_gait.py   gait length, static single-support torques
+    software/ros2/src/humanoid_control/scripts/yuhou_gait.py   gait length, static single-support torques
     hardware/mechanical/hardware.py                   servo types, ratings and masses
-    software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf (through yuhou00_gait)
+    software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf (through yuhou_gait)
 
 Numbers are rounded so that floating-point noise between machines never changes a document. The stamp is a
 hash of the source files, not a commit SHA, so a document stays valid until its inputs actually change.
@@ -30,13 +30,13 @@ LOADS = REPO / "software" / "ai" / "sim" / "mujoco" / "servo_loads.csv"
 HW = REPO / "hardware" / "mechanical" / "hardware.py"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HW.parent))
-import yuhou00_gait as gait  # noqa: E402
+import yuhou_gait as gait  # noqa: E402
 import hardware  # noqa: E402
 
 G = 9.81
 BOM_APLUS = HERE / "bom_aplus.csv"
 BASE_BOM_VND = 9_255_000      # design/sketch_shell_a/BOM.dc.html v0.9 total (leg v4, bare-frame prototype, before A+)
-SOURCES = [CAD_MASS, gait.URDF, LOADS, SCRIPTS / "yuhou00_gait.py", HW, BOM_APLUS]
+SOURCES = [CAD_MASS, gait.URDF, LOADS, SCRIPTS / "yuhou_gait.py", HW, BOM_APLUS]
 LEG = ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_pitch", "ankle_roll")
 PEAK_FLAG, RMS_FLAG, TIME_FLAG = 0.80, 0.60, 0.10
 

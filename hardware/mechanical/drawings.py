@@ -1,4 +1,4 @@
-"""Manufacturing drawings of YuHou-00's parts, generated from the CAD (drawing engine v2).
+"""Manufacturing drawings of YuHou's parts, generated from the CAD (drawing engine v2).
 
     python drawings.py N3          # docs/mechanical/drawings/N3/: YH0-H-N3.pdf, sheet PNGs, validation report
     python drawings.py N3 --check  # exit 1 if the validation finds a defect
@@ -542,7 +542,7 @@ def draw_n3(out):
     mass = A.printed_g(s, "arm")
     pa = print_analysis(s, f)
     crit = critical_overhang(s, f)
-    tb = dict(owner="Hau Nguyen Ngoc", project="YuHou-00 Humanoid — cụm đầu (H)", title="N3 Head Frame + N3i Idler",
+    tb = dict(owner="Hau Nguyen Ngoc", project="YuHou Humanoid — cụm đầu (H)", title="N3 Head Frame + N3i Idler",
               number="YH0-H-N3", material="PLA (xem ghi chú M1)", mass=f"{mass:.1f} g (ước tính)",
               scale="2:1 (C, D 5:1)",
               designed="Hau Nguyen Ngoc", checked="TBD", approved="TBD", date=date.today().isoformat(), rev="P3",

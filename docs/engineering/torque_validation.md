@@ -4,7 +4,7 @@ Which servos are loaded, how hard, and against which limit. Tables between `gen:
 `python docs/engineering/gen_docs.py`; CI fails if they drift from the sources.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `4de53408d6e5`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `b052c2939d17`
 <!-- /gen:stamp -->
 
 ## Which number to compare with which limit
@@ -25,7 +25,7 @@ fails. That pairing is wrong; peaks are short by definition.
 
 ## Leg servos on the CAD robot
 
-MuJoCo (`sim/mujoco/check_mujoco.py`) runs the demo gait on the robot generated from the CAD (`yuhou00_cad.urdf`,
+MuJoCo (`sim/mujoco/check_mujoco.py`) runs the demo gait on the robot generated from the CAD (`yuhou_cad.urdf`,
 the same masses as `mass_budget.md`), so peaks and RMS are measured on the robot that will be printed, not scaled.
 Static loads come from the gait's planned poses on the same URDF.
 
@@ -58,7 +58,7 @@ No leg joint is flagged at the current mass.
 <!-- /gen:verdict -->
 
 Both flags come from single support, not from fast motion. The stance hip roll holds the torso and the swing
-leg; the gait already rolls the pelvis toward the stance foot (`LEAN` in `yuhou00_gait.py`) to cut that load. The
+leg; the gait already rolls the pelvis toward the stance foot (`LEAN` in `yuhou_gait.py`) to cut that load. The
 stance knee is bent further than in double support (`H0_LEANED`) so the free foot still reaches the floor under
 the leaned pelvis. Less lean means a straighter knee but more hip-roll load: the two trade against each other.
 The fixes, in order of cost:

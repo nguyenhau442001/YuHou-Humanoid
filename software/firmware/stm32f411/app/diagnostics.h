@@ -8,7 +8,7 @@
 #include "protocol.h"
 #include "supervisor.h"
 
-namespace yuhou00 {
+namespace yuhou {
 namespace app {
 
 struct DiagSources {
@@ -36,4 +36,4 @@ class Diagnostics {
 };
 
 }  // namespace app
-}  // namespace yuhou00
+}  // namespace yuhou

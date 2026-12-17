@@ -1,4 +1,4 @@
-# YuHou-00 · In thử và đo servo (bước 1)
+# YuHou · In thử và đo servo (bước 1)
 
 Sinh tự động bởi `hardware/mechanical/test_prints.py` từ `hardware.py`, `joint.py`, `leg.py` — không sửa tay. Đơn vị mm.
 

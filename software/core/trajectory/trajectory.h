@@ -6,7 +6,7 @@
 #include "config.h"
 #include "joint_table.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 class Trajectory {
  public:
@@ -33,4 +33,4 @@ class Trajectory {
   uint32_t t_last_end_ = 0;    // end time of the last queued point
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

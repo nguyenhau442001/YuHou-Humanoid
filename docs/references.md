@@ -53,7 +53,7 @@ flowchart TD
 ```
 
 ### Observation Vector Breakdown ($s_t \in \mathbb{R}^{47}$ Blind vs $s_t \in \mathbb{R}^{1024}$ Perceptive)
-Implemented in [`yuhou00_rl_env.py`](../src/humanoid_control/scripts/yuhou00_rl_env.py):
+Implemented in [`yuhou_rl_env.py`](../src/humanoid_control/scripts/yuhou_rl_env.py):
 
 #### 1. Proprioceptive Observation Stream ($s_{\text{prop}} \in \mathbb{R}^{47}$)
 | Component | Dimension | Physical Meaning | Acquisition Method |
@@ -173,10 +173,10 @@ When redesigning the mechanical leg joints (e.g., repositioning motor brackets f
 
 1. **Compatibility:** **100% tensor shape compatibility** ($s_t \in \mathbb{R}^{47}$, $a_t \in \mathbb{R}^{12}$).
 2. **Reuse Strategy — Warm-Start Fine-Tuning:**
-   - Change the CAD (`hardware/mechanical/`) and regenerate `yuhou00_cad.urdf` (`gen_urdf.py`) and `yuhou00.xml` (`yuhou00_mjcf.py`): link masses $m_i$, inertia tensors $I_i$ and torque limits $\tau_{max}$ follow from it.
+   - Change the CAD (`hardware/mechanical/`) and regenerate `yuhou_cad.urdf` (`gen_urdf.py`) and `yuhou.xml` (`yuhou_mjcf.py`): link masses $m_i$, inertia tensors $I_i$ and torque limits $\tau_{max}$ follow from it.
    - Load the top-performing checkpoint as pretrained initialization:
      ```bash
-     python3 src/humanoid_control/scripts/train_yuhou00_ppo.py \
+     python3 src/humanoid_control/scripts/train_yuhou_ppo.py \
          --arch titan_transformer \
          --teacher models/v9.0_titan_transformer.onnx \
          --iterations 50 \
@@ -192,14 +192,14 @@ When redesigning the mechanical leg joints (e.g., repositioning motor brackets f
    - **Retain 90% of Pretrained Weights:** The core feature extractors (Residual Blocks or Transformer Encoder Layers) capture deep spatial and temporal coordinate invariants.
    - **Head Surgery:** Reinitialize only the input projection matrix and actuator output heads.
    - Freeze the backbone for the first 10–20 iterations to allow new heads to stabilize, then unfreeze all layers for end-to-end convergence.
-3. **Policy Distillation:** Treat the legacy YuHou-00 policy as an algorithmic Teacher to guide Center-of-Mass (CoM) trajectory tracking for the new embodiment.
+3. **Policy Distillation:** Treat the legacy YuHou policy as an algorithmic Teacher to guide Center-of-Mass (CoM) trajectory tracking for the new embodiment.
 
 ### Scenario 3: Automated Toolchain Reusability
 The entire infrastructure developed in this repository is embodiment-agnostic:
-- `train_yuhou00_ppo.py`: Multi-threaded parallel environment running on Apple Silicon Metal MPS (769k transitions/sec).
+- `train_yuhou_ppo.py`: Multi-threaded parallel environment running on Apple Silicon Metal MPS (769k transitions/sec).
 - `model_registry.py`: CLI for symlink management, version registration, and ONNX deployment.
-- `yuhou00_benchmark.py`: 10-criteria suite validating kick rejection, ice slips, payload capacity, and P99 latency.
-- `yuhou00_visualizer.py`: 3D interactive viewer with hotkey perturbations for instant verification.
+- `yuhou_benchmark.py`: 10-criteria suite validating kick rejection, ice slips, payload capacity, and P99 latency.
+- `yuhou_visualizer.py`: 3D interactive viewer with hotkey perturbations for instant verification.
 
 ---
 
@@ -211,7 +211,7 @@ Foundational research papers establishing the theoretical and algorithmic backbo
 1. **Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017).**  
    *Proximal Policy Optimization Algorithms.*  
    arXiv preprint. [https://arxiv.org/abs/1707.06347](https://arxiv.org/abs/1707.06347)  
-   *(Foundational PPO-Clip algorithm utilized in `train_yuhou00_ppo.py`).*
+   *(Foundational PPO-Clip algorithm utilized in `train_yuhou_ppo.py`).*
 
 2. **Schulman, J., Moritz, P., Levine, S., Jordan, M., & Abbeel, P. (2015).**  
    *High-Dimensional Continuous Control Using Generalized Advantage Estimation.*  

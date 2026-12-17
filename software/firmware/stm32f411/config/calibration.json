@@ -1,5 +1,5 @@
 {
-  "_doc": "Per-joint calibration for the real robot. Defaults until the calibration procedure in firmware/yuhou00_mcu/README.md is done. After editing, run: python firmware/yuhou00_mcu/tools/gen_tables.py",
+  "_doc": "Per-joint calibration for the real robot. Defaults until the calibration procedure in firmware/yuhou_mcu/README.md is done. After editing, run: python firmware/yuhou_mcu/tools/gen_tables.py",
   "pca_osc_hz": 25000000,
   "servo_frame_hz": 50,
   "servo_defaults": {

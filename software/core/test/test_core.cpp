@@ -8,7 +8,7 @@
 #include "frame.h"
 #include "trajectory.h"
 
-using namespace yuhou00;
+using namespace yuhou;
 
 static int failures = 0, checks = 0;
 #define CHECK(c)                                                       \

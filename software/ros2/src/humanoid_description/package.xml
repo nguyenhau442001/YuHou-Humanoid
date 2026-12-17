@@ -15,7 +15,7 @@
   <exec_depend>rviz2</exec_depend>
   <exec_depend>xacro</exec_depend>
   <exec_depend>humanoid_control</exec_depend>
-  <!-- YuHou-00 in MuJoCo (launch/yuhou00_mujoco.launch.py): the bridge is in humanoid_control,
+  <!-- YuHou in MuJoCo (launch/yuhou_mujoco.launch.py): the bridge is in humanoid_control,
        MuJoCo itself comes from pip / conda-forge (pip install mujoco) -->
 
   <export>

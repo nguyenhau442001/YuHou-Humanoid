@@ -1,4 +1,4 @@
-"""Export full YuHou-00 Humanoid assembly to a single named STEP file.
+"""Export full YuHou Humanoid assembly to a single named STEP file.
 
 The exported STEP file preserves:
   - Full hierarchical tree with named parts for every link, bracket, servo, horn, standoff, and board
@@ -29,7 +29,7 @@ def build_assembly(q=None, include_electronics=True, include_servos=True, includ
     print(f"Assembling whole-body geometry (use_cots={use_cots})...")
     parts = ROBOT.assemble(body, leg, q=q, include_legs=True, use_cots=use_cots)
 
-    assy = cq.Assembly(name="YuHou00_Humanoid_v4")
+    assy = cq.Assembly(name="YuHou_Humanoid_v4")
 
     # Color palette
     COLOR_PRINTED = cq.Color(0.85, 0.85, 0.88, 1.0)       # Light gray / white printed parts
@@ -100,9 +100,9 @@ def main():
     t0 = time.time()
     out_dir = os.path.join(os.path.dirname(__file__), "out")
     os.makedirs(out_dir, exist_ok=True)
-    out_step = os.path.join(out_dir, "yuhou00_assembly.step")
+    out_step = os.path.join(out_dir, "yuhou_assembly.step")
 
-    print("Generating full YuHou-00 CAD assembly...")
+    print("Generating full YuHou CAD assembly...")
     assy, n_parts = build_assembly(q=None, include_electronics=True, include_servos=True)
     print(f"Assembly built with {n_parts} parts. Exporting to {out_step}...")
 

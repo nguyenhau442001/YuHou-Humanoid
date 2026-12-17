@@ -1,7 +1,7 @@
 # Comprehensive Post-Mortem & Lessons Learned from Sub-90 Point RL Models
 
 > **Document Version:** 1.0.0  
-> **Repository:** Synapse / YuHou-00 Humanoid (YH-00)  
+> **Repository:** Synapse / YuHou Humanoid (YH-00)  
 > **Scope:** Analysis of 249 sub-90 point neural locomotion policies across Day 1 to Generation 248  
 > **Key Objective:** Synthesize root causes of failure modes, instability, and biomechanical deficits to inform the architecture scaling to 10M Titan Transformer.
 

@@ -19,7 +19,7 @@
 #include "protocol.h"
 #include "task.h"
 
-using namespace yuhou00;
+using namespace yuhou;
 
 namespace {
 
@@ -182,7 +182,7 @@ void start_pty_bridge(char* argv0, int fd);
 
 // test_m0                     scripted checks (CI)
 // test_m0 --watchdog-reset    scripted checks after a simulated IWDG reset
-// test_m0 --pty               prints a pty name; run tools/yuhou00_link.py --port <it> against the simulated MCU
+// test_m0 --pty               prints a pty name; run tools/yuhou_link.py --port <it> against the simulated MCU
 int main(int argc, char** argv) {
   int pty_fd = -1;
   bool pty = false;

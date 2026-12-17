@@ -1,4 +1,4 @@
-/* YuHou-00 MCU: clock and peripheral initialisation in STM32CubeMX's layout, then the FreeRTOS application.
+/* YuHou MCU: clock and peripheral initialisation in STM32CubeMX's layout, then the FreeRTOS application.
  * The servo outputs are made safe first: both PCA9685 OE lines are driven high (outputs off) before any
  * other peripheral starts, and nothing here enables them. Only the supervisor task drives OE. */
 #include "main.h"
@@ -52,7 +52,7 @@ int main(void) {
   }
 }
 
-uint32_t yuhou00_reset_flags(void) { return reset_flags; }
+uint32_t yuhou_reset_flags(void) { return reset_flags; }
 
 /* Brown-out reset at level 3 (VDD falling through about 2.7 V). Without it the MCU keeps running down to
    1.7 V with flash reads and the I2C peripherals out of specification, and the reset that eventually comes

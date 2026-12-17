@@ -1,4 +1,4 @@
-"""3D Cable Routing and Wire Harness Model for YuHou-00 Humanoid.
+"""3D Cable Routing and Wire Harness Model for YuHou Humanoid.
 
 Generates physically accurate 3D CAD models of all robot wiring harnesses:
   - Leg servo cable bundles (L & R): runs up from ankle through shin/thigh tie slots to pelvis

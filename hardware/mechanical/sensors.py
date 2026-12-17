@@ -1,4 +1,4 @@
-"""Sensors and coordinate frames for YuHou-00 Humanoid.
+"""Sensors and coordinate frames for YuHou Humanoid.
 
 Defines the physical coordinate frames and orientations for all on-board sensors
 following the ROS REP-103 convention (X forward, Y left, Z up; Camera optical: Z forward, X right, Y down).
@@ -177,7 +177,7 @@ def get_leg_sensors(leg, side: str = "l") -> dict[str, SensorFrame]:
 
 
 def get_all_sensors(body=None, leg=None) -> dict[str, SensorFrame]:
-    """Return dictionary of all sensor frames on YuHou-00."""
+    """Return dictionary of all sensor frames on YuHou."""
     if body is None:
         import body as B
         body = B.Body()

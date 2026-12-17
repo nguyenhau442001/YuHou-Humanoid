@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Native ROS 2 Jazzy on macOS (Apple Silicon) for YuHou-00: RoboStack conda env + MuJoCo + RViz2.
+# Native ROS 2 Jazzy on macOS (Apple Silicon) for YuHou: RoboStack conda env + MuJoCo + RViz2.
 # Builds humanoid_description and humanoid_control into .mac/ so it never clashes with the VM's build/ and install/.
 #
 #   ./setup_macos.sh                 # env "ros2_jazzy" (created if missing), build
-#   ENV_NAME=yuhou00 ./setup_macos.sh   # another env name
+#   ENV_NAME=yuhou ./setup_macos.sh   # another env name
 #
 # Then, in every new terminal:
 #   conda activate ros2_jazzy && source .mac/install/setup.zsh
-#   ros2 launch humanoid_description yuhou00_mujoco.launch.py gait:=true
+#   ros2 launch humanoid_description yuhou_mujoco.launch.py gait:=true
 set -euo pipefail
 
 ENV_NAME="${ENV_NAME:-ros2_jazzy}"
@@ -60,7 +60,7 @@ cat <<EOF
 
 Done. In every new terminal:
   conda activate $ENV_NAME && source .mac/install/setup.zsh
-  ros2 launch humanoid_description yuhou00_mujoco.launch.py gait:=true    # MuJoCo physics + RViz2
-  ros2 launch humanoid_description yuhou00_mujoco.launch.py viewer:=true  # also the MuJoCo viewer
-  ros2 launch humanoid_description yuhou00_view.launch.py                 # kinematic playback, no physics
+  ros2 launch humanoid_description yuhou_mujoco.launch.py gait:=true    # MuJoCo physics + RViz2
+  ros2 launch humanoid_description yuhou_mujoco.launch.py viewer:=true  # also the MuJoCo viewer
+  ros2 launch humanoid_description yuhou_view.launch.py                 # kinematic playback, no physics
 EOF

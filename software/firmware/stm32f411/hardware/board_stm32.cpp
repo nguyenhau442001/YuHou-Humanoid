@@ -10,23 +10,23 @@
 #include "joint_table.h"
 #include "main.h"
 
-#ifndef YUHOU00_HAS_INA226
-#define YUHOU00_HAS_INA226 1
+#ifndef YUHOU_HAS_INA226
+#define YUHOU_HAS_INA226 1
 #endif
-#ifndef YUHOU00_HAS_BATT_INA226
-#define YUHOU00_HAS_BATT_INA226 1     // INA226 on the battery lead, before the UBEC and the buck
+#ifndef YUHOU_HAS_BATT_INA226
+#define YUHOU_HAS_BATT_INA226 1     // INA226 on the battery lead, before the UBEC and the buck
 #endif
-#ifndef YUHOU00_NTC_MASK
-#define YUHOU00_NTC_MASK 0x3          // bit k: NTC k fitted
+#ifndef YUHOU_NTC_MASK
+#define YUHOU_NTC_MASK 0x3          // bit k: NTC k fitted
 #endif
-#ifndef YUHOU00_HAS_IMU
-#define YUHOU00_HAS_IMU 1
+#ifndef YUHOU_HAS_IMU
+#define YUHOU_HAS_IMU 1
 #endif
-#ifndef YUHOU00_HAS_ARMS_PCA
-#define YUHOU00_HAS_ARMS_PCA 1        // PCA9685 #2 fitted
+#ifndef YUHOU_HAS_ARMS_PCA
+#define YUHOU_HAS_ARMS_PCA 1        // PCA9685 #2 fitted
 #endif
 
-namespace yuhou00 {
+namespace yuhou {
 namespace board {
 
 namespace {
@@ -129,10 +129,10 @@ bool read_imu(Inputs& in) {
 bool pca_ready[2] = {false, false};
 
 void sensors_init() {
-  if (YUHOU00_HAS_INA226)  // AVG 4, bus and shunt conversion 1.1 ms, continuous: a new value every 8.8 ms
+  if (YUHOU_HAS_INA226)  // AVG 4, bus and shunt conversion 1.1 ms, continuous: a new value every 8.8 ms
     for (int k = 0; k < 2; ++k) reg_write16(&hi2c2, INA_ADDR[k], 0x00, 0x4327);
-  if (YUHOU00_HAS_BATT_INA226) reg_write16(&hi2c2, BATT_INA_ADDR, 0x00, 0x4327);
-  if (YUHOU00_HAS_IMU) {
+  if (YUHOU_HAS_BATT_INA226) reg_write16(&hi2c2, BATT_INA_ADDR, 0x00, 0x4327);
+  if (YUHOU_HAS_IMU) {
     uint8_t wake = 0x00, dlpf = 0x03;                      // clock on, 44 Hz low-pass
     reg_write(&hi2c2, MPU_ADDR, 0x6B, &wake, 1);
     reg_write(&hi2c2, MPU_ADDR, 0x1A, &dlpf, 1);
@@ -163,7 +163,7 @@ void rx_begin() {
 uint32_t micros() { return TIM5->CNT; }
 
 uint8_t reset_cause() {
-  uint32_t f = yuhou00_reset_flags();
+  uint32_t f = yuhou_reset_flags();
   if (f & RCC_CSR_IWDGRSTF) return RESET_IWDG;
   if (f & RCC_CSR_WWDGRSTF) return RESET_WWDG;
   if (f & RCC_CSR_SFTRSTF) return RESET_SOFTWARE;
@@ -184,20 +184,20 @@ void emergency_outputs_off() { OE_GPIO_Port->BSRR = OE_LEGS_Pin | OE_ARMS_Pin; }
 void devices_init() {
   sensors_init();
   pca_ready[0] = pca_init(PCA_ADDR[0]);
-  pca_ready[1] = !YUHOU00_HAS_ARMS_PCA || pca_init(PCA_ADDR[1]);
+  pca_ready[1] = !YUHOU_HAS_ARMS_PCA || pca_init(PCA_ADDR[1]);
 }
 
 void read_inputs(Inputs& in, uint32_t cycle) {
   read_mux(in.mux_adc);
   const uint32_t ntc_ch[NNTC] = {ADC_CH_NTC_L, ADC_CH_NTC_R};
   for (int k = 0; k < NNTC; ++k) {
-    in.ntc_present[k] = (YUHOU00_NTC_MASK >> k) & 1;
+    in.ntc_present[k] = (YUHOU_NTC_MASK >> k) & 1;
     in.ntc_adc[k] = in.ntc_present[k] ? adc_read(ntc_ch[k]) : 0;
   }
   static float i_last[2], v_last[2];                       // INA226 every 2nd cycle: hold between reads
   bool ok = true;
-  in.rail_valid = YUHOU00_HAS_INA226;
-  if (YUHOU00_HAS_INA226) {
+  in.rail_valid = YUHOU_HAS_INA226;
+  if (YUHOU_HAS_INA226) {
     if (cycle % 2 == 0) {
       ok = read_ina(in, 0) && read_ina(in, 1);
       memcpy(i_last, in.current_a, sizeof(i_last));
@@ -211,16 +211,16 @@ void read_inputs(Inputs& in, uint32_t cycle) {
   // reading invalid (State reports it unknown) rather than faulting the robot.
   static float bv_last, ba_last;
   static bool batt_ok = false;
-  if (YUHOU00_HAS_BATT_INA226 && cycle % 2 == 1) batt_ok = read_batt(bv_last, ba_last);
+  if (YUHOU_HAS_BATT_INA226 && cycle % 2 == 1) batt_ok = read_batt(bv_last, ba_last);
   in.batt_v = bv_last;
   in.batt_a = ba_last;
-  in.batt_v_valid = in.batt_i_valid = YUHOU00_HAS_BATT_INA226 && batt_ok;
-  if (YUHOU00_HAS_IMU) ok = read_imu(in) && ok;
+  in.batt_v_valid = in.batt_i_valid = YUHOU_HAS_BATT_INA226 && batt_ok;
+  if (YUHOU_HAS_IMU) ok = read_imu(in) && ok;
   in.sensors_ok = ok;
 }
 
 bool write_pwm(int pca, const uint16_t* pulse_us, int n) {
-  if (pca == 1 && !YUHOU00_HAS_ARMS_PCA) return true;
+  if (pca == 1 && !YUHOU_HAS_ARMS_PCA) return true;
   if (!pca_ready[pca]) pca_ready[pca] = pca_init(PCA_ADDR[pca]);   // retry a board that failed to start
   if (!pca_ready[pca]) return false;
   // All channels of one board in a single auto-increment transfer (no 32-byte Wire limit with the HAL).
@@ -305,26 +305,26 @@ bool uart_write(const uint8_t* buf, size_t n) {
 uint32_t uart_rx_overruns() { return rx_lost; }
 
 }  // namespace board
-}  // namespace yuhou00
+}  // namespace yuhou
 
 // ---------------------------------------------------------------- HAL callbacks (USART1 interrupts)
 extern "C" {
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef* h) {
-  if (h == &huart1) yuhou00::board::rx_laps.fetch_add(1);
+  if (h == &huart1) yuhou::board::rx_laps.fetch_add(1);
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef* h) {
-  if (h == &huart1) yuhou00::board::tx_busy.store(0);
+  if (h == &huart1) yuhou::board::tx_busy.store(0);
 }
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef* h) {
   if (h != &huart1) return;
   // Overrun, noise or framing error: the HAL has aborted reception (and maybe transmission).
-  if (h->gState == HAL_UART_STATE_READY) yuhou00::board::tx_busy.store(0);
-  yuhou00::board::rx_restart.store(1);
+  if (h->gState == HAL_UART_STATE_READY) yuhou::board::tx_busy.store(0);
+  yuhou::board::rx_restart.store(1);
 }
 
-uint32_t yuhou00_runtime_counter(void) { return TIM5->CNT; }
+uint32_t yuhou_runtime_counter(void) { return TIM5->CNT; }
 
 }  // extern "C"

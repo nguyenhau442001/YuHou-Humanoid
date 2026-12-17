@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 constexpr uint8_t PROTO_VERSION = 3;
 constexpr int TRAJ_MAX_POINTS = 8;
@@ -94,4 +94,4 @@ static_assert(sizeof(Log) == 1, "Log layout");
 static_assert(sizeof(Diag) == 86, "Diag layout");
 static_assert(sizeof(TrajPoint) == 42, "TrajPoint layout");
 
-}  // namespace yuhou00
+}  // namespace yuhou

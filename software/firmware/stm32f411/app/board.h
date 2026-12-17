@@ -7,7 +7,7 @@
 
 #include "controller.h"
 
-namespace yuhou00 {
+namespace yuhou {
 namespace board {
 
 // ---- any task
@@ -43,4 +43,4 @@ bool uart_write(const uint8_t* buf, size_t n); // starts a DMA transfer; false w
 uint32_t uart_rx_overruns();                    // RX losses: DMA ring lapped the reader, or a UART error
 
 }  // namespace board
-}  // namespace yuhou00
+}  // namespace yuhou

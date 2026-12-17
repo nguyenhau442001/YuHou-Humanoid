@@ -1,4 +1,4 @@
-"""YuHou-00 body v4: pelvis, the three-deck torso stack, board sleds, arms, neck and head, every hole placed.
+"""YuHou body v4: pelvis, the three-deck torso stack, board sleds, arms, neck and head, every hole placed.
 
 Robot frame: origin midway between the two hip points H (leg.py), x forward, y left, z up, standing straight.
 The legs are leg.py's legs: the left leg is the leg frame moved to y = +HIP_Y, the right its mirror.
@@ -53,7 +53,7 @@ NX, NY, NZ = (-1, 0, 0), (0, -1, 0), (0, 0, -1)
 SH_CT_Y = 60.5                              # shoulder pitch case top (shaft face) at y
 SH_Z = Z2T + FLANGE_T + 8.3                 # shoulder pitch axis: pocket floor on the flange
 SH_X = 0.0
-ARM_OUT = 6.0                               # arm moved out so it clears the torso shell (YuHou-00 v4 look)
+ARM_OUT = 6.0                               # arm moved out so it clears the torso shell (YuHou v4 look)
 ROLL_Y = SH_CT_Y + J.HP[1] + 8.3 + ARM_OUT  # roll pocket outboard of the shoulder horn plate
 ROLL_Z = SH_Z - 14.0                        # low enough to leave the shoulder horn screw reachable
 ROLL_CT_X = 9.5

@@ -13,7 +13,7 @@ Physics runs in MuJoCo. The bridge publishes `/joint_states`, `/tf`, `/odom`, `/
 | :--- | :--- |
 | **Execution** | Natively on macOS (RoboStack Conda env) |
 | **Visualization** | RViz2 on macOS, native MuJoCo viewer |
-| **Bridge** | `yuhou00_mujoco_bridge.py` (rclpy, 1 ms steps) |
+| **Bridge** | `yuhou_mujoco_bridge.py` (rclpy, 1 ms steps) |
 | **Gait Demo** | Stays upright, travels 186 mm, +62.7° |
 
 ---
@@ -33,19 +33,19 @@ In every new terminal:
 conda activate ros2_jazzy && source .mac/install/setup.zsh
 
 # 2. Launch MuJoCo bridge with 8-step walking demo in RViz2
-ros2 launch humanoid_description yuhou00_mujoco.launch.py gait:=true
+ros2 launch humanoid_description yuhou_mujoco.launch.py gait:=true
 
 # 3. (Optional) Open native MuJoCo interactive viewer
-ros2 launch humanoid_description yuhou00_mujoco.launch.py viewer:=true
+ros2 launch humanoid_description yuhou_mujoco.launch.py viewer:=true
 
 # 4. (Optional) Kinematic playback without physics
-ros2 launch humanoid_description yuhou00_view.launch.py
+ros2 launch humanoid_description yuhou_view.launch.py
 ```
 
 ### Physics Checks Without ROS
 ```bash
 python3 sim/mujoco/check_mujoco.py             # physics verification: distance, heading, servo loads
-mjpython sim/mujoco/yuhou00_viewer.py --physics  # interactive simulation in MuJoCo viewer
+mjpython sim/mujoco/yuhou_viewer.py --physics  # interactive simulation in MuJoCo viewer
 ```
 
 ---
@@ -67,5 +67,5 @@ python3 -m pytest src/humanoid_control/test
 Regenerate and validate the URDF from the CAD (Pinocchio and MuJoCo sanity report), then the MuJoCo model:
 ```bash
 (cd hardware/mechanical && python3 gen_urdf.py --validate)
-python3 sim/mujoco/yuhou00_mjcf.py
+python3 sim/mujoco/yuhou_mjcf.py
 ```

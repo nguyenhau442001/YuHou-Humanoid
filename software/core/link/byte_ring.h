@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace yuhou00 {
+namespace yuhou {
 
 template <size_t N>
 class ByteRing {
@@ -42,4 +42,4 @@ class ByteRing {
   std::atomic<uint32_t> tail_{0};   // free-running; only the reader stores it
 };
 
-}  // namespace yuhou00
+}  // namespace yuhou

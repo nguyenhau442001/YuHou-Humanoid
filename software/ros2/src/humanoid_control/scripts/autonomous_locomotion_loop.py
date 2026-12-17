@@ -37,7 +37,7 @@ while REPO.parent != REPO and not (REPO / ".git").exists() and not (REPO / "AGEN
 sys.path.insert(0, str(HERE))
 import evolution_tracker as trk_mod  # noqa: E402
 import humanoid_benchmark_20motions as b20  # noqa: E402
-import yuhou00_rl_env as env_mod  # noqa: E402
+import yuhou_rl_env as env_mod  # noqa: E402
 import model_registry as reg_mod  # noqa: E402
 
 EVO_DIR = REPO / "docs" / "images" / "evolution"
@@ -79,7 +79,7 @@ def render_side_by_side_comparison(model_a_path, model_b_path, label_a, label_b,
         use_phase = (inp_dim in (47, 49, 51, 60, 64, 84, 1024))
         use_perception = (inp_dim in (60, 64, 84, 1024))
 
-        env = env_mod.YuHou00Env(
+        env = env_mod.YuHouEnv(
             use_residual=True,
             use_phase=use_phase,
             use_perception=use_perception,
@@ -168,18 +168,18 @@ def train_stage(cfg):
     if cfg.get("resume_override") and Path(cfg["resume_override"]).exists():
         resume_path = Path(cfg["resume_override"])
     elif cfg.get("resume_from"):
-        candidate = REPO / "src" / "humanoid_control" / "models" / f"yuhou00_policy_{cfg['resume_from']}.pt"
+        candidate = REPO / "src" / "humanoid_control" / "models" / f"yuhou_policy_{cfg['resume_from']}.pt"
         if candidate.exists():
             resume_path = candidate
     if resume_path is None:
         if cfg.get("perception") or cfg.get("arch") == "perceptive_transformer":
             active_pt = (
-                REPO / "src" / "humanoid_control" / "models" / "yuhou00_policy_v16.0_wholebody_perceptive_64in_32out.pt"
+                REPO / "src" / "humanoid_control" / "models" / "yuhou_policy_v16.0_wholebody_perceptive_64in_32out.pt"
             )
         elif cfg.get("arch") == "titan_transformer":
-            active_pt = REPO / "src" / "humanoid_control" / "models" / "yuhou00_policy_v9.0_titan_transformer.pt"
+            active_pt = REPO / "src" / "humanoid_control" / "models" / "yuhou_policy_v9.0_titan_transformer.pt"
         else:
-            active_pt = REPO / "src" / "humanoid_control" / "models" / "yuhou00_policy_v12.0_adaptive_pitch_sprint.pt"
+            active_pt = REPO / "src" / "humanoid_control" / "models" / "yuhou_policy_v12.0_adaptive_pitch_sprint.pt"
         if active_pt.exists():
             resume_path = active_pt
 
@@ -188,7 +188,7 @@ def train_stage(cfg):
     print("   Trajectory:   Locked Straight-Track (y=0, yaw=0) & 20-Motion Robustness")
     print("=" * 80)
 
-    train_script = HERE / "train_yuhou00_ppo.py"
+    train_script = HERE / "train_yuhou_ppo.py"
     cmd = [
         sys.executable,
         str(train_script),
@@ -241,7 +241,7 @@ def main():
     tracker = trk_mod.EvolutionTracker()
 
     # Determine baseline champion
-    current_champion_path = REPO / "src" / "humanoid_control" / "models" / "yuhou00_policy.onnx"
+    current_champion_path = REPO / "src" / "humanoid_control" / "models" / "yuhou_policy.onnx"
     champion_tag = tracker.data.get("champion_tag", "baseline_active")
     champion_score = float(tracker.data.get("champion_score", 0.0))
 
@@ -279,14 +279,14 @@ def main():
                 cfg["iterations"] = args.iterations
 
             # Life-long Continuous Learning Chain: always inherit from latest/best checkpoint
-            chain_ckpt = REPO / "src" / "humanoid_control" / "models" / f"yuhou00_policy_{base_tag}_chain_latest.pt"
-            best_arch_ckpt = REPO / "src" / "humanoid_control" / "models" / f"yuhou00_policy_{base_tag}_chain_best.pt"
+            chain_ckpt = REPO / "src" / "humanoid_control" / "models" / f"yuhou_policy_{base_tag}_chain_latest.pt"
+            best_arch_ckpt = REPO / "src" / "humanoid_control" / "models" / f"yuhou_policy_{base_tag}_chain_best.pt"
             if chain_ckpt.exists():
                 cfg["resume_override"] = chain_ckpt
             elif best_arch_ckpt.exists():
                 cfg["resume_override"] = best_arch_ckpt
 
-            model_path = REPO / "src" / "humanoid_control" / "models" / f"yuhou00_policy_{tag}.onnx"
+            model_path = REPO / "src" / "humanoid_control" / "models" / f"yuhou_policy_{tag}.onnx"
 
             prev_path = current_champion_path
             prev_tag = champion_tag

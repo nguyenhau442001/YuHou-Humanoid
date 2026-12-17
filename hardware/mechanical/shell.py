@@ -1,4 +1,4 @@
-"""YuHou-00 shell v1: the printed skin over the body v4 frame, fastened only at the 16 shell inserts.
+"""YuHou shell v1: the printed skin over the body v4 frame, fastened only at the 16 shell inserts.
 
     python shell.py              # build, check against the frame over the arm/neck/head sweeps, write out/shell_*
     python shell.py --quick      # fewer sweep poses
@@ -115,7 +115,7 @@ def seam_tongue(skin, split, keep):
     return tongue.fuse(bridge).intersect(keep)
 
 
-class YuHou00Shell:
+class YuHouShell:
     def __init__(self, body=None, leg=None):
         self.body = body or B.Body()
         self.leg = leg or LEG.Leg()
@@ -268,9 +268,9 @@ class YuHou00Shell:
 
 
 def main():
-    sh = YuHou00Shell()
+    sh = YuHouShell()
     bad = 0
-    print("YuHou-00 shell v1")
+    print("YuHou shell v1")
     for n, s in sh.parts.items():
         bb = s.BoundingBox()
         ok = s.isValid()

@@ -1,15 +1,15 @@
 # software/ai: RL locomotion and simulation
 
-Policies, observation and action spaces, benchmarks and training loops for YuHou-00. The MuJoCo twins live in [`sim/mujoco/`](sim/mujoco/README.md); Pinocchio (CoM, Jacobians, inverse dynamics on the
+Policies, observation and action spaces, benchmarks and training loops for YuHou. The MuJoCo twins live in [`sim/mujoco/`](sim/mujoco/README.md); Pinocchio (CoM, Jacobians, inverse dynamics on the
 same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 
 
 > **Status 2026-11-19: no trained policy.** Every policy below was trained on the retired 303 mm / 536 g twin and
-> has been removed from `models/` (they stay in git history). The RL environment (`yuhou00_rl_env.py`) now runs on the
-> robot generated from the CAD (1083 g, 407 mm); its residual reference, `yuhou00_gait.walk_continuous`, walks on it with
-> zero action. Retrain before using `yuhou00_rl_node.py`. The figures in this section describe the old twin.
+> has been removed from `models/` (they stay in git history). The RL environment (`yuhou_rl_env.py`) now runs on the
+> robot generated from the CAD (1083 g, 407 mm); its residual reference, `yuhou_gait.walk_continuous`, walks on it with
+> zero action. Retrain before using `yuhou_rl_node.py`. The figures in this section describe the old twin.
 >
-> Training and the node share one definition of what the policy sees and does (`yuhou00_policy_io.py`; a test
+> Training and the node share one definition of what the policy sees and does (`yuhou_policy_io.py`; a test
 > checks they match step for step). The INA226 and NTC inputs come from servo torque, FSR and ToF from MuJoCo
 > contacts and rays, and commands are in units of the reference gait's speed (about 9 mm/s). To retrain:
 >
@@ -25,9 +25,9 @@ same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 > steps/s on the M4).
 >
 > ```bash
-> python3 src/humanoid_control/scripts/train_yuhou00_ppo.py --arch mlp --perception --residual --straight-line \
+> python3 src/humanoid_control/scripts/train_yuhou_ppo.py --arch mlp --perception --residual --straight-line \
 >     --gpu-learner --num-envs 64 --workers 9 --constant-lr --iterations 1000000 --version-tag s1_flat_straight
-> ros2 launch humanoid_description yuhou00_mujoco.launch.py      # then: ros2 run humanoid_control yuhou00_rl_node.py
+> ros2 launch humanoid_description yuhou_mujoco.launch.py      # then: ros2 run humanoid_control yuhou_rl_node.py
 > ```
 
 End-to-End Goal-Conditioned RL Policy trained with hardware-accelerated MuJoCo and Apple Silicon Metal GPU (PyTorch MPS).
@@ -47,7 +47,7 @@ flowchart LR
   end
 
   subgraph DEPLOY["Deployment & Runtime"]
-    ONNX_MODEL["yuhou00_policy.onnx<br/>(< 1.0 ms inference)"]
+    ONNX_MODEL["yuhou_policy.onnx<br/>(< 1.0 ms inference)"]
     ROS_CTRL["ROS 2 Locomotion Node<br/>50 Hz JointTrajectory"]
   end
 
@@ -74,7 +74,7 @@ flowchart LR
 <a id="foundation-model-evaluation-matrix-multi-dimensional-benchmarking"></a>
 ### 🏆 Foundation Model Evaluation Matrix (Multi-Dimensional Benchmarking)
 
-Mirroring frontier AI evaluation protocols (e.g. Anthropic Claude 3.5 Sonnet / OpenAI GPT-4o model cards), YuHou-00 policies are benchmarked across a multi-dimensional matrix spanning **Environmental Disturbance Robustness (10 Criteria)**, **Biomechanical Human-Likeness (HLI-20 Suite)**, and **Edge Computational Latency**:
+Mirroring frontier AI evaluation protocols (e.g. Anthropic Claude 3.5 Sonnet / OpenAI GPT-4o model cards), YuHou policies are benchmarked across a multi-dimensional matrix spanning **Environmental Disturbance Robustness (10 Criteria)**, **Biomechanical Human-Likeness (HLI-20 Suite)**, and **Edge Computational Latency**:
 
 | Model Version / Architecture | Overall Score | HLI-20 Index | 20 Motions Passed | Roll Sway (RMS) | Violent Kick (0.08 Ns) | Ice Shock (μ=0.15) | Velocity Reversal | Slope (±10°) | 50% Payload (+280g) | Torque Sag (60%) | P99 Latency (M4) | Params |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -84,7 +84,7 @@ Mirroring frontier AI evaluation protocols (e.g. Anthropic Claude 3.5 Sonnet / O
 | ⚡ **`v1.0_light_50iter`** *(Compact MLP Baseline)* | **97.5** | 56.8 / 100 | 13 / 20 (65%) | 3.6° | **83%** | 100% | 100% | 100% | 100% | 100% | **6 μs** | **46k** |
 | 📐 **`Baseline Kinematic`** *(Analytical LIPM IK)* | 95.2 | 59.6 / 100 | 18 / 20 (90%) | 11.5° | 79% | 100% | 100% | 100% | 100% | 100% | 0.3 μs | N/A |
 
-> **Active Model Symlink:** `models/yuhou00_policy.onnx` points to **`v12.0_adaptive_pitch_sprint`** — achieving the lowest torso roll sway ($2.5^\circ$), agile forward sprint ($0.5\text{ m/s}$), and full slope compensation.
+> **Active Model Symlink:** `models/yuhou_policy.onnx` points to **`v12.0_adaptive_pitch_sprint`** — achieving the lowest torso roll sway ($2.5^\circ$), agile forward sprint ($0.5\text{ m/s}$), and full slope compensation.
 
 ```bash
 # Model Registry CLI:
@@ -94,11 +94,11 @@ python3 src/humanoid_control/scripts/model_registry.py activate v8.1_apex_titan 
 python3 src/humanoid_control/scripts/model_registry.py list                                  # List all registered policies
 
 # Run 10-Criteria Violent Disturbance Benchmark across all models:
-python3 src/humanoid_control/scripts/eval_yuhou00_benchmark.py --compare baseline \
-  src/humanoid_control/models/yuhou00_policy_v1.0_light_50iter.onnx \
-  src/humanoid_control/models/yuhou00_policy_v8.1_apex_titan.onnx \
-  src/humanoid_control/models/yuhou00_policy_v9.0_titan_transformer.onnx \
-  src/humanoid_control/models/yuhou00_policy_v12.0_adaptive_pitch_sprint.onnx
+python3 src/humanoid_control/scripts/eval_yuhou_benchmark.py --compare baseline \
+  src/humanoid_control/models/yuhou_policy_v1.0_light_50iter.onnx \
+  src/humanoid_control/models/yuhou_policy_v8.1_apex_titan.onnx \
+  src/humanoid_control/models/yuhou_policy_v9.0_titan_transformer.onnx \
+  src/humanoid_control/models/yuhou_policy_v12.0_adaptive_pitch_sprint.onnx
 ```
 *Full 10-criteria suite, 20-motion breakdown & throughput specs in [docs/engineering/rl_benchmark.md](../../docs/engineering/rl_benchmark.md).*
 
@@ -134,7 +134,7 @@ To solve the bipedal sway problem inherent in narrow support polygons ($45 \time
 
 | Gait Strategy | Max Roll Tilt ($\theta_{\text{roll, max}}$) | RMS Roll Sway | Dynamic Behavior | Physical Mechanism |
 | :--- | :---: | :---: | :--- | :--- |
-| **Quasi-Static Baseline** (`yuhou00_gait.py`) | $\pm 11.46^\circ$ ($\pm 0.20\text{ rad}$) | $11.46^\circ$ | High lateral torso sway | Forces CoM shift directly over stance foot to avoid tipping |
+| **Quasi-Static Baseline** (`yuhou_gait.py`) | $\pm 11.46^\circ$ ($\pm 0.20\text{ rad}$) | $11.46^\circ$ | High lateral torso sway | Forces CoM shift directly over stance foot to avoid tipping |
 | **Dynamic Policy** (`v9.1_upright_anti_sway`) | **$5.75^\circ$** | **$2.67^\circ$** | **Upright, steady walk (76.7% sway reduction)** | Momentum transfer & Capture Point foot placement to catch falling CoM |
 
 <a id="mathematical-formulation-peak-64-in--32-out-whole-body-neural-policy"></a>
@@ -281,7 +281,7 @@ $$\text{PWM}_i (\mu\text{s}) = 1500 + \left( \mathbf{q}_{\text{target}, i} \time
 <a id="kinematic-singularity-mitigation"></a>
 ### ⚠️ Kinematic Singularity Mitigation
 
-Kinematic singularities occur when the leg Jacobian matrix $\mathbf{J}(\mathbf{q}) \in \mathbb{R}^{3 \times 3}$ loses rank ($\det(\mathbf{J}) \to 0$), demanding infinite joint velocity ($\dot{\mathbf{q}} = \mathbf{J}^{-1} \dot{\mathbf{x}} \to \infty$) for finite foot Cartesian velocity. YuHou-00 implements a **4-tier defense architecture** against singularities:
+Kinematic singularities occur when the leg Jacobian matrix $\mathbf{J}(\mathbf{q}) \in \mathbb{R}^{3 \times 3}$ loses rank ($\det(\mathbf{J}) \to 0$), demanding infinite joint velocity ($\dot{\mathbf{q}} = \mathbf{J}^{-1} \dot{\mathbf{x}} \to \infty$) for finite foot Cartesian velocity. YuHou implements a **4-tier defense architecture** against singularities:
 
 ```mermaid
 flowchart TD
@@ -295,7 +295,7 @@ flowchart TD
 
 1. **Nominal Crouch Geometry ($H_0 < L_1 + L_2$):**
    Nominal hip-to-ankle height is clamped at $H_0 = 87\text{ mm}$ while total leg length is $L_1 + L_2 = 45 + 45 = 90\text{ mm}$. The knee is mechanically prevented from locking straight ($\theta_{\text{knee}} = 0$), preserving continuous non-zero Jacobian determinant $\det(\mathbf{J}) > 0$.
-2. **Analytical IK Clamping (`yuhou00_gait.py`):**
+2. **Analytical IK Clamping (`yuhou_gait.py`):**
    ```python
    d = min(math.hypot(x, z), L1 + L2 - 1e-6)
    beta = math.acos(d / (2 * L1))  # Clamped argument strictly in [0, 1), preventing NaN

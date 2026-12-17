@@ -2,7 +2,7 @@
 
 #include "conversions.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 void Trajectory::reset(const float* q, uint32_t now_ms) {
   head_ = count_ = 0;
@@ -44,4 +44,4 @@ bool Trajectory::active(uint32_t now_ms) const {
   return count_ > 0 && static_cast<int32_t>(pts_[(head_ + count_ - 1) % TRAJ_QUEUE].t_end - now_ms) > 0;
 }
 
-}  // namespace yuhou00
+}  // namespace yuhou

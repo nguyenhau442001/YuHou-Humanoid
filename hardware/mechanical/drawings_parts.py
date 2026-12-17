@@ -137,7 +137,7 @@ def head_parts():
     import leg as LEG
     import shell as SH
     body = B.Body()
-    sh = SH.YuHou00Shell(body, LEG.Leg())
+    sh = SH.YuHouShell(body, LEG.Leg())
     org = np.array(body.joints["head_pitch"].origin, float)
     mv = cq.Location(cq.Vector(*(-org)))
     out = {}
@@ -251,7 +251,7 @@ def draw_part(code, P, rev="P1"):
     # rooms: front (Y wide, Z tall), top (Y wide, X tall), left (X wide, Z tall)
     K = choose_scale((size[1], size[2], size[0]), (125.0, 90.0, 80.0))
     ser = P.get("series", "H")
-    tb = dict(owner=OWNER, project=f"YuHou-00 Humanoid — {SERIES[ser]} ({ser})", title=P["title"],
+    tb = dict(owner=OWNER, project=f"YuHou Humanoid — {SERIES[ser]} ({ser})", title=P["title"],
               number=f"YH0-{ser}-{code}",
               material=P["material"], mass=f"{part_mass(P):.1f} g (ước tính)", scale=ratio(K), designed=OWNER,
               checked="TBD", approved="TBD", date=date.today().isoformat(), rev=rev, status=STATUS,
@@ -404,7 +404,7 @@ def other_parts():
     import leg as LEG
     import shell as SH
     body, leg = B.Body(), LEG.Leg()
-    sh = SH.YuHou00Shell(body, leg)
+    sh = SH.YuHouShell(body, leg)
     out = {}
 
     def rows(holes, part, org):
@@ -558,7 +558,7 @@ def draw_h0(parts, org):
     import robot as R
     import shell as SH
     body = B.Body()
-    sh = SH.YuHou00Shell(body, LEG.Leg())
+    sh = SH.YuHouShell(body, LEG.Leg())
     mv = cq.Location(cq.Vector(*(-org)))
     comps = R.assemble(body, LEG.Leg(), {}, include_legs=False)
     bought = {"servo_head_pitch": ("SG90", "Servo SG90 (head pitch)", "mua"),
@@ -694,7 +694,7 @@ def draw_assembly(A):
     room_z = 95.0 if len(items) <= 14 else max(40.0, 160.0 - 5.0 * len(items))
     K = choose_scale((size[1], size[2], size[0]), (110.0, room_z, 95.0))
     ser = A["ser"]
-    tb = dict(owner=OWNER, project=f"YuHou-00 Humanoid — {SERIES[ser]} ({ser})", title=A["title"],
+    tb = dict(owner=OWNER, project=f"YuHou Humanoid — {SERIES[ser]} ({ser})", title=A["title"],
               number=f"YH0-{ser}-{A['code']}", material="xem danh mục", mass="xem danh mục", scale=ratio(K),
               designed=OWNER, checked="TBD", approved="TBD", date=date.today().isoformat(), rev="P1", status=STATUS,
               standards=STANDARDS)
@@ -960,7 +960,7 @@ def spec_r0():
     import robot as R
     import shell as SH
     body, leg = B.Body(), LEG.Leg()
-    sh = SH.YuHou00Shell(body, leg)
+    sh = SH.YuHouShell(body, leg)
     comps = R.assemble(body, leg, {})
     for n, s_ in sh.parts.items():
         comps[n] = s_
@@ -1004,7 +1004,7 @@ def spec_r0():
              "5. Đi dây: chân → PCA #1, tay + đầu → PCA #2, cáp camera theo cabling.py tới đầu CSI của Radxa.",
              "6. Vỏ ngực C1, lưng C2: 12 × M2×6 vào tán vỏ của P0 và P2.",
              "Số liệu ốc: toàn robot (cả hai chân, hai tay, vỏ)."]
-    return dict(code="R0", ser="R", title="R0 Robot YuHou-00 (bản vẽ lắp tổng)", items=items, solids=solids,
+    return dict(code="R0", ser="R", title="R0 Robot YuHou (bản vẽ lắp tổng)", items=items, solids=solids,
                 explode=explode, fast=fast, steps=steps, checks=[], front="Robot lắp xong (nhìn từ +X)",
                 left="Nhìn từ −Y; dấu tâm = gốc robot O")
 

@@ -5,7 +5,7 @@ every servo must sit in its pocket without touching the walls.
     python check.py --quick    # fewer poses (CI)
 
 Poses: each joint swept alone over its full range, plus samples of the demo gait (src/humanoid_control/scripts/
-yuhou00_gait.py) and a few combined extremes. Parts that touch by design (servo ears on their bosses, horn in its
+yuhou_gait.py) and a few combined extremes. Parts that touch by design (servo ears on their bosses, horn in its
 recess, the idler boss on the bearing race) are compared with a 0.05 mm³ tolerance.
 """
 import itertools
@@ -29,7 +29,7 @@ TOL = 0.05   # mm³
 
 
 def gait_poses(n):
-    import yuhou00_gait as G
+    import yuhou_gait as G
     out = []
     for t in np.linspace(0, G.T_END, n, endpoint=False):
         q = G.targets(t)

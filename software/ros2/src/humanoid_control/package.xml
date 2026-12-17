@@ -22,10 +22,10 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>joint_trajectory_controller</exec_depend>
-  <!-- yuhou00_playback.py: kinematic demo for RViz2 -->
+  <!-- yuhou_playback.py: kinematic demo for RViz2 -->
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
-  <!-- yuhou00_mujoco_bridge.py: MuJoCo physics (pip install mujoco, not a rosdep key) -->
+  <!-- yuhou_mujoco_bridge.py: MuJoCo physics (pip install mujoco, not a rosdep key) -->
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>rosgraph_msgs</exec_depend>

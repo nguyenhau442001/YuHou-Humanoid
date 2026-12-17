@@ -4,10 +4,10 @@ on:
   push:
     branches: [jazzy, main]
     paths: ["hardware/mechanical/**", "mechanical/**", "docs/mechanical/**",
-            "software/ros2/src/humanoid_control/scripts/yuhou00_gait.py",
-            "software/ros2/src/humanoid_control/scripts/yuhou00_mujoco.py",
+            "software/ros2/src/humanoid_control/scripts/yuhou_gait.py",
+            "software/ros2/src/humanoid_control/scripts/yuhou_mujoco.py",
             "software/ai/sim/mujoco/**", "software/ai/sim/pinocchio/**",
-            "software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf",
+            "software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf",
             ".github/workflows/mechanical.yaml"]
   pull_request:
     branches: [jazzy, main]
@@ -44,8 +44,8 @@ jobs:
         working-directory: hardware/mechanical
         run: python gen_urdf.py --check --validate
 
-      - name: MuJoCo model (yuhou00.xml) matches the CAD URDF
-        run: python software/ai/sim/mujoco/yuhou00_mjcf.py --check
+      - name: MuJoCo model (yuhou.xml) matches the CAD URDF
+        run: python software/ai/sim/mujoco/yuhou_mjcf.py --check
 
       - name: The demo walks, turns and waves on the CAD robot in MuJoCo
         run: python software/ai/sim/mujoco/check_mujoco.py --no-write
@@ -56,8 +56,8 @@ jobs:
       - name: Sim-to-sim, the same gait in MuJoCo and Drake (also friction 0.5, mass x1.2 in Drake)
         run: |
           pip install drake
-          python software/ai/sim/sim2sim_yuhou00.py
-          python software/ai/sim/sim2sim_yuhou00.py --friction 0.5 --mass 1.2
+          python software/ai/sim/sim2sim_yuhou.py
+          python software/ai/sim/sim2sim_yuhou.py --friction 0.5 --mass 1.2
 
       - name: N3 drawing matches the CAD (dimensions, features, layout)
         working-directory: hardware/mechanical
@@ -73,5 +73,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: yuhou00-print-files
+          name: yuhou-print-files
           path: hardware/mechanical/out/

@@ -5,7 +5,7 @@ servos, and position, current and temperature monitoring added around them. Part
 `python docs/engineering/gen_docs.py` from the CAD mass budget (`cad_mass.json`) and `hardware.py`.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou00_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou00_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `4de53408d6e5`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `b052c2939d17`
 <!-- /gen:stamp -->
 
 ## Rule
@@ -15,9 +15,9 @@ then upgrade only the part that needs it.
 
 ## Two domains
 
-YuHou-00 is laid out the way Renesas builds its heterogeneous robot processors (RZ/V2H: Cortex-A55 cores for Linux
+YuHou is laid out the way Renesas builds its heterogeneous robot processors (RZ/V2H: Cortex-A55 cores for Linux
 and vision AI, Cortex-R8 and Cortex-M33 cores for real-time work). There are two domains with a hard rule between
-them: **the application domain plans, the real-time domain acts.** Renesas puts both domains on one chip; YuHou-00
+them: **the application domain plans, the real-time domain acts.** Renesas puts both domains on one chip; YuHou
 puts them on two boards joined by a serial link. Everything below follows from that one difference.
 
 ```
@@ -122,7 +122,7 @@ Reference: Renesas proposes the RZ/V2H for vision AI and gesture response in hum
 Cortex-R8, 1 × Cortex-M33, DRP-AI3 accelerator), RZ/T and RZ/N parts for multi-axis motion control, and RA
 Cortex-M MCUs for joint-level motor control with micro-ROS over CAN FD.
 
-| Aspect | Renesas | YuHou-00 | Same? | What it means for YuHou-00 |
+| Aspect | Renesas | YuHou | Same? | What it means for YuHou |
 | --- | --- | --- | --- | --- |
 | Application cores | Cortex-A55 × 4 (RZ/V2H) | Cortex-A55 × 4 (RK3566) | Same | Same instruction set and Linux / ROS 2 stack; code ports either way |
 | AI accelerator | DRP-AI3, 10 TOPS/W, up to 80 TOPS with pruning | RK3566 NPU, about 1 TOPS class | Much smaller | Small models only: hand landmarks and gesture classes at low resolution. Measure fps before promising a demo |
@@ -131,7 +131,7 @@ Cortex-M MCUs for joint-level motor control with micro-ROS over CAN FD.
 | Joint control | One RA MCU per joint, closed-loop motor control, micro-ROS over CAN FD | Hobby servos with their own analog loop; the MCU only sends pulses and reads pots | Different | No torque or current control per joint, so no compliance or impedance control. A+ gives position, current per leg and temperature; an upgrade comes only if P0 shows the need |
 | Middleware to the joints | micro-ROS | Custom binary protocol now, micro-ROS from M1 | Same from M1 | Decided, below |
 | Safety | Functional-safety features in the RZ/T and RZ/N lines | Deadline supervisor, IWDG, latched faults, one owner for OE | Weaker | Fine for a desk robot on a harness; not a certified design |
-| Cost | Evaluation kits | Radxa + Black Pill, parts from HCMC | | The point of YuHou-00: the same architecture at hobby cost |
+| Cost | Evaluation kits | Radxa + Black Pill, parts from HCMC | | The point of YuHou: the same architecture at hobby cost |
 
 ## Protocol between the domains: micro-ROS (decided)
 
@@ -267,7 +267,7 @@ Prices checked 2026-11-07.
 | P0 | Actuator bench: DS3218, DS3225, MG90S, SG90, plus the A+ monitoring chain | Torque, current, temperature and speed data for each servo type; DS32xx sizes measured into `hardware.py` |
 | P1 | Pelvis + 12 DoF legs + feet with FSR + IMU, on a harness | Stands, shifts weight, lifts one foot, steps in place, walks, turns |
 | P2 | Torso, arms, neck, OLED face, camera, ToF | Gestures and expressions while standing |
-| P3 | Full YuHou-00: 20 DoF, battery, ROS 2 on the Radxa | The MuJoCo demo on the floor: walk, turn 60°, wave |
+| P3 | Full YuHou: 20 DoF, battery, ROS 2 on the Radxa | The MuJoCo demo on the floor: walk, turn 60°, wave |
 
 ### P0: DS3225 knee thermal test
 

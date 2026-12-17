@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """YuHou copies you from the Mac webcam in MuJoCo, no ROS: MediaPipe Pose -> pose_retarget (shoulder pitch and
-roll, elbow per arm, neck yaw, head pitch: the same retarget as pose_imitation_node) -> the yuhou00.xml twin, posed
+roll, elbow per arm, neck yaw, head pitch: the same retarget as pose_imitation_node) -> the yuhou.xml twin, posed
 kinematically (no physics; the legs hold zero; check_imitation.py runs it with physics). One window: you (selfie
 view, landmarks drawn) beside the robot seen from the front, so with mirror on it moves like your reflection. On
 exit it prints the frame rate and the processing latency per stage, from the frame leaving the camera to the robot
@@ -30,9 +30,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "ros2" / "src" / "humanoid_perception" / "scripts"))
 import landmark_log as ll  # noqa: E402
 import pose_retarget as pr  # noqa: E402
-from yuhou00_mjcf import mm  # noqa: E402
+from yuhou_mjcf import mm  # noqa: E402
 
-MJCF = HERE / "yuhou00.xml"
+MJCF = HERE / "yuhou.xml"
 TAKES = HERE / "takes"                    # recorded landmark takes (landmark_log), kept in the repo
 CACHE = Path("~/.cache/yuhou").expanduser()
 URL = "https://storage.googleapis.com/mediapipe-models/"

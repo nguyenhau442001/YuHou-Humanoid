@@ -20,10 +20,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install numpy (yuhou00_gait reads the CAD URDF with it)
+      - name: Install numpy (yuhou_gait reads the CAD URDF with it)
         run: pip install numpy
 
-      - name: Generated headers match the CAD URDF, hardware.py, yuhou00_gait and calibration.json
+      - name: Generated headers match the CAD URDF, hardware.py, yuhou_gait and calibration.json
         run: python software/firmware/stm32f411/tools/gen_tables.py --check
 
       - name: Vendored HAL, CMSIS and FreeRTOS match their pinned commits
@@ -45,7 +45,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: yuhou00_link m0-accept against the simulated MCU (pty)
+      - name: yuhou_link m0-accept against the simulated MCU (pty)
         run: |
           pip install pyserial
           make -C software/firmware/stm32f411/test/posix accept-sim
@@ -59,7 +59,7 @@ jobs:
       - name: Install the Arm GNU toolchain and Ninja
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
 
-      - name: Build yuhou00_mcu and yuhou00_mcu_m0test
+      - name: Build yuhou_mcu and yuhou_mcu_m0test
         run: |
           cmake -S software/firmware/stm32f411 -B build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=cmake/gcc-arm-none-eabi.cmake -DCMAKE_BUILD_TYPE=Release
@@ -69,7 +69,7 @@ jobs:
         run: |
           python3 - <<'EOF'
           import re, subprocess, sys
-          for img in ("yuhou00_mcu", "yuhou00_mcu_m0test"):
+          for img in ("yuhou_mcu", "yuhou_mcu_m0test"):
               out = subprocess.run(["arm-none-eabi-size", "-A", f"build/{img}.elf"], capture_output=True,
                                    text=True, check=True).stdout
               sec = {m[0]: int(m[1]) for m in re.findall(r"^(\.\S+)\s+(\d+)", out, re.M)}
@@ -86,7 +86,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: yuhou00_mcu-images
+          name: yuhou_mcu-images
           path: |
             build/*.elf
             build/*.hex

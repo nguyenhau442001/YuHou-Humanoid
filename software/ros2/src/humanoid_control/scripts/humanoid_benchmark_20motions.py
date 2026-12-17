@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Comprehensive 20-Motion Benchmark Suite & 20-Parameter Human-Likeness Evaluator (HLI-20).
 
-Evaluates YuHou-00 humanoid policies across 20 canonical motions:
+Evaluates YuHou humanoid policies across 20 canonical motions:
 1.  Straight Nominal Walk (0.20 m/s)
 2.  High-Speed Sprint (0.50 m/s)
 3.  Backward Walk (-0.20 m/s)
@@ -31,7 +31,7 @@ Usage:
 
     # Evaluate specific checkpoint
     python3 src/humanoid_control/scripts/humanoid_benchmark_20motions.py \
-        --model src/humanoid_control/models/yuhou00_policy_v10.1_straight_walk.onnx
+        --model src/humanoid_control/models/yuhou_policy_v10.1_straight_walk.onnx
 """
 import argparse
 import os
@@ -49,7 +49,7 @@ REPO = HERE
 while REPO.parent != REPO and not (REPO / ".git").exists() and not (REPO / "AGENTS.md").exists():
     REPO = REPO.parent
 sys.path.insert(0, str(HERE))
-import yuhou00_rl_env as env_mod  # noqa: E402
+import yuhou_rl_env as env_mod  # noqa: E402
 
 
 BENCHMARK_20_MOTIONS = [
@@ -250,7 +250,7 @@ class HumanLikeness20Evaluator:
 
         is_straight = bool(abs(cmd_vel[1]) < 0.01 and abs(cmd_vel[2]) < 0.01)
 
-        env = env_mod.YuHou00Env(
+        env = env_mod.YuHouEnv(
             use_residual=True,
             use_phase=use_phase,
             use_perception=use_perception,
@@ -486,7 +486,7 @@ def main():
     parser.add_argument("--model", type=str, default=None, help="Path to ONNX model to evaluate")
     args = parser.parse_args()
 
-    default = REPO / "src" / "humanoid_control" / "models" / "yuhou00_policy.onnx"
+    default = REPO / "src" / "humanoid_control" / "models" / "yuhou_policy.onnx"
     model_path = Path(args.model) if args.model else default
     if not model_path.exists():
         print(f"[!] Error: Model path {model_path} does not exist.")

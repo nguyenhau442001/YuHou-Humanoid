@@ -22,7 +22,7 @@ cad = ["cadquery", "pin"]                                   # hardware/mechanica
 rl = ["torch", "onnx", "onnxruntime"]                       # PPO training, ONNX export and inference
 # YuHou webcam imitation; MediaPipe ships no Linux ARM wheel (the Docker image on Apple silicon goes without)
 vision = ["mediapipe==0.10.*; sys_platform != 'linux' or platform_machine != 'aarch64'", "opencv-python"]
-hw = ["pyserial"]                                           # yuhou00_link, m0-accept on the board
+hw = ["pyserial"]                                           # yuhou_link, m0-accept on the board
 sim2sim = [
     "drake>=1.58.0",
 ]

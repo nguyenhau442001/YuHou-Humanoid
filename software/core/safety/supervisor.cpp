@@ -1,6 +1,6 @@
 #include "supervisor.h"
 
-namespace yuhou00 {
+namespace yuhou {
 
 namespace {
 bool after(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) > 0; }   // a later than b, wrap-safe
@@ -76,4 +76,4 @@ Supervisor::Decision Supervisor::step(uint32_t now_us) {
   return d;
 }
 
-}  // namespace yuhou00
+}  // namespace yuhou
