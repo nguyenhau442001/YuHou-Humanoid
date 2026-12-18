@@ -32,6 +32,7 @@ import yuhou_mujoco as mm  # noqa: E402
 
 import yuhou_policy_io as io  # noqa: E402
 import sim_realism  # noqa: E402
+import yuhou_rl_reward as reward  # noqa: E402
 
 LEG_JOINTS, ARM_JOINTS, NECK_JOINTS = io.LEG_JOINTS, io.ARM_JOINTS, io.NECK_JOINTS
 ALL_20_JOINTS = LEG_JOINTS + ARM_JOINTS + NECK_JOINTS
@@ -109,7 +110,7 @@ class YuHouScene:
         return [e.finish(a) for e, a in zip(self.envs, actions)]
 
 
-class YuHouEnv:
+class YuHouEnv(reward.Reward):
     """Single MuJoCo RL environment for YuHou locomotion with disturbance rejection."""
 
     def __init__(self, model=None, decimation=20, max_episode_steps=500, action_scale=io.ACTION_SCALE,
@@ -463,111 +464,6 @@ class YuHouEnv:
             "proj_gravity_z": proj_gravity_z,
         }
         return obs, reward, terminated, truncated, info
-
-    def _compute_reward(self, action, terminated=False):
-        """Locomotion reward function with robust perturbation recovery."""
-        if terminated:
-            return -5.0
-
-        r_mat = self.data.xmat[self.base_id].reshape(3, 3)
-        v_world = self.data.qvel[self.va:self.va + 3]
-        v_base = r_mat.T @ v_world
-        omega_base = r_mat.T @ self.data.qvel[self.va + 3:self.va + 6]
-        # Tracking scores the velocity averaged over about one step (time constant T_STEP): the quasi-static gait's
-        # pelvis surges and stops within each step, so the instantaneous speed says little about the walk
-        self.v_avg += (np.array([v_base[0], v_base[1], omega_base[2]]) - self.v_avg) * \
-            min(1.0, self.control_dt / gait.T_STEP)
-        vx_avg, vy_avg, wz_avg = self.v_avg
-
-        # Speeds are scored in units of the reference gait's own speed and turn rate (io.V_REF, io.W_REF):
-        # the CAD robot walks quasi-statically, about 9 mm/s.
-        # 1. Forward/Backward velocity tracking with directional progress bonus
-        cmd_vx = float(self.command[0])
-        # kernels 1 V_REF / 1 W_REF wide: at 0.5 wide a wrong-way turn and a slightly-less-wrong one both scored
-        # ~0.02, leaving no gradient toward the command
-        r_vel_tracking = float(np.exp(-((vx_avg - cmd_vx) / io.V_REF) ** 2))
-        if abs(cmd_vx) > 0.2 * io.V_REF:
-            direction_sign = np.sign(cmd_vx)
-            progress = (vx_avg * direction_sign) / abs(cmd_vx)
-            r_vel_forward = float(np.clip(progress, -0.5, 1.0))   # 1.5 paid overshoot: policy ran 1.6x the command
-        else:
-            r_vel_forward = float(-abs(vx_avg) / io.V_REF)
-        r_lin_vel = 2.5 * r_vel_tracking + 1.2 * r_vel_forward
-
-        # 2. Angular yaw rate tracking
-        r_ang_vel = np.exp(-((wz_avg - self.command[2]) / io.W_REF) ** 2)
-
-        # 3. Upright posture reward & adaptive roll/pitch lean (Direction 2)
-        theta_roll = float(np.arctan2(r_mat[2, 1], r_mat[2, 2]))
-        theta_pitch = float(np.arctan2(-r_mat[2, 0], np.sqrt(r_mat[2, 1] ** 2 + r_mat[2, 2] ** 2)))
-
-        # Pitch: lean into a slope (no speed lean: the gait is quasi-static). Roll: follow the reference
-        # gait's planned pelvis roll toward the loaded foot (yuhou_gait LEAN) when residual, else stay level.
-        g_x = -self.model.opt.gravity[0]
-        g_z = -self.model.opt.gravity[2]
-        pitch_err = theta_pitch - float(np.arctan2(g_x, g_z))
-        roll_err = theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
-
-        p_roll_tilt = -0.50 * (roll_err ** 2)
-        p_roll_vel = -0.05 * (omega_base[0] ** 2)
-        p_pitch_tilt = -0.40 * (pitch_err ** 2)
-        p_pitch_vel = -0.05 * (omega_base[1] ** 2)
-        r_upright = float(np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025))
-
-        # 4. Straight-line tracking penalty (lock y = 0 and yaw = 0 unless turning/strafing)
-        base_y = float(self.data.xpos[self.base_id][1] - self.origin[1])
-        base_yaw = float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))
-        if (getattr(self, "straight_line", False) or abs(self.command[2]) < 0.1 * io.W_REF) and \
-                abs(self.command[1]) < 0.2 * io.V_REF:
-            p_straight_y = -3.5 * (base_y ** 2)
-            p_straight_yaw = -1.2 * (base_yaw ** 2)
-        else:
-            p_straight_y = 0.0
-            p_straight_yaw = 0.0
-
-        # 5. Height maintenance (the gait crouches toward H0_LEANED in single support)
-        base_z = self.data.xpos[self.base_id][2]
-        r_height = np.exp(-((base_z - self.nominal_height) ** 2) / 0.002)
-
-        # 6. Lateral velocity handling (allow side-strafing if commanded)
-        if abs(self.command[1]) > 0.2 * io.V_REF:
-            r_lat_vel = float(np.exp(-((vy_avg - self.command[1]) / io.V_REF) ** 2))
-            p_lateral_vel = 1.0 * r_lat_vel
-        else:
-            # bounded: the gait's own weight shift sways the pelvis ~3 V_REF sideways, and an unbounded square
-            # of a fall's ~0.3 m/s (-200 a step) made dying early pay more than the -5 termination
-            p_lateral_vel = -0.5 * (1.0 - np.exp(-(v_base[1] / (3.0 * io.V_REF)) ** 2))
-
-        p_action_rate = -0.08 * np.sum((action - self.prev_action) ** 2)
-        p_action_mag = -0.05 * np.sum(action ** 2)
-
-        # 7. Alive bonus
-        r_alive = 1.0
-
-        # 8. Obstacle Clearance & Dynamic Swing Flight Reward
-        l_sole_z = self.data.xpos[self.sole_ids[0]][2]
-        r_sole_z = self.data.xpos[self.sole_ids[1]][2]
-        swing_h = max(l_sole_z, r_sole_z)
-        r_clearance = np.clip((swing_h - 0.5 * gait.LIFT) / (0.5 * gait.LIFT), 0.0, 1.0)
-
-        total_reward = (
-            1.5 * r_lin_vel +
-            0.8 * r_ang_vel +
-            1.5 * r_upright +
-            1.0 * r_height +
-            0.4 * r_clearance +
-            r_alive +
-            p_lateral_vel +
-            p_action_rate +
-            p_action_mag +
-            p_roll_tilt +
-            p_roll_vel +
-            p_pitch_tilt +
-            p_pitch_vel +
-            p_straight_y +
-            p_straight_yaw
-        )
-        return float(total_reward)
 
 
 class VectorYuHouEnv:
