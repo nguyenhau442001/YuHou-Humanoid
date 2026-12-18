@@ -471,3 +471,12 @@ Template:
   lacks. Takes and `make demo` replay unchanged.
 - **Dropped:** Porting `yuhou_retarget` / `yuhou_arm_ik` (6-DoF arms, waist, wrists: joints the mini does not have).
 - **Files:** `software/ai/sim/mujoco/yuhou_webcam.py`, `humanoid_perception/test/test_landmark_log.py`, READMEs
+
+## 2026-12-19 — RL actor and critic: MLP 512-256-128
+- **Chose:** `--arch mlp` builds 512-256-128 ELU layers by default (`--mlp-hidden`), 202k actor parameters
+  (54k at 256-128); the balance layer stays an MLP until it walks.
+- **Why:** The s3_omni policy (256-128) still falls in ~42 % of its episodes at full domain randomization; a wider net
+  is the usual size for this layer and adds ~36 ms (~2 %) to a 128-robot rollout on the CPU.
+- **Dropped:** A sensor-token transformer actor (tag `shelf/rl-token-transformer`): ~10x the MLP's rollout inference
+  for a layer whose failures come from the model, gains and reward, not the network size.
+- **Files:** `humanoid_control/scripts/train_yuhou_ppo.py`; resume older runs with `--mlp-hidden 256,128`

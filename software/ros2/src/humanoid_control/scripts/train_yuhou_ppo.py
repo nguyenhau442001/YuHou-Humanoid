@@ -938,7 +938,7 @@ def train(args):
             obs_dim=obs_dim, act_dim=act_dim, hidden_dim=args.hidden_dim, num_blocks=args.num_blocks
         ).to(device)
     else:
-        policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim).to(device)
+        policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden).to(device)
 
     # Resume from existing checkpoint if specified (weights only, or a full ckpt_*.pt with optimizer and obs norm)
     full_ckpt = None
@@ -1179,6 +1179,8 @@ def parse_args():
     parser.add_argument("--perception", action="store_true", default=False,
                         help="Enable hardware-grounded 60-dim perception layer (FSR + ToF + Mag + Telemetry)")
     parser.add_argument("--hidden-dim", type=int, default=512, help="Hidden dimension for deep_res / transformer")
+    parser.add_argument("--mlp-hidden", type=lambda s: tuple(int(v) for v in s.split(",")), default=(512, 256, 128),
+                        help="Hidden layers of --arch mlp, actor and critic (256,128 to resume runs before 2026-12-19)")
     parser.add_argument("--num-blocks", type=int, default=4, help="Number of residual blocks for deep_res")
     parser.add_argument("--num-layers", type=int, default=2, help="Number of transformer layers")
     parser.add_argument("--num-heads", type=int, default=4, help="Number of transformer attention heads")
