@@ -11,8 +11,9 @@ Two layers: **control** (the agent cannot do damage) and **understanding** (the 
 ### 1.1 Control
 1. **Plan before code.** Present a plan and wait for the owner's approval before editing files
    (Claude Code: plan mode, `Shift+Tab`). A wrong direction is stopped at the plan, not at the diff.
-2. **One task, one branch, small diffs.** Never work on `main`. Keep each diff under ~200 changed lines;
-   if a task needs more, split it and say so in the plan.
+2. **One task, one tag, small diffs. Never create a branch.** Work on `main` only; after the approved commit,
+   tag it (`<type>/<slug>`, e.g. `feat/webcam-mini`) and push the commit and the tag. Keep each diff under ~200
+   changed lines; if a task needs more, split it and say so in the plan.
    **Fewest changed lines wins.** Of two working solutions, ship the one the owner reviews faster: reuse what
    exists, no drive-by refactors, renames or reformatting, no new abstraction unless the task needs it. Aim well
    under the cap; a diff too big to read is not reviewed. Mechanical bulk edits (renames, regenerated files) go in

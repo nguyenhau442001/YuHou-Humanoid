@@ -45,8 +45,8 @@ and the robot node both import it. Every entry maps to a BOM sensor:
 
 ## ⚙️ 3. Verification & Git Workflow (MANDATORY)
 
-**The human-in-the-loop rules in `AGENTS.md` §1 override everything below and above: plan first, one branch per
-task, diffs under ~200 lines, commit and push only after the owner approves the review package, decisions logged in `docs/DECISIONS.md`.**
+**The human-in-the-loop rules in `AGENTS.md` §1 override everything below and above: plan first, no branches (work on
+`main`, one tag per task), diffs under ~200 lines, commit and push only after the owner approves the review package, decisions logged in `docs/DECISIONS.md`.**
 
 ### Before Handing a Change to the Owner for Review:
 1. **Build:** `colcon build` for the ROS 2 packages touched.
