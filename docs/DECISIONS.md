@@ -319,6 +319,19 @@ Template:
   a shorter sole (gives back the push margin). The twin's contact box stays a full 120 mm box (corners: 2 x 112 mm2).
 - **Files:** `hardware/mechanical/leg.py`, `docs/mechanical/`, regenerated URDF, meshes, MJCF, servo loads, docs
 
+## 2026-12-13 — Parallel twins for RL on the M4: MuJoCo CPU by default, Genesis Metal optional
+- **Chose:** `software/ai/sim/parallel_sim_yuhou.py` (`make parallel-sim`) → `docs/engineering/benchmark/
+  parallel_sim.json`. On the owner's MacBook (M4, 10 CPU / 10 GPU cores, 16 GB) MuJoCo 4.1 `rollout` on 10 threads,
+  called every 5 ms control step, gives 310-360k env-steps/s at 64-1024 envs; Genesis 1.5.1 on Metal peaks at 239k at
+  4096 envs (GPU 93%), 6k at 16. RL data collection uses MuJoCo; Genesis stays an optional backend.
+- **Why:** Genesis reproduces the twin (1 env vs MuJoCo over 7 s: joint RMSE 0.05 deg, base within 2.3 mm, no fall),
+  but this 10-core GPU is slower than the CPU and needs 4096 envs to get close. Genesis finds 4.4 contacts per step
+  where MuJoCo finds 6.3 (box-plane contact points); same motion, fewer points.
+- **Dropped:** MJX (jax-metal 0.1.1 fails on jax 0.10, MJX rejects the METAL device: CPU only); MuJoCo Warp (CUDA
+  only); Genesis as a locked dependency (runs with `uv run --with genesis-world`, uv.lock unchanged).
+- **Files:** `software/ai/sim/parallel_sim_yuhou.py`, `docs/engineering/benchmark/parallel_sim.json`, `Makefile`,
+  `software/ai/README.md`
+
 ## 2026-12-14 — YuHou elbow: U forearm with an idler, centred under the upper arm
 - **Chose:** the elbow gets the MR63ZZ idler on the outer side with the leg gap (`J.LEG_GAP` 4.6, the one-piece U
   comes off the spline once the idler screw is out); the forearm is a U (horn plate inside, idler plate outside)

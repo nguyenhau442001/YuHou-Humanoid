@@ -3,11 +3,12 @@
 #   make test     the review checks of AGENTS.md 1.1.4 that need no ROS (pytest, flake8, docs) + sim self-checks
 #   make demo     YuHou copies the recorded "wave" take; writes demo_wave.mp4 (no camera needed)
 #   make benchmark  tracking RMSE, cost of transport, push survived -> docs/engineering/benchmark/
+#   make parallel-sim  env-steps/s of N parallel twins, MuJoCo CPU and Genesis GPU -> docs/engineering/benchmark/
 #   make sim2sim  the YuHou gait in MuJoCo and in Drake, nominal and with Drake's friction and mass changed
 RUN = uv run --locked
 SIM = software/ai/sim/mujoco
 
-.PHONY: setup test demo sim2sim benchmark
+.PHONY: setup test demo sim2sim benchmark parallel-sim
 setup:
 	uv sync --locked
 
@@ -28,3 +29,6 @@ sim2sim:
 
 benchmark:
 	$(RUN) python software/ai/sim/benchmark_yuhou.py
+
+parallel-sim:
+	$(RUN) --with genesis-world python software/ai/sim/parallel_sim_yuhou.py --genesis

@@ -1,0 +1,142 @@
+{
+ "host": {
+  "chip": "Apple M4",
+  "cpu_threads": 10,
+  "mujoco": "4.1.0"
+ },
+ "scenario": "stand 2.0 s + 5.0 s of the yuhou_gait demo, targets 200 Hz, dt 0.001 s",
+ "runs": [
+  {
+   "engine": "mujoco-cpu",
+   "n_envs": 1,
+   "wall_s": 0.16,
+   "rtf_per_env": 42.701,
+   "throughput_env_steps_s": 42701,
+   "cpu_cores": 1.0,
+   "gpu_util_max": null,
+   "fallen": 0,
+   "peak_rss_mb": 78
+  },
+  {
+   "engine": "mujoco-cpu",
+   "n_envs": 16,
+   "wall_s": 0.48,
+   "rtf_per_env": 14.515,
+   "throughput_env_steps_s": 232232,
+   "cpu_cores": 5.7,
+   "gpu_util_max": null,
+   "fallen": 0,
+   "peak_rss_mb": 79
+  },
+  {
+   "engine": "mujoco-cpu",
+   "n_envs": 64,
+   "wall_s": 1.44,
+   "rtf_per_env": 4.847,
+   "throughput_env_steps_s": 310216,
+   "cpu_cores": 8.0,
+   "gpu_util_max": 31,
+   "fallen": 0,
+   "peak_rss_mb": 79
+  },
+  {
+   "engine": "mujoco-cpu",
+   "n_envs": 256,
+   "wall_s": 5.16,
+   "rtf_per_env": 1.358,
+   "throughput_env_steps_s": 347548,
+   "cpu_cores": 8.9,
+   "gpu_util_max": 12,
+   "fallen": 0,
+   "peak_rss_mb": 82
+  },
+  {
+   "engine": "mujoco-cpu",
+   "n_envs": 1024,
+   "wall_s": 19.93,
+   "rtf_per_env": 0.351,
+   "throughput_env_steps_s": 359651,
+   "cpu_cores": 9.0,
+   "gpu_util_max": 52,
+   "fallen": 0,
+   "peak_rss_mb": 88
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 16,
+   "wall_s": 18.13,
+   "rtf_per_env": 0.386,
+   "throughput_env_steps_s": 6176,
+   "cpu_cores": 0.5,
+   "gpu_util_max": 59,
+   "fallen": 0,
+   "peak_rss_mb": 1336
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 64,
+   "wall_s": 17.05,
+   "rtf_per_env": 0.411,
+   "throughput_env_steps_s": 26273,
+   "cpu_cores": 0.4,
+   "gpu_util_max": 66,
+   "fallen": 0,
+   "peak_rss_mb": 1344
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 256,
+   "wall_s": 23.27,
+   "rtf_per_env": 0.301,
+   "throughput_env_steps_s": 77003,
+   "cpu_cores": 0.3,
+   "gpu_util_max": 75,
+   "fallen": 0,
+   "peak_rss_mb": 1354
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 1024,
+   "wall_s": 45.69,
+   "rtf_per_env": 0.153,
+   "throughput_env_steps_s": 156878,
+   "cpu_cores": 0.2,
+   "gpu_util_max": 97,
+   "fallen": 0,
+   "peak_rss_mb": 1365
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 2048,
+   "wall_s": 71.25,
+   "rtf_per_env": 0.098,
+   "throughput_env_steps_s": 201211,
+   "cpu_cores": 0.1,
+   "gpu_util_max": 89,
+   "fallen": 0,
+   "peak_rss_mb": 1365
+  },
+  {
+   "engine": "genesis-metal",
+   "n_envs": 4096,
+   "wall_s": 119.77,
+   "rtf_per_env": 0.058,
+   "throughput_env_steps_s": 239399,
+   "cpu_cores": 0.1,
+   "gpu_util_max": 93,
+   "fallen": 0,
+   "peak_rss_mb": 1365
+  }
+ ],
+ "genesis_vs_mujoco": {
+  "joint_rmse_deg": 0.049,
+  "joint_maxerr_deg": 1.21,
+  "base_xyz_maxdiff_mm": [
+   2.1,
+   2.3,
+   1.0
+  ],
+  "contacts_mean_genesis": 4.42,
+  "contacts_mean_mujoco": 6.32
+ }
+}

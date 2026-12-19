@@ -3,6 +3,12 @@
 Policies, observation and action spaces, benchmarks and training loops for YuHou. The MuJoCo twins live in [`sim/mujoco/`](sim/mujoco/README.md); Pinocchio (CoM, Jacobians, inverse dynamics on the
 same URDF) in [`sim/pinocchio/`](sim/pinocchio/README.md).
 
+**Parallel twins for RL.** `make parallel-sim` ([`sim/parallel_sim_yuhou.py`](sim/parallel_sim_yuhou.py)) runs N
+copies of the YuHou twin standing and walking and reports env-steps/s, RTF, CPU/GPU load and memory, MuJoCo on CPU
+threads against Genesis on the GPU (Metal on a Mac), plus Genesis's deviation from MuJoCo. On an M4 MacBook MuJoCo
+wins (~350k vs 239k env-steps/s): [`parallel_sim.json`](../../docs/engineering/benchmark/parallel_sim.json),
+decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
+
 
 > **Status 2026-11-19: no trained policy.** Every policy below was trained on the retired 303 mm / 536 g twin and
 > has been removed from `models/` (they stay in git history). The RL environment (`yuhou_rl_env.py`) now runs on the
