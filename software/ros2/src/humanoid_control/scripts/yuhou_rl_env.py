@@ -35,6 +35,7 @@ import sim_realism  # noqa: E402
 import yuhou_rl_model as robot  # noqa: E402
 from yuhou_rl_model import build_scene_model, build_yuhou_model  # noqa: E402
 import yuhou_rl_randomize as randomize  # noqa: E402
+from yuhou_rl_config import RANDOMIZE  # noqa: E402
 from yuhou_rl_randomize import slope_gravity  # noqa: E402
 import yuhou_rl_reward as reward  # noqa: E402
 
@@ -79,8 +80,9 @@ class YuHouScene:
     def step(self, actions):
         e0 = self.env0
         if e0.domain_rand and self.steps % e0.max_episode_steps == 0:
-            e0.set_friction(e0.toward(0.2, 1.2, e0.default_friction))
-            self.model.opt.gravity[:] = slope_gravity(e0.dr_level) if np.random.rand() < 0.30 else e0.orig_gravity
+            e0.set_friction(e0.toward(*RANDOMIZE["friction"], e0.default_friction))
+            sloped = np.random.rand() < RANDOMIZE["slope_prob"]
+            self.model.opt.gravity[:] = slope_gravity(e0.dr_level) if sloped else e0.orig_gravity
         self.steps += 1
         for e, a in zip(self.envs, actions):
             e.act(a)

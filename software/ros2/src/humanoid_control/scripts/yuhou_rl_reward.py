@@ -5,6 +5,7 @@ A mixin of yuhou_rl_env.YuHouEnv: it reads the env's state (data, command, actio
 import numpy as np
 
 import yuhou_gait as gait
+from yuhou_rl_config import FALL, REWARD_STYLE as S, REWARD_TASK as T
 import yuhou_policy_io as io
 
 
@@ -12,7 +13,7 @@ class Reward:
     def _compute_reward(self, action, terminated=False):
         """Locomotion reward function with robust perturbation recovery."""
         if terminated:
-            return -5.0
+            return FALL
 
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         v_world = self.data.qvel[self.va:self.va + 3]
@@ -37,7 +38,7 @@ class Reward:
             r_vel_forward = float(np.clip(progress, -0.5, 1.0))   # 1.5 paid overshoot: policy ran 1.6x the command
         else:
             r_vel_forward = float(-abs(vx_avg) / io.V_REF)
-        r_lin_vel = 2.5 * r_vel_tracking + 1.2 * r_vel_forward
+        r_lin_vel = T["vel_track"] * r_vel_tracking + T["vel_progress"] * r_vel_forward
 
         # 2. Angular yaw rate tracking
         r_ang_vel = np.exp(-((wz_avg - self.command[2]) / io.W_REF) ** 2)
@@ -53,10 +54,10 @@ class Reward:
         pitch_err = theta_pitch - float(np.arctan2(g_x, g_z))
         roll_err = theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
-        p_roll_tilt = -0.50 * (roll_err ** 2)
-        p_roll_vel = -0.05 * (omega_base[0] ** 2)
-        p_pitch_tilt = -0.40 * (pitch_err ** 2)
-        p_pitch_vel = -0.05 * (omega_base[1] ** 2)
+        p_roll_tilt = S["roll_tilt"] * (roll_err ** 2)
+        p_roll_vel = S["roll_vel"] * (omega_base[0] ** 2)
+        p_pitch_tilt = S["pitch_tilt"] * (pitch_err ** 2)
+        p_pitch_vel = S["pitch_vel"] * (omega_base[1] ** 2)
         r_upright = float(np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025))
 
         # 4. Straight-line tracking penalty (lock y = 0 and yaw = 0 unless turning/strafing)
@@ -64,8 +65,8 @@ class Reward:
         base_yaw = float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))
         if (getattr(self, "straight_line", False) or abs(self.command[2]) < 0.1 * io.W_REF) and \
                 abs(self.command[1]) < 0.2 * io.V_REF:
-            p_straight_y = -3.5 * (base_y ** 2)
-            p_straight_yaw = -1.2 * (base_yaw ** 2)
+            p_straight_y = S["straight_y"] * (base_y ** 2)
+            p_straight_yaw = S["straight_yaw"] * (base_yaw ** 2)
         else:
             p_straight_y = 0.0
             p_straight_yaw = 0.0
@@ -77,17 +78,17 @@ class Reward:
         # 6. Lateral velocity handling (allow side-strafing if commanded)
         if abs(self.command[1]) > 0.2 * io.V_REF:
             r_lat_vel = float(np.exp(-((vy_avg - self.command[1]) / io.V_REF) ** 2))
-            p_lateral_vel = 1.0 * r_lat_vel
+            p_lateral_vel = T["lat_vel"] * r_lat_vel
         else:
             # bounded: the gait's own weight shift sways the pelvis ~3 V_REF sideways, and an unbounded square
             # of a fall's ~0.3 m/s (-200 a step) made dying early pay more than the -5 termination
-            p_lateral_vel = -0.5 * (1.0 - np.exp(-(v_base[1] / (3.0 * io.V_REF)) ** 2))
+            p_lateral_vel = S["lateral_sway"] * (1.0 - np.exp(-(v_base[1] / (3.0 * io.V_REF)) ** 2))
 
-        p_action_rate = -0.08 * np.sum((action - self.prev_action) ** 2)
-        p_action_mag = -0.05 * np.sum(action ** 2)
+        p_action_rate = S["action_rate"] * np.sum((action - self.prev_action) ** 2)
+        p_action_mag = S["action_mag"] * np.sum(action ** 2)
 
         # 7. Alive bonus
-        r_alive = 1.0
+        r_alive = T["alive"]
 
         # 8. Obstacle Clearance & Dynamic Swing Flight Reward
         l_sole_z = self.data.xpos[self.sole_ids[0]][2]
@@ -96,11 +97,11 @@ class Reward:
         r_clearance = np.clip((swing_h - 0.5 * gait.LIFT) / (0.5 * gait.LIFT), 0.0, 1.0)
 
         total_reward = (
-            1.5 * r_lin_vel +
-            0.8 * r_ang_vel +
-            1.5 * r_upright +
-            1.0 * r_height +
-            0.4 * r_clearance +
+            T["lin_vel"] * r_lin_vel +
+            T["ang_vel"] * r_ang_vel +
+            S["upright"] * r_upright +
+            S["height"] * r_height +
+            S["clearance"] * r_clearance +
             r_alive +
             p_lateral_vel +
             p_action_rate +

@@ -18,7 +18,8 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > The pipeline is six files, one per block (all in `ros2/src/humanoid_control/scripts/`):
 > 1 robot model `yuhou_rl_model.py`, 2 simulator `yuhou_rl_env.py` (env, scenes, worker processes),
 > 3 observation/action `yuhou_policy_io.py`, 4 reward `yuhou_rl_reward.py`, 5 randomization `yuhou_rl_randomize.py`,
-> 6 PPO `train_yuhou_ppo.py`.
+> 6 PPO `train_yuhou_ppo.py`. The numbers of blocks 4 and 5 (reward weights in a task and a style group,
+> randomization ranges) live in `yuhou_rl_config.py`.
 >
 > Training and the node share one definition of what the policy sees and does (`yuhou_policy_io.py`; a test
 > checks they match step for step). The INA226 and NTC inputs come from servo torque, FSR and ToF from MuJoCo

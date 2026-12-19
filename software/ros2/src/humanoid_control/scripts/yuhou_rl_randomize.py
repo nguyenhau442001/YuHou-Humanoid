@@ -5,10 +5,12 @@ hurdles. Every range is pulled toward nominal by the curriculum level dr_level (
 A mixin of yuhou_rl_env.YuHouEnv."""
 import numpy as np
 
+from yuhou_rl_config import RANDOMIZE as R
+
 
 def slope_gravity(level=1.0):
     """Gravity of a floor sloped up to +-10 deg (times the curriculum level) about y."""
-    s_rad = np.radians(np.random.uniform(-10.0, 10.0) * level)
+    s_rad = np.radians(np.random.uniform(-R["slope_deg"], R["slope_deg"]) * level)
     return [-9.81 * np.sin(s_rad), 0.0, -9.81 * np.cos(s_rad)]
 
 
@@ -36,38 +38,39 @@ class Randomize:
         L = self.dr_level
         if self.domain_rand:
             if not self.shared:          # floor and gravity are the scene's: YuHouScene draws them
-                self.set_friction(self.toward(0.2, 1.2, self.default_friction))
-            if height_offset == 0.0 and tilt_angle is None and np.random.rand() < 0.45:
-                height_offset = np.random.uniform(0.01, 0.06) * L
-                rand_pitch = np.random.uniform(-0.20, 0.20) * L
-                rand_roll = np.random.uniform(-0.20, 0.20) * L
+                self.set_friction(self.toward(*R["friction"], self.default_friction))
+            if height_offset == 0.0 and tilt_angle is None and np.random.rand() < R["drop_prob"]:
+                height_offset = np.random.uniform(*R["drop_m"]) * L
+                rand_pitch = np.random.uniform(-R["drop_tilt_rad"], R["drop_tilt_rad"]) * L
+                rand_roll = np.random.uniform(-R["drop_tilt_rad"], R["drop_tilt_rad"]) * L
                 tilt_angle = (rand_pitch, rand_roll)
 
             # Slope incline domain randomization (up to +-10 deg)
             if not self.shared:
-                self.model.opt.gravity[:] = slope_gravity(L) if np.random.rand() < 0.30 else self.orig_gravity
+                sloped = np.random.rand() < R["slope_prob"]
+                self.model.opt.gravity[:] = slope_gravity(L) if sloped else self.orig_gravity
 
             # Base payload mass domain randomization (+0.05 to +0.25 kg)
-            if np.random.rand() < 0.30:
-                self.model.body_mass[self.base_id] = self.orig_mass + np.random.uniform(0.05, 0.25) * L
+            if np.random.rand() < R["payload_prob"]:
+                self.model.body_mass[self.base_id] = self.orig_mass + np.random.uniform(*R["payload_kg"]) * L
             else:
                 self.model.body_mass[self.base_id] = self.orig_mass
 
             # Actuator torque sag domain randomization (75% to 100%)
-            if np.random.rand() < 0.25:
+            if np.random.rand() < R["torque_sag_prob"]:
                 self.model.actuator_forcerange[self.all_act_ids] = \
-                    self.orig_forcerange[self.all_act_ids] * self.toward(0.75, 1.0, 1.0)
+                    self.orig_forcerange[self.all_act_ids] * self.toward(R["torque_sag"], 1.0, 1.0)
             else:
                 self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
 
             # Non-flat terrain roughness (micro-bumps & cracks)
-            if np.random.rand() < 0.45:
-                self.terrain_roughness = float(np.random.uniform(0.004, 0.014)) * L
+            if np.random.rand() < R["rough_prob"]:
+                self.terrain_roughness = float(np.random.uniform(*R["rough_m"])) * L
             else:
                 self.terrain_roughness = 0.0
 
             # Obstacle hurdle crossings
-            self.obstacle_active = bool(np.random.rand() < 0.45 * L)
+            self.obstacle_active = bool(np.random.rand() < R["hurdle_prob"] * L)
         else:
             if not self.shared:
                 self.set_friction(self.default_friction)
@@ -83,9 +86,9 @@ class Randomize:
         if self.domain_rand and self.perturb_prob > 0.0 and self.perturb_steps_left == 0:
             if np.random.rand() < self.perturb_prob:
                 angle = np.random.uniform(0, 2 * np.pi)
-                mag = np.random.uniform(1.0, 7.5) * self.dr_level
+                mag = np.random.uniform(*R["push_n"]) * self.dr_level
                 self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
-                self.perturb_steps_left = np.random.randint(2, 5)
+                self.perturb_steps_left = np.random.randint(*R["push_steps"])
 
         # Apply perturbation force if active
         if self.perturb_steps_left > 0:
