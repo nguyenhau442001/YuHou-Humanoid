@@ -355,3 +355,24 @@ def test_first_episodes_are_staggered(check_prerequisites):
         assert len(set(ends)) > 4
     finally:
         vec.close()
+
+
+def test_posture_and_foot_slip_terms(check_prerequisites):
+    """Posture: 1 on the reference, std by regime (stand 0.05 rad); slip: speed of the loaded feet in V_REF."""
+    import yuhou_policy_io as io
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True)
+    env.reset(command=np.zeros(3))
+    env.data.qpos[env.all_joint_qadr] = env.action_map.ref
+    assert env._posture() > 0.999
+    knee = env.all_joint_qadr[env_mod.gait.JOINTS.index("l_knee")]
+    env.data.qpos[knee] += 0.1                                      # 2 std off on 1 of 20 joints, standing
+    assert env._posture() == pytest.approx(np.exp(-4.0 / 20), abs=1e-6)
+    env.command = np.array([io.V_REF, 0.0, 0.0])                    # walking: the knee std is 0.10
+    assert env._posture() == pytest.approx(np.exp(-1.0 / 20), abs=1e-6)
+
+    env.reset(command=np.zeros(3))
+    for _ in range(10):                                             # settle onto both feet
+        env.step(np.zeros(env.act_dim))
+    env.feet = [(env.data.xpos[s][:2] - [0.001, 0.0], True) for s in env.sole_ids]     # both feet slid 1 mm
+    assert env._foot_slip() == pytest.approx(2 * 0.001 / env.control_dt / io.V_REF, rel=1e-6)
+    assert env._foot_slip() == 0.0                                  # feet still: no slip

@@ -211,6 +211,7 @@ class ActionMap:
         self.scale, self.alpha = float(action_scale), float(action_filter)
         self.residual, self.straight_line = residual, straight_line
         self.filtered = None
+        self.ref = self.q_nominal.copy()   # the 20 targets before the policy's action, at the last call
         self.ref_roll = 0.0       # pelvis roll (rad, about x) the reference gait plans at the last call
         self.turning = False      # the reference is on its turn plan
 
@@ -249,6 +250,8 @@ class ActionMap:
         elif len(a) >= 16:
             arm4 = self.idx["arm"][[0, 2, 3, 5]]
             q[arm4] = q[arm4] + a[12:16] * self.scale * 1.5
+        self.ref = q.copy()
+        self.ref[self.idx["leg"]] = base
         q[self.idx["leg"]] = leg
         return q
 

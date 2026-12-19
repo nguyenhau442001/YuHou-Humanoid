@@ -211,6 +211,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.step_count = 0
         self.episode_limit = self.max_episode_steps
         self.v_avg = np.zeros(3)     # vx, vy, wz (base frame) averaged over about one step
+        self.feet = [(self.data.xpos[s][:2].copy(), False) for s in self.sole_ids]     # for the slip penalty
         self.action_map.reset()
         self.camera.reset()
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)

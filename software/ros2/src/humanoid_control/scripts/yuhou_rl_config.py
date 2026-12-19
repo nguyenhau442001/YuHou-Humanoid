@@ -26,6 +26,25 @@ REWARD_STYLE = {
     "pitch_vel": -0.05,
     "straight_y": -3.5,         # drift off the start line, when walking straight
     "straight_yaw": -1.2,
+    "posture": 1.0,             # exp(-mean((joint - reference command) / POSTURE_STD)^2), all 20 joints
+    "foot_slip": -0.05,         # horizontal speed of the feet that bear weight, in V_REF
+}
+CONTACT_N = 1.0                 # N: a foot bears weight above this normal force (heel + toe pads)
+
+# Posture: how far (rad) each joint may stray from the reference gait's command, by regime. The command sets the
+# regime: stand (every component under 0.1 V_REF / W_REF), run (|vx| over RUN_VX V_REF), else walk. The leg
+# residual reaches ACTION_SCALE (0.08 rad), the arms 1.5 times that; the servo sag the command carries is
+# <= 0.012 rad (2026-12-19), well inside every std.
+RUN_VX = 1.2
+POSTURE_STD = {
+    "stand": {j: 0.05 for j in ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_pitch", "ankle_roll",
+                                "shoulder_pitch", "shoulder_roll", "elbow", "neck_yaw", "head_pitch")},
+    "walk": {"hip_yaw": 0.05, "hip_roll": 0.06, "hip_pitch": 0.10, "knee": 0.10, "ankle_pitch": 0.08,
+             "ankle_roll": 0.04, "shoulder_pitch": 0.12, "shoulder_roll": 0.06, "elbow": 0.10, "neck_yaw": 0.08,
+             "head_pitch": 0.08},
+    "run": {"hip_yaw": 0.08, "hip_roll": 0.09, "hip_pitch": 0.15, "knee": 0.15, "ankle_pitch": 0.12,
+            "ankle_roll": 0.06, "shoulder_pitch": 0.18, "shoulder_roll": 0.09, "elbow": 0.15, "neck_yaw": 0.10,
+            "head_pitch": 0.10},
 }
 FALL = -5.0                     # the reward of the step that ends in a fall
 

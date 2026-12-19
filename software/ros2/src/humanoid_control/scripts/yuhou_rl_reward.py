@@ -5,8 +5,12 @@ A mixin of yuhou_rl_env.YuHouEnv: it reads the env's state (data, command, actio
 import numpy as np
 
 import yuhou_gait as gait
-from yuhou_rl_config import FALL, REWARD_STYLE as S, REWARD_TASK as T
+import yuhou_mujoco as mm
+from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_STYLE as S, REWARD_TASK as T, RUN_VX
 import yuhou_policy_io as io
+
+STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
+SPEED = np.array([io.V_REF, io.V_REF, io.W_REF])
 
 
 class Reward:
@@ -102,6 +106,8 @@ class Reward:
             S["upright"] * r_upright +
             S["height"] * r_height +
             S["clearance"] * r_clearance +
+            S["posture"] * self._posture() +
+            S["foot_slip"] * self._foot_slip() +
             r_alive +
             p_lateral_vel +
             p_action_rate +
@@ -114,3 +120,19 @@ class Reward:
             p_straight_yaw
         )
         return float(total_reward)
+
+    def _posture(self):
+        """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""
+        c = np.abs(self.command) / SPEED
+        regime = "stand" if np.all(c < 0.1) else "run" if c[0] > RUN_VX else "walk"
+        err = (self.data.qpos[self.all_joint_qadr] - self.action_map.ref) / STD[regime]
+        return float(np.exp(-np.mean(err ** 2)))
+
+    def _foot_slip(self):
+        """Horizontal speed (V_REF) summed over the feet that bore weight at this and the last control step."""
+        f = mm.foot_forces(self.model, self.data, self.prefix)
+        feet = [(self.data.xpos[s][:2].copy(), f[2 * k] + f[2 * k + 1] > CONTACT_N)
+                for k, s in enumerate(self.sole_ids)]
+        slip = sum(np.linalg.norm(p1 - p0) for (p0, on0), (p1, on1) in zip(self.feet, feet) if on0 and on1)
+        self.feet = feet
+        return float(slip / self.control_dt / io.V_REF)

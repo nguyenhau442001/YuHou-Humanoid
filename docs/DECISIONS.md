@@ -512,3 +512,14 @@ Template:
   rate counts episodes cut short by the staggered time limit and reads low.
 - **Dropped:** `eval_yuhou_benchmark.py` (765 lines, ten stress scenarios, scores no tracking or slip) as the yardstick.
 - **Files:** `eval_yuhou_policy.py`, `test/test_yuhou_policy_io.py`, `software/ai/README.md`
+
+## 2026-12-19 — Reward: posture by joint and regime, foot slip; no joint-limit term
+- **Chose:** two style terms (`yuhou_rl_config.py`): `posture` +1.0 × exp(-mean((q - reference command) / std)^2)
+  over the 20 joints, std per joint and per regime (stand 0.05 rad everywhere; walk 0.04 ankle roll to 0.12
+  shoulder pitch; run 1.5x walk), regime from the command; `foot_slip` -0.05 × horizontal speed of the loaded feet
+  in V_REF (gait alone: -0.013 a step; random actions: -0.30).
+- **Why:** The posture kernel (mjlab's variable_posture) keeps the residual small where the gait is sure (ankle roll,
+  standing) and free where it is not; the reference is the gait's command because servo sag is <= 0.012 rad.
+- **Dropped:** a soft joint-limit penalty (90 % of the range): the reference gait straightens the knee to 0.001 rad
+  of its stop and the resting shoulder roll sits on its stop, so it would punish the gait itself.
+- **Files:** `yuhou_rl_config.py`, `yuhou_rl_reward.py`, `yuhou_policy_io.py` (ActionMap.ref), `yuhou_rl_env.py`
