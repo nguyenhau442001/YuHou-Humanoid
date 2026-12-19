@@ -503,3 +503,12 @@ Template:
 - **Dropped:** A separate privileged channel through the workers (new pipe field, buffers for reset and final_obs):
   ~3x the lines for the same result.
 - **Files:** `humanoid_control/scripts/yuhou_rl_env.py`, `train_yuhou_ppo.py`, `test/test_yuhou_rl.py`
+
+## 2026-12-19 — Runs are compared by a fixed evaluation, not by their training reward
+- **Chose:** `humanoid_control/scripts/eval_yuhou_policy.py`: same seed, DR 1.0, pushes and commands for every
+  policy, 64 full 10 s episodes with the actor mean; it reports fall rate, RMS velocity tracking error (V_REF, W_REF)
+  and foot slip. Baseline s3_omni: falls 0.73 (training log said 0.42), tracking (0.84, 0.64, 1.39), slip 29 mm/s.
+- **Why:** The reward terms are about to change (R3), so rewards of two runs no longer compare; the training fall
+  rate counts episodes cut short by the staggered time limit and reads low.
+- **Dropped:** `eval_yuhou_benchmark.py` (765 lines, ten stress scenarios, scores no tracking or slip) as the yardstick.
+- **Files:** `eval_yuhou_policy.py`, `test/test_yuhou_policy_io.py`, `software/ai/README.md`

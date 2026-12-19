@@ -130,3 +130,15 @@ def test_right_turn_is_the_left_turn_mirrored():
         assert np.allclose(right, [io.mirror(left)[j] for j in io.LEG_JOINTS])
     assert io._gait_mode([0.0, 0.0, 0.0]) == 0.0
     assert io._gait_mode([io.V_REF, 0.0, 0.0]) == pytest.approx(gait.STEP)
+
+
+def test_fixed_eval_repeats_and_reports(tmp_path):
+    """eval_yuhou_policy: same seed, same numbers; the three metrics are there and in range."""
+    pytest.importorskip("onnxruntime")
+    pytest.importorskip("mujoco")
+    import eval_yuhou_policy as ev
+    path = tiny_policy(tmp_path / "p.onnx", 64, 32, io.policy_meta(residual=True, straight_line=False,
+                                                                   perception=True))
+    a, b = (ev.evaluate(path, episodes=2, steps=80) for _ in range(2))
+    assert a == b
+    assert 0.0 <= a["fall_rate"] <= 1.0 and len(a["track_rms"]) == 3 and a["slip_mm_s"] >= 0.0

@@ -31,6 +31,9 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > the M4 it is not faster: the per-robot Python, not the physics, is the cost).
 > `--domain-rand --dr-curriculum --dr-start 0.2` ramps every randomization from nominal to full as the fall rate
 > drops below 20 % (`dr_level` column in `train_log.csv`).
+> Runs are compared with `eval_yuhou_policy.py runs/<a>/policy_latest.onnx runs/<b>/policy_latest.onnx`, not by
+> their training reward: fixed seed, DR 1.0 and commands, 64 full episodes; fall rate, velocity tracking error
+> (in V_REF / W_REF) and foot slip (mm/s). Baseline s3_omni: falls 0.73, tracking (0.84, 0.64, 1.39), slip 29 mm/s.
 > By default (`--gpu-learner`, off with `--cpu`) the CPU and the GPU work together: the workers simulate the next
 > rollout on the CPU while the PPO update runs on MPS (decoupled PPO for the one-update-old batch; ~12 % more
 > steps/s on the M4).
