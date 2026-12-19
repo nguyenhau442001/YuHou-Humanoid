@@ -1123,6 +1123,8 @@ def train(args):
             if iteration % (args.save_interval * 10) == 0:
                 torch.save(ckpt, run_dir / f"ckpt_{iteration:06d}.pt")
             export_policy_onnx(actor, run_dir / "policy_latest.onnx", obs_norm)
+            reg_mod.set_onnx_metadata(run_dir / "policy_latest.onnx", env_mod.io.policy_meta(   # node and eval read it
+                args.residual, getattr(args, "straight_line", False), getattr(args, "perception", False)))
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
