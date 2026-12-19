@@ -125,7 +125,8 @@ class DeepResidualActorCritic(nn.Module):
 class MLPActorCritic(nn.Module):
     """Baseline Lightweight MLP Actor-Critic policy (~90k total parameters)."""
 
-    def __init__(self, obs_dim=45, act_dim=12, hidden_dims=(256, 128)):
+    def __init__(self, obs_dim=45, act_dim=12, hidden_dims=(256, 128), priv_dim=0):
+        """priv_dim > 0: the observation carries priv_dim privileged values at its end; only the critic reads them."""
         super().__init__()
         self.obs_dim = obs_dim
         self.act_dim = act_dim
@@ -147,7 +148,7 @@ class MLPActorCritic(nn.Module):
         self.log_std = nn.Parameter(torch.ones(act_dim) * -1.2)
 
         critic_layers = []
-        in_dim = obs_dim
+        in_dim = obs_dim + priv_dim
         for h in hidden_dims:
             critic_layers.append(nn.Linear(in_dim, h))
             critic_layers.append(nn.ELU())
@@ -156,10 +157,10 @@ class MLPActorCritic(nn.Module):
         self.critic = nn.Sequential(*critic_layers)
 
     def forward(self, obs):
-        return self.actor_mean(obs)
+        return self.actor_mean(obs[..., :self.obs_dim])
 
     def get_action_and_value(self, obs, action=None):
-        mu = self.actor_mean(obs)
+        mu = self.actor_mean(obs[..., :self.obs_dim])
         std = self.log_std.exp()
         dist = torch.distributions.Normal(mu, std)
 
@@ -827,7 +828,7 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
             v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
             loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
             if b_teach is not None:
-                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]),
+                loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
             optimizer.zero_grad()
             loss.backward()
@@ -852,8 +853,10 @@ def export_policy_onnx(model, save_path, obs_norm=None):
         def forward(self, obs):
             return self.actor(self.norm(obs))
 
-    wrapper = ActorWrapper(copy.deepcopy(model.actor_mean).cpu(),
-                           copy.deepcopy(obs_norm).cpu() if obs_norm is not None else None).eval()
+    norm = copy.deepcopy(obs_norm).cpu() if obs_norm is not None else None
+    if norm is not None:        # a privileged tail is the critic's: the robot feeds the actor's observation only
+        norm.mean, norm.var = norm.mean[:model.obs_dim], norm.var[:model.obs_dim]
+    wrapper = ActorWrapper(copy.deepcopy(model.actor_mean).cpu(), norm).eval()
     dummy_input = torch.zeros(1, model.obs_dim, dtype=torch.float32)
 
     torch.onnx.export(
@@ -899,11 +902,15 @@ def train(args):
         straight_line=getattr(args, "straight_line", False),
         target_speed=getattr(args, "target_speed", None),
         use_perception=getattr(args, "perception", False),
+        privileged=getattr(args, "privileged_critic", False),
     )
     obs_dim = vec_env.obs_dim
+    full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
     act_dim = vec_env.act_dim
 
     # Choose Architecture
+    if vec_env.priv_dim and args.arch != "mlp":
+        raise SystemExit("[!] --privileged-critic needs --arch mlp")
     if args.arch in ("perceptive_transformer", "perceptive_titan"):
         policy = PerceptiveTitanTransformerActorCritic(
             obs_dim=obs_dim,
@@ -939,7 +946,8 @@ def train(args):
             obs_dim=obs_dim, act_dim=act_dim, hidden_dim=args.hidden_dim, num_blocks=args.num_blocks
         ).to(device)
     else:
-        policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden).to(device)
+        policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden,
+                                priv_dim=vec_env.priv_dim).to(device)
 
     # Resume from existing checkpoint if specified (weights only, or a full ckpt_*.pt with optimizer and obs norm)
     full_ckpt = None
@@ -976,7 +984,7 @@ def train(args):
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
     scheduler = None if args.constant_lr else torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=args.iterations, eta_min=1e-5)
-    obs_norm = ObsNorm(obs_dim).to(rollout_dev)
+    obs_norm = ObsNorm(full_dim).to(rollout_dev)
     start_iter, total_steps = 1, 0
     if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists() and full_ckpt:
         obs_norm.load_state_dict(full_ckpt["obs_norm"])
@@ -1030,7 +1038,7 @@ def train(args):
         iter_start = time.time()
 
         # 1. Collect Rollout (fresh buffers: the learner thread may still read the last ones)
-        obs_buf = torch.zeros((rollout_len, num_envs, obs_dim), device=rollout_dev)
+        obs_buf = torch.zeros((rollout_len, num_envs, full_dim), device=rollout_dev)
         act_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev)
         logp_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
         rew_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
@@ -1042,7 +1050,8 @@ def train(args):
             total_steps += num_envs
             obs_buf[step] = current_obs
             if distill:     # the teacher's ONNX carries its own normalizer: it takes the raw observation
-                teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": raw_obs.cpu().numpy()})[0])
+                teach_obs = raw_obs[:, :obs_dim].cpu().numpy()
+                teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": teach_obs})[0])
 
             with torch.no_grad():
                 action, log_prob, _, value = actor.get_action_and_value(current_obs)
@@ -1194,6 +1203,8 @@ def parse_args():
     parser.add_argument("--terrain-roughness", type=float, default=0.0, help="Terrain micro-bump roughness in meters")
     parser.add_argument("--resume-checkpoint", type=str, default=None,
                         help="Path to existing PyTorch .pt checkpoint to resume fine-tuning from")
+    parser.add_argument("--privileged-critic", action="store_true",
+                        help="Critic also reads sim-only state (base velocity, friction, payload, push); --arch mlp")
     parser.add_argument("--teacher-onnx", type=str, default=None, help="Teacher ONNX model for distillation")
     parser.add_argument("--distill-coef", type=float, default=0.0, help="Distillation loss coefficient")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")

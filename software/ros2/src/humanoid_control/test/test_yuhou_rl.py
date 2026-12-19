@@ -321,6 +321,27 @@ def test_ppo_update_distills_toward_the_teacher():
     assert err() < 0.2 * before
 
 
+def test_privileged_critic_tail_reaches_the_critic_only(check_prerequisites, tmp_path):
+    """--privileged-critic: the env appends PRIV_DIM sim-only values; the actor and the exported ONNX ignore them."""
+    torch = pytest.importorskip("torch")
+    ort = pytest.importorskip("onnxruntime")
+    from train_yuhou_ppo import MLPActorCritic, ObsNorm, export_policy_onnx
+    env = env_mod.YuHouEnv(use_perception=True, privileged=True)
+    obs = env.reset()
+    assert obs.shape == (64 + env_mod.PRIV_DIM,) and env.priv_dim == env_mod.PRIV_DIM
+    assert abs(obs[64 + 3] - env.data.xpos[env.base_id][2]) < 1e-6        # base height, after the velocity
+    net = MLPActorCritic(obs_dim=64, act_dim=32, priv_dim=env_mod.PRIV_DIM)
+    x = torch.tensor(np.stack([obs, obs]))
+    x[1, 64:] += 1.0
+    assert torch.equal(net(x)[0], net(x)[1]) and net.get_value(x)[0] != net.get_value(x)[1]
+    norm = ObsNorm(64 + env_mod.PRIV_DIM)
+    export_policy_onnx(net, tmp_path / "p.onnx", norm)
+    sess = ort.InferenceSession(str(tmp_path / "p.onnx"))
+    assert sess.get_inputs()[0].shape[-1] == 64
+    out = sess.run(None, {"obs": obs[None, :64]})[0]
+    assert np.allclose(out, net(norm(x[:1])).detach().numpy(), atol=1e-5)
+
+
 def test_first_episodes_are_staggered(check_prerequisites):
     """After a reset the robots do not all hit the time limit in the same step (it skewed the DR curriculum)."""
     vec = env_mod.SubprocVectorYuHouEnv(num_envs=16, num_workers=2, max_episode_steps=50, use_residual=True,

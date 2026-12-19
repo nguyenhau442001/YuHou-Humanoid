@@ -493,3 +493,13 @@ Template:
 - **Dropped:** A sensor-token transformer actor (tag `shelf/rl-token-transformer`): ~10x the MLP's rollout inference
   for a layer whose failures come from the model, gains and reward, not the network size.
 - **Files:** `humanoid_control/scripts/train_yuhou_ppo.py`; resume older runs with `--mlp-hidden 256,128`
+
+## 2026-12-19 — Privileged (asymmetric) critic for the MLP
+- **Chose:** `--privileged-critic`: the env appends 10 sim-only values to the observation (base velocity in the body
+  frame, base height, floor friction, payload, push force, DR level); the critic reads them, the actor and the
+  exported ONNX read the 64 sensor values only. Off by default; MLP only.
+- **Why:** Under randomization the critic must guess friction, payload and pushes from noisy sensors; knowing them
+  lowers the value error and the advantage noise. The robot never needs them: only the actor ships.
+- **Dropped:** A separate privileged channel through the workers (new pipe field, buffers for reset and final_obs):
+  ~3x the lines for the same result.
+- **Files:** `humanoid_control/scripts/yuhou_rl_env.py`, `train_yuhou_ppo.py`, `test/test_yuhou_rl.py`

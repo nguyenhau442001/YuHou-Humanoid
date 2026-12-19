@@ -59,6 +59,9 @@ def sample_command():
     return np.zeros(3)
 
 
+PRIV_DIM = 10
+
+
 class YuHouScene:
     """n robots in one MuJoCo model and MjData, stepped together; each robot is a YuHouEnv (own episode, reset,
     per-robot randomization). Floor friction and slope are the scene's, redrawn every max_episode_steps."""
@@ -95,8 +98,9 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False, terrain_roughness=0.0,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
-                 prefix="", data=None):
-        """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData)."""
+                 prefix="", data=None, privileged=False):
+        """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
+        PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged)."""
         self.prefix, self.shared = prefix, data is not None
         if model is None:
             self.model, _ = build_yuhou_model()
@@ -131,6 +135,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         else:
             self.obs_dim = 47 if self.use_phase else 45
             self.act_dim = 12
+        self.priv_dim = PRIV_DIM if privileged else 0
 
         self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line)
         self.control_dt = decimation * self.model.opt.timestep          # io.CONTROL_DT at the default 20
@@ -235,6 +240,19 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         return self._get_obs()
 
     def _get_obs(self):
+        obs = self._sensor_obs()
+        return np.concatenate([obs, self._privileged()]).astype(np.float32) if self.priv_dim else obs
+
+    def _privileged(self):
+        """The critic's extra input, known in sim only: base velocity in the body frame (3), base height, floor
+        friction, payload (kg), push force (3, /10 N), randomization level."""
+        d, b = self.data, self.base_id
+        v = d.xmat[b].reshape(3, 3).T @ d.qvel[self.va:self.va + 3]
+        mu = self.default_friction if self.floor_geom_id is None else self.model.geom_friction[self.floor_geom_id, 0]
+        return np.concatenate([v, [d.xpos[b][2], mu, self.model.body_mass[b] - self.orig_mass],
+                               d.xfrc_applied[b, :3] / 10.0, [self.dr_level]])
+
+    def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
         d = self.data
         gravity = d.site_xmat[self.imu_site].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
@@ -325,7 +343,7 @@ class VectorYuHouEnv:
     def __init__(self, num_envs=16, decimation=20, max_episode_steps=500,
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False, terrain_roughness=0.0,
-                 straight_line=False, target_speed=None, use_perception=False):
+                 straight_line=False, target_speed=None, use_perception=False, privileged=False):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -343,11 +361,12 @@ class VectorYuHouEnv:
                 straight_line=straight_line,
                 target_speed=target_speed,
                 use_perception=use_perception,
+                privileged=privileged,
             )
             for _ in range(num_envs)
         ]
         self.pool = ThreadPoolExecutor(max_workers=num_envs)
-        self.obs_dim = self.envs[0].obs_dim
+        self.obs_dim, self.priv_dim = self.envs[0].obs_dim, self.envs[0].priv_dim
         self.act_dim = self.envs[0].act_dim
 
     def reset(self, commands=None):
@@ -480,6 +499,7 @@ class SubprocVectorYuHouEnv:
             self.conns.append(a)
             self.procs.append(p)
         self.num_envs, self.obs_dim, self.act_dim = num_envs, probe.obs_dim, probe.act_dim
+        self.priv_dim = probe.priv_dim
 
     def reset(self):
         for c in self.conns:
