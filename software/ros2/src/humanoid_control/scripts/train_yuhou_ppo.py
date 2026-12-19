@@ -796,12 +796,14 @@ class ObsNorm(nn.Module):
         return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
 
 
-def ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess=None, stale=False):
+def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
     """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
     With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
     the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
-    start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1."""
-    b_obs, b_act, b_logp, b_adv, b_ret = batch
+    start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1.
+    A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them."""
+    b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
+    b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
     b_w = torch.ones_like(b_adv)
     if stale:
@@ -824,10 +826,9 @@ def ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess=None, sta
                                 -mb_adv * torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef)).mean()
             v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
             loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
-            if teacher_sess is not None and getattr(args, "distill_coef", 0.0) > 0.0:
-                teacher_acts = teacher_sess.run(None, {"obs": b_obs[mb_idx].cpu().numpy()})[0]
-                t_target = torch.tensor(teacher_acts, dtype=torch.float32, device=b_obs.device)
-                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]), t_target)
+            if b_teach is not None:
+                loss = loss + args.distill_coef * nn.functional.mse_loss(policy.actor_mean(b_obs[mb_idx]),
+                                                                         b_teach[mb_idx])
             optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
@@ -950,27 +951,14 @@ def train(args):
             full_ckpt = ckpt if "policy" in ckpt else None
             ckpt = full_ckpt["policy"] if full_ckpt else ckpt
             state_dict = policy.state_dict()
-            matched = 0
-            for k, v in ckpt.items():
-                if k in state_dict:
-                    if state_dict[k].shape == v.shape:
-                        state_dict[k].copy_(v)
-                        matched += 1
-                    elif state_dict[k].dim() == 2 and v.dim() == 2:
-                        # Adapt 2D weight matrix dimensions
-                        min_out = min(state_dict[k].shape[0], v.shape[0])
-                        min_in = min(state_dict[k].shape[1], v.shape[1])
-                        state_dict[k][:min_out, :min_in].copy_(v[:min_out, :min_in])
-                        matched += 1
-                    elif state_dict[k].dim() == 1 and v.dim() == 1:
-                        # Adapt 1D bias / log_std vector dimensions
-                        min_len = min(state_dict[k].shape[0], v.shape[0])
-                        state_dict[k][:min_len].copy_(v[:min_len])
-                        matched += 1
-            policy.load_state_dict(state_dict)
-            print(f"[✓] Checkpoint loaded successfully! ({matched}/{len(state_dict)} tensors matched/adapted)")
-        except Exception as e:
-            print(f"[!] Warning: Could not load checkpoint weights: {e}")
+            bad = [k for k in state_dict if k not in ckpt or ckpt[k].shape != state_dict[k].shape]
+            if bad:
+                raise ValueError(f"{len(bad)} tensors do not fit this network (e.g. {bad[0]}): give the run's --arch "
+                                 "and --mlp-hidden")
+            policy.load_state_dict({k: ckpt[k] for k in state_dict})
+            print(f"[✓] Checkpoint loaded successfully! ({len(state_dict)} tensors)")
+        except Exception as e:      # never train from random weights while believing it resumed
+            raise SystemExit(f"[!] Could not load checkpoint weights: {e}")
 
     total_params = sum(p.numel() for p in policy.parameters() if p.requires_grad)
     actor_params = sum(p.numel() for p in policy.actor_mean.parameters() if p.requires_grad)
@@ -982,6 +970,7 @@ def train(args):
             import onnxruntime as ort
             teacher_sess = ort.InferenceSession(str(teacher_path))
             print(f"[*] Teacher policy loaded for knowledge distillation: {teacher_path.name}")
+    distill = teacher_sess is not None and args.distill_coef > 0.0
 
     effective_lr = 8e-5 if args.arch == "transformer" and args.lr == 2e-4 else args.lr
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
@@ -1047,10 +1036,13 @@ def train(args):
         rew_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
         done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=rollout_dev)
         val_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
+        teach_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev) if distill else None
         actor.eval()
         for step in range(rollout_len):
             total_steps += num_envs
             obs_buf[step] = current_obs
+            if distill:     # the teacher's ONNX carries its own normalizer: it takes the raw observation
+                teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": raw_obs.cpu().numpy()})[0])
 
             with torch.no_grad():
                 action, log_prob, _, value = actor.get_action_and_value(current_obs)
@@ -1084,11 +1076,11 @@ def train(args):
                 rew_buf, val_buf, done_buf, next_val, gamma=args.gamma, lam=args.gae_lambda
             )
         batch = tuple(t.reshape(rollout_len * num_envs, *t.shape[2:]).to(device)
-                      for t in (obs_buf, act_buf, logp_buf, advantages, returns))
+                      for t in (obs_buf, act_buf, logp_buf, advantages, returns) + ((teach_buf,) if distill else ()))
 
         # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
         if learner is None:
-            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, teacher_sess)
+            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args)
         else:
             clip_fracs = pending.result() if pending is not None else [0.0]
             actor.load_state_dict(policy.state_dict())
@@ -1132,7 +1124,7 @@ def train(args):
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
         if learner is not None:
-            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, teacher_sess, True)
+            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True)
 
     if pending is not None:
         pending.result()

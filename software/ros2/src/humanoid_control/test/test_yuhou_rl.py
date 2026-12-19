@@ -298,6 +298,29 @@ def test_ppo_update_stale_matches_fresh_batch():
         assert next(n.parameters()).device.type == "mps"
 
 
+def test_ppo_update_distills_toward_the_teacher():
+    """A sixth batch entry, the teacher's actions, pulls the actor mean toward them (--teacher-onnx)."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+
+    args = argparse.Namespace(ppo_epochs=20, minibatch_size=64, clip_coef=0.2, ent_coef=0.0, vf_coef=0.0,
+                              max_grad_norm=1.0, distill_coef=1.0)
+    torch.manual_seed(0)
+    net = MLPActorCritic(obs_dim=64, act_dim=32)
+    obs, teach = torch.randn(256, 64), torch.full((256, 32), 0.5)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    err = lambda: ((net.actor_mean(obs) - teach) ** 2).mean().item()      # noqa: E731
+    before = err()
+    ppo_update(net, torch.optim.Adam(net.parameters(), lr=1e-3), None,
+               (obs, act, logp, torch.zeros(256), torch.zeros(256), teach), args)
+    assert err() < 0.2 * before
+
+
 def test_first_episodes_are_staggered(check_prerequisites):
     """After a reset the robots do not all hit the time limit in the same step (it skewed the DR curriculum)."""
     vec = env_mod.SubprocVectorYuHouEnv(num_envs=16, num_workers=2, max_episode_steps=50, use_residual=True,
