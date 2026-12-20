@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ROS 2 locomotion node for YuHou: runs a trained ONNX policy at 50 Hz exactly as it was trained.
 
-The observation, the action -> joint target mapping (EMA filter, residual on the reference gait, scales) and the
-INA226 / NTC models all come from yuhou_policy_io.py, the module the training environment uses. The mapping
+The observation and the action -> joint target mapping (EMA filter, residual on the reference gait, scales) come
+from yuhou_policy_io.py, the module the training environment uses. The mapping
 settings are read from the ONNX file (written by train_yuhou_ppo.py); policies without robot=yuhou_cad (trained
 on the retired twin) are refused.
 
@@ -102,8 +102,7 @@ class PolicyRunner:
         self.act_dim = int(session.get_outputs()[0].shape[-1])
         self.map = io.ActionMap(self.meta["action_scale"], self.meta["action_filter"], self.meta["residual"],
                                 self.meta["straight_line"])
-        self.power, self.thermal, self.camera = io.PowerModel(), io.ThermalModel(), io.CameraProxy()
-        self.hip = [gait.JOINTS.index(j) for j in ("l_hip_roll", "r_hip_roll")]
+        self.camera = io.CameraProxy()
         self.leg = [gait.JOINTS.index(j) for j in LEG_JOINTS]
         self.arm = [gait.JOINTS.index(j) for j in OBS_ARM_JOINTS]
         self.leg_q_nominal = self.map.q_nominal[self.leg]
@@ -111,20 +110,18 @@ class PolicyRunner:
 
     def reset(self):
         self.t, self.prev_action = 0.0, np.zeros(self.act_dim)
+        self.targets = self.map.q_nominal.copy()      # the last joint targets sent: the arms have no pot
         self.map.reset()
         self.camera.reset()
 
     def observe(self, s):
-        """s: q, dq, effort (20, JOINTS order), gravity, gyro, acc_z, foot_forces (4), tof_m, command (3)."""
-        if self.t > 0.0:            # temperatures integrate the load since the previous period (as in training)
-            self.thermal.step(self.meta["control_dt"], s["effort"][self.hip], io.STALL_NM[self.hip])
+        """s: q, dq (20, JOINTS order), gravity, gyro, acc_z, foot_forces (4), tof_m, command (3)."""
         leg_q_err = s["q"][self.leg] - self.leg_q_nominal
         leg_dq = s["dq"][self.leg]
         if self.obs_dim == 64:
-            bus_v, current = self.power.read(s["effort"])
-            return io.obs64(s["gravity"], s["gyro"], s["acc_z"], leg_q_err, leg_dq, s["q"][self.arm],
+            return io.obs64(s["gravity"], s["gyro"], s["acc_z"], leg_q_err, leg_dq, self.targets[self.arm],
                             self.prev_action[:12], s["command"], self.t, s["foot_forces"], s["tof_m"],
-                            self.camera(s["tof_m"]), bus_v, current, self.thermal.temps)
+                            self.camera(s["tof_m"]))
         obs = [s["gravity"], s["gyro"], leg_q_err, leg_dq, self.prev_action[:12], s["command"]]
         if self.obs_dim in (47, 51):
             obs.append(io.phase_vec(self.t))
@@ -136,7 +133,7 @@ class PolicyRunner:
         """One control period: observation -> policy -> 20 joint targets."""
         obs = self.observe(s)
         action = np.clip(self.session.run(None, {self.input_name: obs[None].astype(np.float32)})[0][0], -1, 1)
-        q = self.map(action, self.t, s["command"])
+        q = self.targets = self.map(action, self.t, s["command"])
         self.prev_action = action.copy()
         self.t += self.meta["control_dt"]
         return q

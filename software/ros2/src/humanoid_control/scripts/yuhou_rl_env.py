@@ -60,7 +60,8 @@ def sample_command():
     return np.zeros(3)
 
 
-PRIV_DIM = 12
+PRIV_DIM = 16
+OBS_ARM = [gait.JOINTS.index(j) for j in io.OBS_ARM_JOINTS]
 
 
 class YuHouScene:
@@ -181,6 +182,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         noise = (np.random.rand(len(gait.JOINTS)) - 0.5) * 0.02
         q = self.q_nominal + noise
         self.data.qpos[self.all_joint_qadr] = q
+        self.targets = self.q_nominal.copy()      # the last joint targets sent (the robot node starts the same)
 
         # Base orientation: upright or tilted
         if tilt_angle is not None:
@@ -248,12 +250,14 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
     def _privileged(self):
         """The critic's extra input, known in sim only: base velocity in the body frame (3), base height, floor
-        friction, payload (kg), push force (3, /10 N), randomization level, sole heights (2)."""
+        friction, payload (kg), push force (3, /10 N), randomization level, sole heights (2), modelled bus voltage,
+        load current and hip-roll temperatures (io.power_vec)."""
         d, b = self.data, self.base_id
         v = d.xmat[b].reshape(3, 3).T @ d.qvel[self.va:self.va + 3]
         mu = self.default_friction if self.floor_geom_id is None else self.model.geom_friction[self.floor_geom_id, 0]
         return np.concatenate([v, [d.xpos[b][2], mu, self.model.body_mass[b] - self.orig_mass],
-                               d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2]])
+                               d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2],
+                               io.power_vec(*self.power.read(d.actuator_force[self.all_act_ids]), self.thermal.temps)])
 
     def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
@@ -271,10 +275,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
             if self.real:
                 forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
-            bus_v, current = self.power.read(d.actuator_force[self.all_act_ids])
-            return io.obs64(gravity, gyro, acc_z, leg_q_err, leg_dq,
-                            d.qpos[self.obs_arm_joint_qadr], self.prev_action[:12], self.command, t,
-                            forces, tof, self.camera(tof), bus_v, current, self.thermal.temps)
+            return io.obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, self.targets[OBS_ARM], self.prev_action[:12],
+                            self.command, t, forces, tof, self.camera(tof))
         obs = [gravity, gyro, leg_q_err, leg_dq, self.prev_action[:12], self.command]
         if self.use_phase:
             obs.append(io.phase_vec(t))
@@ -307,6 +309,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             self.real.command(self.data.time, full_ctrl)
         else:
             self.data.ctrl[self.all_act_ids] = full_ctrl
+        self.targets = full_ctrl
         self.raw_action = raw_action
 
     def finish(self, action):

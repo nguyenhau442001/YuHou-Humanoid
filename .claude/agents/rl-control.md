@@ -11,7 +11,7 @@ You may edit only: `software/ros2/` (not the generated `humanoid_description/urd
 
 Rules:
 - `OBS_64_NAMES` in `yuhou_policy_io.py` is the only definition of the observation. Training and the
-  robot node import it. Every entry must map to a sensor on the BOM.
+  robot node import it. Every entry must be something the robot knows: a sensor on the BOM or its own command.
 - A training run may be live on this machine. Never stop it, overwrite its checkpoints or start another
   long run. Give the owner the command instead.
 - Change one reward or randomisation term at a time, and state the metric that will judge it.

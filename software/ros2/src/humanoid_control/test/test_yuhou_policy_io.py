@@ -105,7 +105,7 @@ def test_node_sees_and_acts_like_the_environment(tmp_path):
     import yuhou_mujoco as mm
     for k in range(60):
         w, x, y, z = d.sensordata[quat:quat + 4]
-        topics = dict(q=d.qpos[qadr].copy(), dq=d.qvel[dadr].copy(), effort=d.actuator_force[env.all_act_ids].copy(),
+        topics = dict(q=d.qpos[qadr].copy(), dq=d.qvel[dadr].copy(),
                       gravity=N.quat_to_rot_matrix(x, y, z, w).T @ np.array([0.0, 0.0, -1.0]),
                       gyro=d.sensordata[gyro:gyro + 3].copy(), acc_z=float(d.sensordata[acc + 2]),
                       foot_forces=mm.foot_forces(m, d), tof_m=mm.tof_range(m, d), command=cmd)
@@ -113,7 +113,7 @@ def test_node_sees_and_acts_like_the_environment(tmp_path):
         bad = np.flatnonzero(~np.isclose(node_obs, obs, atol=1e-5))
         assert not len(bad), f"step {k}: {[io.OBS_64_NAMES[i] for i in bad]}"
         action = runner.session.run(None, {runner.input_name: node_obs[None]})[0][0]
-        node_q = runner.map(np.clip(action, -1, 1), runner.t, cmd)
+        node_q = runner.targets = runner.map(np.clip(action, -1, 1), runner.t, cmd)     # as runner.step()
         runner.prev_action = np.clip(action, -1, 1)
         runner.t += runner.meta["control_dt"]
         obs, _, term, _, _ = env.step(action)
@@ -142,3 +142,17 @@ def test_fixed_eval_repeats_and_reports(tmp_path):
     a, b = (ev.evaluate(path, episodes=2, steps=80) for _ in range(2))
     assert a == b
     assert 0.0 <= a["fall_rate"] <= 1.0 and len(a["track_rms"]) == 3 and a["slip_mm_s"] >= 0.0
+
+
+def test_actor_sees_arm_targets_and_no_power_channels():
+    """O1: obs 31-34 are the arm targets sent (no arm pots); 60-63 read 0; the critic gets the modelled power."""
+    pytest.importorskip("mujoco")
+    import yuhou_rl_env as E
+    env = E.YuHouEnv(use_perception=True, use_residual=True, privileged=True)
+    env.reset(command=np.array([io.V_REF, 0.0, 0.0]))
+    for _ in range(5):
+        obs, *_ = env.step(np.ones(32) * 0.5)
+    assert np.allclose(obs[31:35], env.targets[E.OBS_ARM]) and not np.allclose(obs[31:35], env.q_nominal[E.OBS_ARM])
+    assert np.all(obs[60:64] == 0.0)
+    power = io.power_vec(*env.power.read(env.data.actuator_force[env.all_act_ids]), env.thermal.temps)
+    assert np.allclose(obs[-4:], power, atol=1e-6) and power[1] > 0.0          # the servos draw current

@@ -382,7 +382,7 @@ def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     """R4: one push every push_interval_s (not a chance per step); the critic sees both sole heights."""
     env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_perception=True, privileged=True)
     obs = env.reset()
-    assert obs[-2:] == pytest.approx(env.data.xpos[env.sole_ids, 2], abs=1e-6)
+    assert obs[64 + 10:64 + 12] == pytest.approx(env.data.xpos[env.sole_ids, 2], abs=1e-6)
     lo, hi = (round(s / env.control_dt) for s in env_mod.RANDOMIZE["push_interval_s"])
     assert lo <= env.push_at <= hi
     env.step_count = env.push_at - 1

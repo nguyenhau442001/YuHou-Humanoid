@@ -31,12 +31,15 @@ OBS_64_NAMES = (
     ["imu_gravity_x", "imu_gravity_y", "imu_gravity_z", "imu_gyro_roll", "imu_gyro_pitch", "imu_gyro_yaw",
      "imu_accel_z_impact"]
     + [f"{j}_err" for j in LEG_JOINTS] + [f"{j}_vel" for j in LEG_JOINTS]
-    + [f"{j}_pos" for j in OBS_ARM_JOINTS] + [f"prev_action_{i}" for i in range(12)]
+    + [f"{j}_cmd" for j in OBS_ARM_JOINTS] + [f"prev_action_{i}" for i in range(12)]
     + ["cmd_vel_vx", "cmd_vel_vy", "cmd_vel_yaw_rate", "gait_phase_sin", "gait_phase_cos",
        "fsr_left_heel", "fsr_left_toe", "fsr_right_heel", "fsr_right_toe", "tof_distance_obstacle",
        "cam_target_detected", "cam_target_angle_x", "cam_target_distance",
-       "battery_bus_voltage", "total_load_current", "temp_left_hip_servo", "temp_right_hip_servo"])
+       "reserved_0", "reserved_1", "reserved_2", "reserved_3"])
 assert len(OBS_64_NAMES) == 64 and len(ACTION_32_NAMES) == 32
+# The arm servos have no pot wired (the mux carries the 12 leg pots and 4 FSRs): the actor sees the arm targets it
+# sent. INA226 and NTC readings are not trusted yet (models unverified, no voltage -> torque in the twin): the four
+# reserved channels read 0 for the actor, the critic gets the modelled values (power_vec).
 
 CONTROL_DT = 0.02                     # s: policy period (50 Hz) in training and on the robot
 ACTION_SCALE, ACTION_FILTER = 0.08, 0.60   # rad per unit action, EMA weight of the previous action
@@ -123,13 +126,15 @@ def accel_impact(acc_z):
     return np.float32(np.clip(acc_z / 9.81 - 1.0, -1.0, 3.0) / 3.0)
 
 
-def obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, arm_q, prev_leg_action, command, t, foot_forces, tof_m,
-          cam, bus_v, current_a, hip_temps):
+def obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, arm_cmd, prev_leg_action, command, t, foot_forces, tof_m, cam):
     return np.concatenate([
-        gravity, gyro, [accel_impact(acc_z)], leg_q_err, leg_dq, arm_q, prev_leg_action, command, phase_vec(t),
-        fsr_vec(foot_forces), [tof_val(tof_m, gravity[2])], cam,
-        [(bus_v - V_LO) / (V_HI - V_LO), current_a / I_FULL],
-        np.asarray(hip_temps) / T_MAX]).astype(np.float32)
+        gravity, gyro, [accel_impact(acc_z)], leg_q_err, leg_dq, arm_cmd, prev_leg_action, command, phase_vec(t),
+        fsr_vec(foot_forces), [tof_val(tof_m, gravity[2])], cam, np.zeros(4)]).astype(np.float32)
+
+
+def power_vec(bus_v, current_a, hip_temps):
+    """Bus voltage, load current and hip-roll servo temperatures, normalised (the critic's, see OBS_64_NAMES)."""
+    return np.concatenate([[(bus_v - V_LO) / (V_HI - V_LO), current_a / I_FULL], np.asarray(hip_temps) / T_MAX])
 
 
 # ------------------------------------------------------------------ actions

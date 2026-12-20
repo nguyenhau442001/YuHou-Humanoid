@@ -26,16 +26,16 @@ You are **Claude**, operating as the **Master Architect & Lead Engineer** for th
 
 ### Observation Space (64 dims):
 The single source is `OBS_64_NAMES` in `software/ros2/src/humanoid_control/scripts/yuhou_policy_io.py`; training
-and the robot node both import it. Every entry maps to a BOM sensor:
+and the robot node both import it. Every entry is something the robot knows (a BOM sensor or its own command):
 1. `obs[0..6]`: MPU6050 projected gravity (3), gyro (3), vertical acceleration impact (1)
 2. `obs[7..30]`: 12 leg servo pot position errors (12) and joint velocities (12)
-3. `obs[31..34]`: shoulder pitch and elbow positions, both arms (4)
+3. `obs[31..34]`: shoulder pitch and elbow targets sent, both arms (4; the arm servos have no pot wired)
 4. `obs[35..46]`: previous leg action (12)
 5. `obs[47..51]`: velocity command $(v_x, v_y, \omega_z)$ (3), gait clock $[\sin, \cos]$ (2)
 6. `obs[52..55]`: 4 foot FSR402 forces (heel, toe per foot)
 7. `obs[56]`: VL53L0X ToF distance
 8. `obs[57..59]`: camera target detected, angle, distance
-9. `obs[60..63]`: INA226 bus voltage and total current (2), NTC hip-roll servo temperatures (2)
+9. `obs[60..63]`: reserved, read 0 (INA226 and NTC models unverified; the critic gets them)
 
 ### Sensor Mounting:
 - **IMU: MPU6050, 6-axis (accelerometer + gyro), no magnetometer.** It sits on the torso (`imu_link`, today on

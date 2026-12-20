@@ -537,3 +537,16 @@ Template:
   also lifts the base 5 mm (to revisit).
 - **Files:** `sim_realism.py`, `yuhou_rl_config.py`, `yuhou_rl_randomize.py`, `yuhou_rl_env.py`,
   `train_yuhou_ppo.py` (`--terrain-roughness` removed), tests
+
+## 2026-12-20 — O1: the actor sees only what the robot knows
+- **Chose:** obs 31-34 are the arm targets the policy sent, in training and in `yuhou_rl_node` (it keeps its last
+  targets); obs 60-63 are reserved and read 0; the critic's privileged tail gains the modelled bus voltage, load
+  current and hip-roll temperatures (`io.power_vec`, `PRIV_DIM` 16). The ONNX input stays 64 wide.
+- **Why:** The arm servos have no pot wired (the mux carries 12 leg pots and 4 FSRs; the firmware `State` frame has
+  12 `q_meas`), so the arm angle was a channel the robot cannot read. The node built 60-63 from `/joint_states`
+  effort, which hobby servos do not report; the twin has no voltage -> torque link, so the actor could learn nothing
+  useful from them, only a sim-to-real gap.
+- **Dropped:** moving the channels out of the actor (60-dim input): same effect for ~5x the diff, and every
+  ONNX and the node layout change; reading the real INA226 / NTC now: models unverified until the P0 bench.
+- **Files:** `yuhou_policy_io.py`, `yuhou_rl_env.py`, `yuhou_rl_node.py`, tests, `CLAUDE.md`, `software/ai/README.md`,
+  `.claude/agents/rl-control.md`

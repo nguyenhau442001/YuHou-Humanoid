@@ -22,7 +22,7 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > randomization ranges) live in `yuhou_rl_config.py`.
 >
 > Training and the node share one definition of what the policy sees and does (`yuhou_policy_io.py`; a test
-> checks they match step for step). The INA226 and NTC inputs come from servo torque, FSR and ToF from MuJoCo
+> checks they match step for step). The arm inputs are the arm targets sent, obs 60-63 read 0, FSR and ToF from MuJoCo
 > contacts and rays, and commands are in units of the reference gait's speed (about 9 mm/s). To retrain:
 >
 > Training runs the envs in worker processes (`--workers`, default 8) and writes `runs/<tag>/ckpt_latest.pt`,
@@ -167,15 +167,14 @@ flowchart LR
     I2["<b>MPU6050 Impact:</b> Heel-Strike az Shock (1)"]
     I3["<b>12 Leg Joint Errors:</b> Δq (12)"]
     I4["<b>12 Leg Joint Velocities:</b> dq (12)"]
-    I5["<b>4 Arm Joint Positions:</b> Swing Balance (4)"]
+    I5["<b>4 Arm Joint Targets sent:</b> Swing Balance (4)"]
     I6["<b>Action History:</b> a_{t-1} Memory (12)"]
     I7["<b>ROS 2 Nav2:</b> /cmd_vel [vx, vy, wz] (3)"]
     I8["<b>Gait Clock:</b> [sin(φ), cos(φ)] (2)"]
     I9["<b>Foot Contacts:</b> 4× FSR402 + LMV358 (4)"]
     I10["<b>Laser Distance:</b> VL53L0X ToF (1)"]
     I11["<b>Camera Tracking:</b> Target + Angle + Dist (3)"]
-    I12["<b>Power Telemetry:</b> INA226 Voltage & Current (2)"]
-    I13["<b>Thermal Guard:</b> 2× NTC 10k Hip Servos (2)"]
+    I12["<b>Reserved:</b> read 0, INA226 / NTC to the critic (4)"]
   end
 
   subgraph MLP["🧠 Neural Policy Architecture (59,392 Parameters · ~232 KB)"]
@@ -219,7 +218,6 @@ flowchart LR
   style I10 fill:#7c2d12,stroke:#f97316,stroke-width:1.5px,color:#ffffff
   style I11 fill:#0369a1,stroke:#0ea5e9,stroke-width:1.5px,color:#ffffff
   style I12 fill:#713f12,stroke:#eab308,stroke-width:1.5px,color:#ffffff
-  style I13 fill:#7f1d1d,stroke:#ef4444,stroke-width:1.5px,color:#ffffff
 
   style MLP fill:#2e1065,stroke:#a855f7,stroke-width:3px,color:#faf5ff
   style W1 fill:#4c1d95,stroke:#c084fc,stroke-width:2px,color:#ffffff
@@ -261,15 +259,14 @@ $$\mathbf{Y} = \operatorname{Tanh}\Big( \mathbf{W}_{\text{out}} \cdot \operatorn
 | `6` | `imu_accel_z_impact` | 1 | MPU6050 ($a_z$ LPF 25 Hz) | Zero-latency heel-strike impact detection |
 | `7..18` | `l/r_joint_pos_err_[0..5]` | 12 | Joint Potentiometers | 12 Leg position tracking errors ($\mathbf{q} - \mathbf{q}_{\text{nom}}$) |
 | `19..30` | `l/r_joint_vel_[0..5]` | 12 | Numerical Differentiation | 12 Leg joint angular velocities |
-| `31..34` | `l/r_arm_pos_[pitch,elbow]` | 4 | Arm Servos Encoders | Arm posture sensing for counter-yaw momentum |
+| `31..34` | `l/r_[shoulder_pitch,elbow]_cmd` | 4 | Joint targets sent | The arm servos have no pot wired: the targets the policy sent |
 | `35..46` | `prev_action_[0..11]` | 12 | Controller RAM Buffer | Previous leg action history (chatter suppression) |
 | `47..49` | `cmd_vel_[vx,vy,wz]` | 3 | ROS 2 Nav2 (`/cmd_vel`) | High-level velocity locomotion target |
 | `50..51` | `gait_phase_[sin,cos]` | 2 | Internal Phase Oscillator | Normalized cyclic gait clock ($[\sin\phi, \cos\phi]$) |
 | `52..55` | `fsr_[l_heel,l_toe,r_heel,r_toe]` | 4 | FSR402 + LMV358 Op-Amp | Sigmoidal 4-point sole contact force |
 | `56` | `tof_distance_obstacle` | 1 | VL53L0X ToF Laser | Ahead obstacle clearance (kinematic tilt compensated) |
 | `57..59` | `cam_[detected,angle_x,distance]` | 3 | Radxa Zero 3W NPU Camera | Visual target tracking & waypoint bearing |
-| `60..61` | `battery_voltage`, `total_current` | 2 | INA226 $I^2C$ Power Telemetry | Internal resistance ($R_{\text{int}} = 0.08\,\Omega$) sag compensation |
-| `62..63` | `temp_[l,r]_hip_servo` | 2 | NTC 10 kΩ Thermistors | Hip-roll aluminum case thermal overload guard |
+| `60..63` | `reserved_[0..3]` | 4 | — | Read 0; the critic gets the modelled INA226 voltage and current and NTC temperatures |
 
 #### 3. Action Vector & 12 Software Adaptive Controls ($\mathbf{Y} \in \mathbb{R}^{32}$)
 
