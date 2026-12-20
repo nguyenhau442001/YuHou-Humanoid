@@ -84,3 +84,9 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   RMS over episodes. The filtered instantaneous speed put even the reference gait 0.9 V_REF off: the quasi-static
   gait surges and stops within each 2.7 s step. Turns are held to < 0.3 W_REF, the analogue of the owner's 0.3 V_REF.
   "Feet never lift" at command 0 means no sole 5 mm or more above where it stood after the first second (pushes on).
+- 2026-12-20 (T1.2): servo load is |actuator force| / catalogue stall at 1 kHz over whole episodes (spawn drop,
+  pushes, payload included); the worst joint is gated. Chatter is gated on the policy's part of the commands
+  (command - reference gait): deg RMS above 5 Hz < 0.25 deg, half the servo deadband. The reference gait itself
+  carries ~0.25-0.6 deg there (corners between smoothstep segments, the fast knee swing), reported only.
+  Found: under DR the reference gait alone (action 0) already saturates hip yaw (0.216 N.m servo) and the knees
+  ~1-6 % of the time (pushes, payload, torque sag); nominal, it peaks at 0.77 stall. Servo health is a gate risk.

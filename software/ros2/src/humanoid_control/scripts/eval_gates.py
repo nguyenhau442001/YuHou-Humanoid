@@ -16,6 +16,7 @@ from multiprocessing import Pool
 import os
 import sys
 
+import mujoco
 import numpy as np
 
 import yuhou_policy_io as io
@@ -29,6 +30,18 @@ COMMANDS = {   # (vx, vy, wz) in V_REF, V_REF, W_REF
 SCALE = np.array([io.V_REF, io.V_REF, io.W_REF])
 EPISODES, STEPS, SETTLE_S, CHUNK = 100, 500, 1.0, 25
 FALL_MAX, TRACK_MS, TRACK_REF, LIFT_MM = 0.01, 0.1, 0.3, 5.0
+PEAK_MAX, MEAN_MAX, HF_HZ = 0.70, 0.30, 5.0     # servo health: |torque| / stall, peak and mean; chatter above 5 Hz
+HF_MAX = 0.25      # chatter: deg RMS above HF_HZ of the policy's part of a joint command (command - reference
+#                    gait); half the servo deadband (sim_realism). The reference itself carries ~0.25-0.6 deg there
+#                    (corners between its smoothstep segments, the fast knee swing): reported, not gated.
+
+
+def hf_share(targets, dt):
+    """RMS (deg) of the content above HF_HZ, the worst joint (each joint detrended)."""
+    x = np.asarray(targets) - np.linspace(targets[0], targets[-1], len(targets))
+    f = np.fft.rfft(x, axis=0)
+    f[np.fft.rfftfreq(len(x), dt) <= HF_HZ] = 0.0
+    return float(np.degrees(np.sqrt(np.mean(np.fft.irfft(f, len(x), axis=0) ** 2, axis=0))).max())
 
 
 def policy(onnx):
@@ -43,7 +56,9 @@ def policy(onnx):
 
 def episodes(task):
     """Worker: run seeds of one command; return falls, the summed squared error of each episode's mean velocity
-    (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second."""
+    (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second; servo health:
+    per joint the peak and summed |torque| / stall at 1 kHz with the sample count, the 99.9th percentile of the
+    worst joint's load, and the commands' high-frequency share of each episode."""
     onnx, name, seeds, steps = task
     sess, meta = policy(onnx)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=steps,
@@ -51,13 +66,23 @@ def episodes(task):
                      action_scale=meta["action_scale"])
     cmd = np.array(COMMANDS[name]) * SCALE
     falls, err2, n, lift = 0, np.zeros(3), 0, 0.0
+    peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
     for seed in seeds:
         np.random.seed(seed)
-        obs, base, v = env.reset(command=cmd), None, []
+        obs, base, v, targets, resid = env.reset(command=cmd), None, [], [], []
         for t in range(steps):
             act = np.zeros(env.act_dim) if sess is None else \
                 sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]
-            obs, _, term, trunc, _ = env.step(act)
+            env.act(act)
+            for _ in range(env.decimation):
+                env.substep()
+                mujoco.mj_step(env.model, env.data)
+                tau = np.abs(env.data.actuator_force[env.all_act_ids]) / io.STALL_NM
+                peak, load, ms = np.maximum(peak, tau), load + tau, ms + 1
+                worst.append(tau.max())
+            obs, _, term, trunc, _ = env.finish(act)
+            targets.append(env.targets.copy())
+            resid.append(env.targets - env.action_map.ref)
             if (t + 1) * env.control_dt > SETTLE_S:
                 soles = env.data.xpos[env.sole_ids, 2].copy()
                 base = soles if base is None else base
@@ -71,7 +96,8 @@ def episodes(task):
         if v and not term:
             err2 += (np.mean(v, axis=0) - env.command) ** 2
             n += 1
-    return name, falls, err2, n, lift
+        hf.append((hf_share(resid, env.control_dt), hf_share(targets, env.control_dt)))
+    return name, falls, err2, n, lift, peak, load, ms, float(np.percentile(worst, 99.9)), hf
 
 
 def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
@@ -88,6 +114,13 @@ def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
         lin = float(np.hypot(rms[0], rms[1]))
         rows[name] = {"falls": falls, "fall_rate": falls / n_episodes, "track_ms": lin, "track_vref": lin / io.V_REF,
                       "turn_wref": float(rms[2] / io.W_REF), "lift_mm": max(p[4] for p in parts)}
+    servo = {"peak": np.max([o[5] for o in out], axis=0), "mean": sum(o[6] for o in out) / sum(o[7] for o in out),
+             "p999": max(o[8] for o in out), "hf_max": float(np.max([h[0] for o in out for h in o[9]])),
+             "hf_total": float(np.max([h[1] for o in out for h in o[9]]))}
+    joints = io.gait.JOINTS
+    servo = {"peak_max": float(servo["peak"].max()), "peak_joint": joints[int(servo["peak"].argmax())],
+             "mean_max": float(servo["mean"].max()), "mean_joint": joints[int(servo["mean"].argmax())],
+             "p999": servo["p999"], "hf_max": servo["hf_max"], "hf_total": servo["hf_total"]}
     fails = [f"{k}: falls {r['falls']}/{n_episodes}" for k, r in rows.items() if r["fall_rate"] >= FALL_MAX]
     fails += [f"{k}: tracking {r['track_ms']:.4f} m/s = {r['track_vref']:.2f} V_REF" for k, r in rows.items()
               if r["track_ms"] >= TRACK_MS or r["track_vref"] >= TRACK_REF]
@@ -95,8 +128,14 @@ def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
               if COMMANDS[k][2] and r["turn_wref"] >= TRACK_REF]
     if rows["stand"]["lift_mm"] >= LIFT_MM:
         fails.append(f"stand: a sole lifted {rows['stand']['lift_mm']:.1f} mm")
-    return {"policy": onnx, "episodes": n_episodes, "seed": seed, "commands": rows, "pass": not fails,
-            "fails": fails}
+    if servo["peak_max"] >= PEAK_MAX:
+        fails.append(f"servo peak {servo['peak_max']:.2f} stall ({servo['peak_joint']})")
+    if servo["mean_max"] >= MEAN_MAX:
+        fails.append(f"servo mean {servo['mean_max']:.2f} stall ({servo['mean_joint']})")
+    if servo["hf_max"] >= HF_MAX:
+        fails.append(f"command chatter: {servo['hf_max']:.2f} deg RMS above {HF_HZ:g} Hz")
+    return {"policy": onnx, "episodes": n_episodes, "seed": seed, "commands": rows, "servo": servo,
+            "pass": not fails, "fails": fails}
 
 
 def main():
@@ -112,6 +151,10 @@ def main():
     for k, r in res["commands"].items():
         print(f"{k:<10} {r['falls']:>7} {r['track_ms']:>8.4f} {r['track_vref']:>6.2f} {r['turn_wref']:>6.2f} "
               f"{r['lift_mm']:>8.1f}")
+    sv = res["servo"]
+    print(f"servo: peak {sv['peak_max']:.2f} ({sv['peak_joint']}), p99.9 {sv['p999']:.2f}, mean {sv['mean_max']:.2f}"
+          f" ({sv['mean_joint']}) of stall; above {HF_HZ:g} Hz: policy part {sv['hf_max']:.3f}, whole command"
+          f" {sv['hf_total']:.3f} deg RMS (worst episode and joint)")
     for f in res["fails"]:
         print("  fail:", f)
     if args.json:
