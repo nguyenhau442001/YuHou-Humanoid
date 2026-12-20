@@ -116,8 +116,8 @@ def test_deadband_and_no_load_speed():
             r.substep(m, d)
             mujoco.mj_step(m, d)
             peak = max(peak, abs(d.qvel[r.dof[k]]))
-        # the arm reaches 0.43 w0 (kv 0.03 + damping 0.02 brake its 0.177 N.m servo), the knee 0.9 w0
-        assert 0.3 * r.w0[k] < peak <= 1.05 * r.w0[k], j
+        # knee 0.89, elbow 0.86 w0 (0.43 with the flat kv 0.03 + damping 0.02, before both scaled with stall)
+        assert 0.7 * r.w0[k] < peak <= 1.05 * r.w0[k], j
 
 
 @needs_mujoco

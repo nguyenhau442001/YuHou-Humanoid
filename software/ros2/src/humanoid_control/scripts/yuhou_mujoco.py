@@ -2,7 +2,8 @@
 
 The robot is yuhou_cad.urdf, generated from the CAD by hardware/mechanical/gen_urdf.py: cad_mjcf() builds it.
 build_mjcf() turns any such URDF into a MuJoCo model:
-  * the same links, joints, limits, damping and inertials; the link boxes collide (group 0)
+  * the same links, joints, limits and inertials; the link boxes collide (group 0)
+  * joint damping and servo kv scale with the stall torque (DAMP_PER_NM, KV_PER_NM), not the URDF's flat 0.02
   * a free base, a floor (group 2), 1 ms steps
   * one position servo per joint: torque = kp (target - q) - kv dq, clipped to the URDF effort limit (stall torque)
   * armature for the servo gearbox, which also keeps the tiny link inertias stable
@@ -32,7 +33,10 @@ LEG_LINKS = ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_pitch", "ankle_r
 
 # servo model; stall torques (DS3218 / DS3225 legs, MG90S / SG90 elsewhere) come from the URDF effort limits
 KP = 0.0                 # N m / rad for every joint; 0: per joint, gait.SERVO_KP (the gait's sag feed-forward)
-KV = 0.03                # N m s / rad
+KV = 0.0                 # N m s / rad for every joint; 0: per joint, KV_PER_NM x stall
+# a flat kv 0.03 + damping 0.02 held a 0.177 N.m arm servo to 0.43 of its no-load speed; per N.m of stall, set so
+# the 1.961 N.m leg servos keep those values
+KV_PER_NM, DAMP_PER_NM = 0.03 / 1.961, 0.02 / 1.961
 ARMATURE = 2e-5          # kg m^2 reflected rotor inertia
 TIMESTEP = 0.001
 
@@ -95,11 +99,12 @@ def build_mjcf(urdf_text, resolve_mesh, kp=KP, kv=KV, armature=ARMATURE, timeste
     for name in JOINTS:
         spec.joint(name).armature = armature
         f = effort[name]
+        spec.joint(name).damping = [DAMP_PER_NM * f, 0.0, 0.0]
         k = kp or gait.SERVO_KP[name]
         lo, hi = spec.joint(name).range
         spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT,
                           gaintype=mujoco.mjtGain.mjGAIN_FIXED, gainprm=[k] + [0] * 9,
-                          biastype=mujoco.mjtBias.mjBIAS_AFFINE, biasprm=[0, -k, -kv] + [0] * 7,
+                          biastype=mujoco.mjtBias.mjBIAS_AFFINE, biasprm=[0, -k, -(kv or KV_PER_NM * f)] + [0] * 7,
                           ctrllimited=True, ctrlrange=[lo, hi], forcelimited=True, forcerange=[-f, f])
 
     spec.body("imu_link").add_site(name="imu")

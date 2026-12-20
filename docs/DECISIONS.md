@@ -620,3 +620,13 @@ Template:
 - **Next:** R6 step 2, A/B of the action scale 0.08 vs 0.057 rad (stall / kp, the same for every joint since kp
   scales with stall), two campaigns from one tag on this model.
 - **Files:** `sim_realism.py`, `test/test_sim_realism.py`
+
+## 2026-12-20 — Servo kv and joint damping scale with the stall torque
+- **Chose:** `yuhou_mujoco` sets kv = 0.0153 and joint damping = 0.0102 N.m.s/rad per N.m of stall (KV_PER_NM,
+  DAMP_PER_NM), overriding the URDF's flat damping 0.02. The 1.961 N.m leg servos keep kv 0.03 / damping 0.02.
+- **Why:** kv 0.03 + damping 0.02 on every joint held the 0.177 N.m arm servos to 0.43 of their no-load speed (the
+  knee reaches 0.89); a servo's friction and back-EMF braking scale with its size. Now the elbow reaches 0.86.
+- **Dropped:** changing `gen_urdf.py` (the URDF damping feeds the CAD pipeline and Pinocchio; the servo model lives
+  in the MuJoCo builder, like kp).
+- **Files:** `yuhou_mujoco.py`, `test/test_sim_realism.py`, `sim/mujoco/yuhou.xml` (regenerated; the committed copy
+  was already stale against this MuJoCo's writer)
