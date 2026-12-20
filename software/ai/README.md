@@ -41,6 +41,7 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > `train_campaign.py --tag <tag> --name <run> -- <trainer args>` trains nonstop from a worktree at the tag, scores
 > every 500 iterations with these ten criteria (`runs/<run>/campaign/generations.jsonl`, `best.onnx`) and stops
 > with `diagnosis.md` when the mean stalls (+2 in 6 generations), a criterion drops 10 for two, or PPO misbehaves.
+> `mjpython .../yuhou_watch.py <run>` shows 16 robots walking that run's newest policy live (reloaded on each save).
 > By default (`--gpu-learner`, off with `--cpu`) the CPU and the GPU work together: the workers simulate the next
 > rollout on the CPU while the PPO update runs on MPS (decoupled PPO for the one-update-old batch; ~12 % more
 > steps/s on the M4).
