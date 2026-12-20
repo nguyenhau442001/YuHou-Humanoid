@@ -115,6 +115,7 @@ def main():
     ap.add_argument("--patience", type=int, default=6)
     ap.add_argument("--min-gain", type=float, default=2.0)
     ap.add_argument("--drop", type=float, default=10.0)
+    ap.add_argument("--generations", type=int, default=0, help="> 0: stop after this many (an A/B at equal budget)")
     ap.add_argument("--teacher", help="ONNX to distill from first (runs/... path)")
     ap.add_argument("--distill-iters", type=int, default=300)
     ap.add_argument("train_args", nargs=argparse.REMAINDER, help="-- then train_yuhou_ppo.py arguments")
@@ -175,6 +176,8 @@ def watch(proc, wt, run, gens, args):
         print(f"[campaign] gen {g['gen']} iter {nxt}: composite {g['composite']} "
               f"(best {max(x['composite'] for x in gens)}) dr {g['dr']:.2f} clip {g['clip']:.2f}", flush=True)
         reason = verdict(gens, args.patience, args.min_gain, args.drop)
+        if reason is None and len(gens) == args.generations:
+            reason = f"done: {args.generations} generations"
         nxt += args.gen_iters
     return reason
 
