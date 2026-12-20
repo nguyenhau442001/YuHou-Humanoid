@@ -44,6 +44,7 @@ install(PROGRAMS
   scripts/benchmark_yuhou_sim.py
   scripts/model_registry.py
   scripts/eval_yuhou_policy.py
+  scripts/train_campaign.py
   scripts/yuhou_visualizer.py
   DESTINATION lib/${PROJECT_NAME}
 )

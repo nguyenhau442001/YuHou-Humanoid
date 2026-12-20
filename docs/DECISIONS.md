@@ -580,3 +580,16 @@ Template:
   README.md themselves, and scored the retired twin. A campaign trainer that stops and reports when progress stalls
   replaces them; `eval_yuhou_policy.py` (ten criteria) is the yardstick. Git keeps the history.
 - **Files:** the above, `humanoid_control/CMakeLists.txt`, `software/ai/README.md`
+
+## 2026-12-20 — Training campaign: train nonstop, stop and report when it stalls
+- **Chose:** `train_campaign.py` runs one PPO run (optional distill stage first) from a worktree at a tag and scores
+  `policy_latest.onnx` every 500 iterations with the ten-criterion eval of the same tag. It stops the trainer and
+  writes `diagnosis.md` (every generation, first / best / last per criterion, where to look first) when the mean
+  has not gained 2 points in 6 generations, a criterion is 10 under its best twice running, the action std falls
+  under 0.05, the clip fraction averages over 0.3 for a generation, or the trainer dies.
+- **Why:** Long runs that no longer improve waste days; the owner asked for a stop and a look at what is missing
+  or wrong, not more training.
+- **Dropped:** tuning settings automatically after a stall (the evolution trainer did it by fixed rules and hid
+  the cause); the diagnosis is for a person to read.
+- **Files:** `train_campaign.py`, `test/test_train_campaign.py`, `humanoid_control/CMakeLists.txt`,
+  `software/ai/README.md`
