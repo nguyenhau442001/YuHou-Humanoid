@@ -61,7 +61,8 @@ def policy(onnx):
 
 def episodes(task):
     """Worker: run seeds of one command; return falls, the summed squared error of each episode's mean velocity
-    (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second; servo health:
+    (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second of an episode that
+    did not fall; servo health:
     per joint the peak and summed |torque| / stall at 1 kHz with the sample count, the 99.9th percentile of the
     worst joint's load, and the commands' high-frequency share of each episode."""
     onnx, name, seeds, steps, stress = task
@@ -75,7 +76,7 @@ def episodes(task):
     peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
     for seed in seeds:
         np.random.seed(seed)
-        obs, base, v, targets, resid = env.reset(command=cmd), None, [], [], []
+        obs, base, v, targets, resid, up = env.reset(command=cmd), None, [], [], [], 0.0
         for t in range(steps):
             act = np.zeros(env.act_dim) if sess is None else \
                 sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]
@@ -92,16 +93,17 @@ def episodes(task):
             if (t + 1) * env.control_dt > SETTLE_S:
                 soles = env.data.xpos[env.sole_ids, 2].copy()
                 base = soles if base is None else base
-                lift = max(lift, 1000.0 * float(np.max(soles - base)))
+                up = max(up, 1000.0 * float(np.max(soles - base)))
                 R = env.data.xmat[env.base_id].reshape(3, 3)
                 v.append(np.append((R.T @ env.data.qvel[env.va:env.va + 3])[:2],
                                    (R.T @ env.data.qvel[env.va + 3:env.va + 6])[2]))
             if term or trunc:
                 falls += int(term)
                 break
-        if v and not term:
+        if v and not term:                                       # a fall counts once, as a fall
             err2 += (np.mean(v, axis=0) - env.command) ** 2
             n += 1
+            lift = max(lift, up)
         hf.append((hf_share(resid, env.control_dt), hf_share(targets, env.control_dt)))
     return name, falls, err2, n, lift, peak, load, ms, float(np.percentile(worst, 99.9)), hf
 
