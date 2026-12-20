@@ -1,0 +1,82 @@
+# YuHou sim-to-real readiness: roadmap (gates 1-3, simulation only)
+
+Goal set by the owner on 2026-12-20. Done means every gate below passes on one policy, measured by the fixed
+evaluation (never by training reward). Runs and their results go in [RUNS.md](RUNS.md).
+
+## Gates
+
+| Gate | Test | Pass |
+|---|---|---|
+| 1 Fixed eval | DR level 1 (training ranges), pushes as in training, fixed seeds; 100 episodes for each command of a fixed set | falls < 1 %, velocity tracking error < 0.1 m/s and < 0.3 V_REF, command 0: feet never lift |
+| 2 Stress | friction, mass, CoM, latency and push ranges 1.5x the training ranges; also at 1.0x and 1.25x | falls < 10 % at 1.5x, and falls grow smoothly across 1.0 / 1.25 / 1.5x (no cliff) |
+| 3 Sim2sim | the ONNX through `yuhou_rl_node` at 50 Hz wall clock with real latency, MuJoCo on the other side; both without ROS (the node's core) and with ROS 2 (the real node and bridge, Docker) | gate 1 behaviour, fall rate within 2 points of gate 1, in both |
+| Servo health | every gate-1 episode | peak torque < 70 % of stall, mean < 30 %, no high-frequency command chatter |
+| Deploy | node in sim | FSM Passive -> FixStand -> Policy, emergency stop |
+
+Notes on the gates (the thresholds are not lowered; anything stricter is reported next to them):
+- The reference gait walks at V_REF = 0.021 m/s (top command 1.5 V_REF = 0.031 m/s), so the 0.1 m/s tracking
+  threshold alone is met by a robot that stands still; the owner added < 0.3 V_REF (0.006 m/s) on 2026-12-20.
+- With 100 episodes a command, 0 falls bounds the true rate under about 3 % (95 %); the report gives counts.
+- "Peak torque" is the maximum over the episodes; the 99.9th percentile is reported next to it (impacts spike).
+- Chatter: share of the joint-command power above 5 Hz (the gait lives under 1 Hz); threshold set in M1 from the
+  reference gait itself.
+
+## Milestones
+
+Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, on main.
+
+### M0 Close the open work (no new behaviour)
+- T0.1 `--action-scale` plumbed into env, ONNX metadata, eval and watch; `--generations` cap for the campaign
+  (written, tested, not committed).
+- T0.2 Stop `s6_f2` (trained on the servo model before the deadband and kv changes; its results stay in RUNS.md).
+- T0.3 This roadmap and RUNS.md, with every run so far.
+
+### M1 The yardstick: gate evaluation
+- T1.1 `eval_gates.py` gate 1: the fixed command set (stand; forward 0.5 / 1 / 1.5 V_REF; back 1 V_REF; sidestep
+  left / right; turn left / right; walk + turn) x 100 episodes, worker processes, fixed seeds; falls, tracking
+  (m/s and V_REF), sole lift at command 0.
+- T1.2 Servo health in the same rollouts: peak, p99.9 and mean |torque| / stall per joint; command chatter.
+- T1.3 Randomization beyond level 1 (`dr_level` up to 1.5 widens friction, mass, CoM, latency and push ranges,
+  clipped to physical values); gate 2 sweep 1.0 / 1.25 / 1.5. Checked: every range already scales linearly about
+  nominal with the level (`toward`, `Realism.randomize`, push force), so 1.5 extrapolates; floor friction needs a
+  clip (1 + (0.2 - 1) x 1.5 < 0), and the probabilities (hurdle, slope, payload) stay at level 1, since gate 2
+  names only friction, mass, CoM, latency and pushes.
+- T1.4 Baselines in RUNS.md: s3_omni, s4_mlp512 @3000, s6_f2 gen 0, the zero-action reference gait.
+- Boundary: report, approval for M2.
+
+### M2 Observation noise audit (rule: every actor channel has a noise model, or it moves to the critic)
+- T2.1 `docs/rl/obs_noise.md`: the 64 channels, their sensor, noise model, and the test that covers it.
+- T2.2 A test that perturbs the realism off/on and checks every non-command actor channel changes (catches a
+  channel without a model).
+- T2.3 Close the gaps found. Known: obs 58 (camera angle) is always 0, obs 57 / 59 derive from the ToF
+  (noisy already, deterministic proxy); command, clock and previous action are exact by nature (no noise needed).
+- Boundary: report, approval for M3.
+
+### M3 Train to gates 1 and 2
+- T3.1 R6 A/B: action scale 0.08 vs 0.057, two campaigns x 6 generations, no distillation (the teacher learned at
+  0.08), same tag (~2 h CPU).
+- T3.2 Campaign with the winner until it stalls; read `diagnosis.md`, change one group of things at a time
+  (reward weights, randomization, curriculum), each a tagged run. Expected first gap: falls (today 13-19 % under
+  random commands at DR 1, the eval scenarios fall 50 % on pushes and slopes).
+- T3.3 Servo health fixes if gate shows them (action-rate / torque penalties, from the reward groups).
+- Any run or series over 6 h CPU: ask first. Big behaviour changes (reference gait, network, dropping a sensor):
+  ask first.
+- Boundary: report, approval for M4.
+
+### M4 Deploy path: FSM and sim2sim (can start while M3 trains; it uses little CPU)
+- T4.1 ROS-free `RobotFSM`: Passive (servos limp / hold) -> FixStand (2 s blend to the stand pose) -> Policy;
+  emergency stop from any state to Passive; refuses Policy before FixStand settles; unit tests.
+- T4.2 `yuhou_rl_node` runs the FSM (service or topic for the state, e-stop topic).
+- T4.3 Sim2sim without ROS: MuJoCo in one process at real time, `PolicyRunner` + FSM in another at 50 Hz wall
+  clock, messages over a socket with the measured latency; logs timing jitter; a pytest runs it short.
+- T4.4 Sim2sim with ROS 2: a Docker ROS 2 Jazzy image (no ROS on this Mac) runs `yuhou_mujoco_bridge` and
+  `yuhou_rl_node` with the FSM; a launch test (skipped where ROS is absent) runs it short.
+- T4.5 Gate 3: the gate-1 command set through both, compared with gate 1.
+- Boundary: report.
+
+### M5 Final check
+- T5.1 All gates on the final policy, one tag; servo health table; RUNS.md and DECISIONS.md updated.
+
+## Decisions taken without asking (with reasons)
+- 2026-12-20: gate 1 includes the training pushes (every 5-6 s): a policy that only walks undisturbed is not ready.
+- 2026-12-20: the A/B runs train from scratch: distilling a 0.08-scale teacher would favour A.
