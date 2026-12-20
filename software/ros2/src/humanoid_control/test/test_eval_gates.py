@@ -26,3 +26,27 @@ def test_chatter_share_separates_a_smooth_command_from_a_jittery_one():
     smooth = 0.3 * np.sin(2 * np.pi * 0.5 * t)[:, None] * np.ones((1, 3))   # a gait-sized joint swing
     jitter = smooth + np.radians(1.0) * np.sign(np.sin(2 * np.pi * 12 * t))[:, None]     # 1 deg at 12 Hz
     assert g.hf_share(smooth, 0.02) < 0.05 < g.HF_MAX < g.hf_share(jitter, 0.02)
+
+
+def test_stress_widens_friction_mass_latency_and_pushes():
+    """Gate 2: stress 1.5 spreads the friction, link-mass and latency draws and the push force ~1.5x (friction clipped
+    above 0); stress 1 leaves the training draws untouched."""
+    import numpy as np
+    import yuhou_rl_env as E
+
+    def draws(stress, n=60):
+        env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06)
+        env.stress, out = stress, []
+        np.random.seed(0)
+        for _ in range(n):
+            env.reset(command=[0, 0, 0])
+            env.push_at = 0
+            env._disturb()
+            # body 3 is l_hip_roll_link: the base's mass is the payload draw's
+            out.append((env.model.geom_friction[env.floor_geom_id, 0], env.model.body_mass[3], env.real.latency,
+                        np.linalg.norm(env.perturb_force)))
+        return np.array(out)
+    one, wide = draws(1.0), draws(1.5)
+    spread = lambda a: np.ptp(a, axis=0)                                # noqa: E731
+    assert np.all(spread(wide)[1:] > 1.3 * spread(one)[1:])           # link mass, latency, push force
+    assert spread(wide)[0] > 1.2 * spread(one)[0] and wide[:, 0].min() >= 0.05     # friction, clipped at 0.05

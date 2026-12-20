@@ -90,3 +90,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   carries ~0.25-0.6 deg there (corners between smoothstep segments, the fast knee swing), reported only.
   Found: under DR the reference gait alone (action 0) already saturates hip yaw (0.216 N.m servo) and the knees
   ~1-6 % of the time (pushes, payload, torque sag); nominal, it peaks at 0.77 stall. Servo health is a gate risk.
+- 2026-12-20 (T1.3): gate 2 is `env.stress` (default 1, training unchanged): floor friction spread about nominal
+  x stress, clipped at 0.05; link mass and CoM offsets x stress; latency spread about its 20 ms mean x stress
+  (5-35 ms at 1.5); push force x stress. Payload, slope, hurdle and spawn-drop odds stay at level 1. No cliff
+  means the 1.25x -> 1.5x rise in falls is at most max(2 x the 1x -> 1.25x rise, 3 points).

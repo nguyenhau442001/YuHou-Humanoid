@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Randomization (block 5 of the RL pipeline): per episode, floor friction and slope, drop and tilt at spawn, payload,
 torque sag, obstacles and sim_realism's servo and sensor draws; per step, a push every 5-6 s and hurdles.
-Every range is pulled toward nominal by the curriculum level dr_level (0 nominal, 1 full).
+Every range is pulled toward nominal by the curriculum level dr_level (0 nominal, 1 full). stress (default 1)
+widens floor friction, link mass, CoM, latency and push ranges further, for the gate-2 stress test (eval_gates).
 A mixin of yuhou_rl_env.YuHouEnv."""
 import numpy as np
 
@@ -36,13 +37,15 @@ class Randomize:
     def _randomize_episode(self, height_offset, tilt_angle):
         """The episode's draws at reset; returns the (possibly drawn) spawn drop and tilt."""
         if self.real:
-            self.real.randomize(self.model, self.domain_rand, self.dr_level)
+            self.real.randomize(self.model, self.domain_rand, self.dr_level, self.stress)
 
         # Domain randomization: randomize friction, drop height, and tilt impact
         L = self.dr_level
         if self.domain_rand:
             if not self.shared:          # floor and gravity are the scene's: YuHouScene draws them
-                self.set_friction(self.toward(*R["friction"], self.default_friction))
+                mu = self.default_friction + (self.toward(*R["friction"], self.default_friction)
+                                              - self.default_friction) * self.stress
+                self.set_friction(max(0.05, mu))
             if height_offset == 0.0 and tilt_angle is None and np.random.rand() < R["drop_prob"]:
                 height_offset = np.random.uniform(*R["drop_m"]) * L
                 rand_pitch = np.random.uniform(-R["drop_tilt_rad"], R["drop_tilt_rad"]) * L
@@ -83,7 +86,7 @@ class Randomize:
         # Random kick disturbance during training
         if self.domain_rand and self.perturb_prob > 0.0 and self.step_count >= self.push_at:
             angle = np.random.uniform(0, 2 * np.pi)
-            mag = np.random.uniform(*R["push_n"]) * self.dr_level
+            mag = np.random.uniform(*R["push_n"]) * self.dr_level * self.stress
             self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
             self.perturb_steps_left = np.random.randint(*R["push_steps"])
             self.push_at = self.step_count + self.push_interval()

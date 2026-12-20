@@ -84,9 +84,10 @@ class Realism:
         self.kp = model.actuator_gainprm[self.act, 0].copy()
         self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
 
-    def randomize(self, model, on=True, level=1.0):
+    def randomize(self, model, on=True, level=1.0, stress=1.0):
         """New physics for an episode (on=False: the nominal model; level in [0, 1] shrinks every range toward
-        nominal, for a curriculum). Call before the environment's own changes."""
+        nominal, for a curriculum; stress > 1 widens mass, CoM and latency further, for a stress test). Call before
+        the environment's own changes."""
         r, n = self.rng, len(self.dof)
         for k, v in self.nominal.items():
             idx = self.body if k.startswith("body_") else self.dof
@@ -98,16 +99,16 @@ class Realism:
 
             def u(key, n=None):      # factor drawn in RAND[key], pulled toward 1 by the level
                 return 1.0 + (r.uniform(*RAND[key], n) - 1.0) * L
-            s = u("mass", len(b))
+            s = 1.0 + (u("mass", len(b)) - 1.0) * stress
             model.body_mass[b] *= s
             model.body_inertia[b] *= s[:, None]
-            model.body_ipos[b] += r.uniform(-RAND["com"], RAND["com"], (len(b), 3)) * L
+            model.body_ipos[b] += r.uniform(-RAND["com"], RAND["com"], (len(b), 3)) * L * stress
             kp *= u("kp", n)
             model.dof_frictionloss[self.dof] *= u("friction", n)
             model.dof_damping[self.dof] *= u("damping", n)
             self.backlash = BACKLASH * u("backlash")
             self.deadband = DEADBAND * u("deadband")
-            self.latency += (r.uniform(*LATENCY) - self.latency) * L
+            self.latency += (r.uniform(*LATENCY) - self.latency) * L * stress
         model.actuator_gainprm[self.act, 0] = kp
         model.actuator_biasprm[self.act, 1] = -kp
 

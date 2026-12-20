@@ -119,6 +119,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.domain_rand = domain_rand
         self.dr_level = 1.0       # curriculum: 0 = nominal robot and floor, 1 = the full randomization below
         self.cmd_level = 1.0      # command curriculum: 1 = the full speed range (sample_command)
+        self.stress = 1.0         # > 1: wider friction, mass, CoM, latency and pushes (gate-2 stress test)
         self.perturb_prob = perturb_prob
         self.use_residual = use_residual
         self.use_perception = bool(use_perception)

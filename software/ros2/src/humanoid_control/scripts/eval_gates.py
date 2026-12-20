@@ -9,6 +9,10 @@ gait surges and stops within each 2.7 s step, so its instantaneous speed swings 
 
     python3 eval_gates.py runs/s6_f2/policy_latest.onnx            # or "zero": the reference gait, action 0
     python3 eval_gates.py zero --episodes 20 --json out.json
+    python3 eval_gates.py runs/s6_f2/policy_latest.onnx --gate 2      # the stress sweep
+
+Gate 2: the gate-1 episodes with friction, link mass, CoM, latency and push ranges widened STRESS-fold. Pass: falls
+< 10 % at 1.5x, and no cliff: the rise from 1.25x to 1.5x is at most max(2 x the rise from 1x to 1.25x, 3 points).
 """
 import argparse
 import json
@@ -30,6 +34,7 @@ COMMANDS = {   # (vx, vy, wz) in V_REF, V_REF, W_REF
 SCALE = np.array([io.V_REF, io.V_REF, io.W_REF])
 EPISODES, STEPS, SETTLE_S, CHUNK = 100, 500, 1.0, 25
 FALL_MAX, TRACK_MS, TRACK_REF, LIFT_MM = 0.01, 0.1, 0.3, 5.0
+STRESS, STRESS_FALL_MAX, CLIFF_PTS = (1.0, 1.25, 1.5), 0.10, 3.0
 PEAK_MAX, MEAN_MAX, HF_HZ = 0.70, 0.30, 5.0     # servo health: |torque| / stall, peak and mean; chatter above 5 Hz
 HF_MAX = 0.25      # chatter: deg RMS above HF_HZ of the policy's part of a joint command (command - reference
 #                    gait); half the servo deadband (sim_realism). The reference itself carries ~0.25-0.6 deg there
@@ -59,11 +64,12 @@ def episodes(task):
     (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second; servo health:
     per joint the peak and summed |torque| / stall at 1 kHz with the sample count, the 99.9th percentile of the
     worst joint's load, and the commands' high-frequency share of each episode."""
-    onnx, name, seeds, steps = task
+    onnx, name, seeds, steps, stress = task
     sess, meta = policy(onnx)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=steps,
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
                      action_scale=meta["action_scale"])
+    env.stress = stress
     cmd = np.array(COMMANDS[name]) * SCALE
     falls, err2, n, lift = 0, np.zeros(3), 0, 0.0
     peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
@@ -100,9 +106,9 @@ def episodes(task):
     return name, falls, err2, n, lift, peak, load, ms, float(np.percentile(worst, 99.9)), hf
 
 
-def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
+def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0, stress=1.0):
     """Per command: fall rate, tracking RMS (m/s and V_REF; turns rad/s and W_REF), sole lift; and the verdict."""
-    tasks = [(onnx, name, list(range(seed + s, seed + min(s + CHUNK, n_episodes))), steps)
+    tasks = [(onnx, name, list(range(seed + s, seed + min(s + CHUNK, n_episodes))), steps, stress)
              for name in COMMANDS for s in range(0, n_episodes, CHUNK)]
     with Pool(workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
         out = pool.map(episodes, tasks)
@@ -135,16 +141,38 @@ def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
     if servo["hf_max"] >= HF_MAX:
         fails.append(f"command chatter: {servo['hf_max']:.2f} deg RMS above {HF_HZ:g} Hz")
     return {"policy": onnx, "episodes": n_episodes, "seed": seed, "commands": rows, "servo": servo,
+            "fall_rate": sum(r["falls"] for r in rows.values()) / (n_episodes * len(rows)),
             "pass": not fails, "fails": fails}
+
+
+def gate2(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0):
+    """Fall rate over every command at each STRESS level; pass: < STRESS_FALL_MAX at the widest, no cliff."""
+    falls = [gate1(onnx, n_episodes, steps, workers, seed, k)["fall_rate"] for k in STRESS]
+    rise = [100 * (b - a) for a, b in zip(falls, falls[1:])]
+    fails = [f"falls {100 * falls[-1]:.1f} % at {STRESS[-1]}x"] if falls[-1] >= STRESS_FALL_MAX else []
+    if rise[-1] > max(2 * rise[-2], CLIFF_PTS):
+        fails.append(f"cliff: +{rise[-1]:.1f} points from {STRESS[-2]}x to {STRESS[-1]}x after +{rise[-2]:.1f}")
+    return {"policy": onnx, "stress": list(STRESS), "fall_rate": falls, "pass": not fails, "fails": fails}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("policy", help='an .onnx file, or "zero" (the reference gait, action 0)')
+    ap.add_argument("--gate", type=int, default=1, choices=(1, 2))
     ap.add_argument("--episodes", type=int, default=EPISODES)
     ap.add_argument("--workers", type=int, default=0)
     ap.add_argument("--json", help="also write the result here")
     args = ap.parse_args()
+    if args.gate == 2:
+        res = gate2(args.policy, args.episodes, workers=args.workers or None)
+        print(f"gate 2 {args.policy}: {'PASS' if res['pass'] else 'FAIL'}")
+        for k, f in zip(res["stress"], res["fall_rate"]):
+            print(f"  stress {k:.2f}x: falls {100 * f:.1f} %")
+        for f in res["fails"]:
+            print("  fail:", f)
+        if args.json:
+            json.dump(res, open(args.json, "w"), indent=1)
+        sys.exit(0 if res["pass"] else 1)
     res = gate1(args.policy, args.episodes, workers=args.workers or None)
     print(f"gate 1 {args.policy}: {'PASS' if res['pass'] else 'FAIL'}")
     print(f"{'command':<10} {'falls':>7} {'m/s':>8} {'V_REF':>6} {'W_REF':>6} {'lift mm':>8}")
