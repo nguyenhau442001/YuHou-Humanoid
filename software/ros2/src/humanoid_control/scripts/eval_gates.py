@@ -2,7 +2,8 @@
 """Gate evaluation of the sim-to-real roadmap (docs/rl/ROADMAP.md), on the current code.
 
 Gate 1: each command of COMMANDS, EPISODES episodes of 10 s at randomization level 1 with the training pushes
-(every 5-6 s), fixed seeds. Pass: falls < 1 %, tracking error < 0.1 m/s and < 0.3 V_REF (turns: < 0.3 W_REF), and
+(every 5-6 s), fixed seeds; each episode starts standing on the floor (no spawn drop: the robot starts from
+FixStand, as in gate 3). Pass: falls < 1 %, tracking error < 0.1 m/s and < 0.3 V_REF (turns: < 0.3 W_REF), and
 at command 0 no sole rises more than LIFT_MM above where it stood after the first second. Tracking compares the
 episode's mean body-frame velocity (after the first second) with the command, RMS over episodes: the quasi-static
 gait surges and stops within each 2.7 s step, so its instantaneous speed swings ~V_REF around any command.
@@ -76,7 +77,7 @@ def episodes(task):
     peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
     for seed in seeds:
         np.random.seed(seed)
-        obs, base, v, targets, resid, up = env.reset(command=cmd), None, [], [], [], 0.0
+        obs, base, v, targets, resid, up = env.reset(command=cmd, tilt_angle=(0.0, 0.0)), None, [], [], [], 0.0
         for t in range(steps):
             act = np.zeros(env.act_dim) if sess is None else \
                 sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]

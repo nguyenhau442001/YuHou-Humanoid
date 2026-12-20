@@ -105,3 +105,8 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   on arrival) with the FSM + PolicyRunner on a 50 Hz wall-clock timer. An episode is FixStand, then 10 s of policy.
   First run (reference gait, 10 episodes, CPU shared with an eval): period 20.0 ms mean, 25 ms p99, 73 ms max;
   sensor-to-command latency 8 ms mean; no falls.
+- 2026-12-20 (T1.4): gate episodes start standing on the floor, without the training spawn drop (1-6 cm, tilt up
+  to 11 deg, 45 % of episodes). Measured on the reference gait: with the drop, 2 of 30 episodes fell at ~1 s
+  whatever the command or pushes; standing, none did without pushes and 0-2 of 30 did with them, each ~1 s after
+  a 4-7 N push. The robot starts from FixStand (gate 3 cannot drop it either, and gate 3 is compared with gate 1).
+  Training keeps the drop. The thresholds are unchanged.

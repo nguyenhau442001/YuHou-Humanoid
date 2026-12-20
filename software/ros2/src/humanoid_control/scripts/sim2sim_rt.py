@@ -63,7 +63,7 @@ def sim(conn, meta, jobs, policy_s, out):
     per_ctrl = env.decimation
     for name, seed in jobs:
         np.random.seed(seed)
-        env.reset(command=np.array(G.COMMANDS[name]) * G.SCALE)
+        env.reset(command=np.array(G.COMMANDS[name]) * G.SCALE, tilt_angle=(0.0, 0.0))    # standing, as gate 1
         conn.send(("reset", None))
         while conn.recv() is not None:                                  # drop the last episode's commands
             pass
