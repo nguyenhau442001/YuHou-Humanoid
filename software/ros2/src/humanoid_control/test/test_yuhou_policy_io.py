@@ -133,15 +133,17 @@ def test_right_turn_is_the_left_turn_mirrored():
 
 
 def test_fixed_eval_repeats_and_reports(tmp_path):
-    """eval_yuhou_policy: same seed, same numbers; the three metrics are there and in range."""
+    """eval_yuhou_policy: same seed, same numbers; ten criteria, in range, averaging to the composite."""
     pytest.importorskip("onnxruntime")
     pytest.importorskip("mujoco")
     import eval_yuhou_policy as ev
     path = tiny_policy(tmp_path / "p.onnx", 64, 32, io.policy_meta(residual=True, straight_line=False,
                                                                    perception=True))
-    a, b = (ev.evaluate(path, episodes=2, steps=80) for _ in range(2))
+    a, b = (ev.evaluate(path, episodes=2, steps=120, scenario_episodes=2) for _ in range(2))
     assert a == b
     assert 0.0 <= a["fall_rate"] <= 1.0 and len(a["track_rms"]) == 3 and a["slip_mm_s"] >= 0.0
+    assert tuple(a["scores"]) == ev.CRITERIA and all(0.0 <= v <= 100.0 for v in a["scores"].values())
+    assert a["composite"] == pytest.approx(np.mean(list(a["scores"].values())), abs=0.06)
 
 
 def test_actor_sees_arm_targets_and_no_power_channels():

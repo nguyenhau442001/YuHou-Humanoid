@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Fixed evaluation of trained policies: the yardstick between runs (the training reward is not one, its terms
-change). Every policy gets the same seed, randomization level, pushes and commands: --episodes episodes of the
-training env at --dr, actions = the actor mean. Reports per policy:
-  fall_rate   episodes that ended in a fall
-  track_rms   RMS error of the step-averaged base velocity (vx, vy, wz) the reward scores, in units of the reference
-              gait's speed V_REF and turn rate W_REF, after the first second of each episode
-  slip_mm_s   mean horizontal speed of a foot while it bears weight (both control steps over CONTACT_N)
+change). Every policy gets the same seed, randomization level, pushes and commands; actions = the actor mean.
+Ten criteria, each scored 0-100, and their mean (composite):
+  1-5  --episodes episodes of the training env at --dr, random commands:
+       fall      100 x (1 - fall rate)
+       vx vy wz  100 x (1 - RMS error) of the step-averaged base velocity the reward scores, in units of the
+                 reference gait's speed V_REF and turn rate W_REF, after the first second of each episode
+       slip      100 x (1 - foot slip / SLIP_REF): slip = mean horizontal speed of a foot while it bears weight
+  6-10 the nominal robot (sensor noise on) walking straight at V_REF; score = % of episodes without a fall:
+       push      a 0.1 s push at 2 s, 6 directions x PUSH_N
+       ice       floor friction ICE_MU
+       slope     SLOPE_DEG up and down
+       payload   PAYLOAD_KG on the base
+       sensor    one FSR pad dead (each in turn) and the slowest command latency
 
 Usage: python3 eval_yuhou_policy.py runs/s3_omni/policy_latest.onnx runs/s4_mlp512/policy_latest.onnx [--json f]
 """
@@ -20,11 +27,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yuhou_mujoco as mm  # noqa: E402
 import yuhou_policy_io as io  # noqa: E402
+import sim_realism  # noqa: E402
 import yuhou_rl_env as E  # noqa: E402
 from yuhou_rl_node import read_policy_meta  # noqa: E402
 
 CONTACT_N = 1.0         # N: a foot bears weight above this normal force (heel + toe pads)
 SETTLE_S = 1.0          # s: tracking is scored after the first second of an episode
+SLIP_REF = 40.0         # mm/s: the slip that scores 0
+PUSH_N, ICE_MU, SLOPE_DEG, PAYLOAD_KG = (4.0, 7.0, 10.0), 0.3, 8.0, 0.25
+CRITERIA = ("fall", "vx", "vy", "wz", "slip", "push", "ice", "slope", "payload", "sensor")
 
 
 def feet(env):
@@ -33,19 +44,19 @@ def feet(env):
     return [(env.data.xpos[s][:2].copy(), f[2 * k] + f[2 * k + 1] > CONTACT_N) for k, s in enumerate(env.sole_ids)]
 
 
-def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=500):
-    import onnxruntime as ort
-    sess = ort.InferenceSession(str(onnx_path))
-    meta = read_policy_meta(sess)
-    np.random.seed(seed)
-    env = E.YuHouEnv(domain_rand=True, perturb_prob=perturb_prob, use_residual=meta["residual"],
-                     straight_line=meta["straight_line"], use_perception=meta["perception"], max_episode_steps=steps)
-    env.dr_level = dr
+def run(sess, env, episodes, steps, setup=None, command=None):
+    """Episodes of env under the policy; setup(env, k) changes episode k after its reset. Returns falls, the summed
+    squared tracking error and its count, the summed slip and its count."""
     dt, scale = env.control_dt, np.array([io.V_REF, io.V_REF, io.W_REF])
     falls, err2, n_err, slip, n_slip = 0, np.zeros(3), 0, 0.0, 0
-    for _ in range(episodes):
-        obs, prev = env.reset(), feet(env)
+    for k in range(episodes):
+        obs = env.reset(command=command)
+        if setup:
+            setup(env, k)
+        prev = feet(env)
         for t in range(steps):
+            if setup and t == min(100, steps // 2) and getattr(env, "push", None) is not None:
+                env.apply_perturbation(env.push, duration_steps=5)
             act = sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]
             obs, _, term, trunc, _ = env.step(act)
             if (t + 1) * dt > SETTLE_S:
@@ -60,10 +71,54 @@ def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=50
             if term or trunc:
                 falls += int(term)
                 break
+    return falls, err2, n_err, slip, n_slip
+
+
+def _push(env, k):
+    a = 2 * np.pi * (k % 6) / 6
+    env.push = PUSH_N[k // 6] * np.array([np.cos(a), np.sin(a), 0.0])
+
+
+def _slope(env, k):
+    s = np.radians(SLOPE_DEG if k % 2 else -SLOPE_DEG)
+    env.model.opt.gravity[:] = [-9.81 * np.sin(s), 0.0, -9.81 * np.cos(s)]
+
+
+def _sensor(env, k):
+    env.real.fsr_dead[:] = np.arange(4) == k % 4
+    env.real.latency = sim_realism.LATENCY[1]
+
+
+SCENARIOS = {"push": (3 * 6, _push), "ice": (8, lambda env, k: env.set_friction(ICE_MU)), "slope": (8, _slope),
+             "payload": (8, lambda env, k: env.model.body_mass.__setitem__(env.base_id, env.orig_mass + PAYLOAD_KG)),
+             "sensor": (8, _sensor)}
+
+
+def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=500, scenario_episodes=None):
+    """The ten criteria for one policy. scenario_episodes: cap the episodes of criteria 6-10 (tests)."""
+    import onnxruntime as ort
+    sess = ort.InferenceSession(str(onnx_path))
+    meta = read_policy_meta(sess)
+    kw = dict(use_residual=meta["residual"], straight_line=meta["straight_line"], use_perception=meta["perception"],
+              max_episode_steps=steps)
+    np.random.seed(seed)
+    env = E.YuHouEnv(domain_rand=True, perturb_prob=perturb_prob, **kw)
+    env.dr_level = dr
+    falls, err2, n_err, slip, n_slip = run(sess, env, episodes, steps)
+    rms = np.sqrt(err2 / max(n_err, 1))
+    slip_mm_s = 1000.0 * slip / max(n_slip, 1)
+    scores = {"fall": 100.0 * (1 - falls / episodes), "slip": 100.0 * max(0.0, 1 - slip_mm_s / SLIP_REF),
+              **{c: 100.0 * max(0.0, 1 - float(e)) for c, e in zip(("vx", "vy", "wz"), rms)}}
+    for name, (n, setup) in SCENARIOS.items():
+        n = min(n, scenario_episodes or n)
+        np.random.seed(seed)
+        env = E.YuHouEnv(domain_rand=False, realism=True, **kw)
+        scores[name] = 100.0 * (1 - run(sess, env, n, steps, setup, np.array([io.V_REF, 0.0, 0.0]))[0] / n)
+    scores = {c: round(scores[c], 1) for c in CRITERIA}
     return {"policy": str(onnx_path), "episodes": episodes, "dr": dr, "seed": seed,
-            "fall_rate": round(falls / episodes, 3),
-            "track_rms": [round(float(v), 3) for v in np.sqrt(err2 / max(n_err, 1))],
-            "slip_mm_s": round(1000.0 * slip / max(n_slip, 1), 2)}
+            "composite": round(float(np.mean(list(scores.values()))), 1), "scores": scores,
+            "fall_rate": round(falls / episodes, 3), "track_rms": [round(float(v), 3) for v in rms],
+            "slip_mm_s": round(slip_mm_s, 2)}
 
 
 def main():

@@ -559,3 +559,15 @@ Template:
 - **Dropped:** a second, independent curriculum (own window and log column): more code, and two levels moving at
   once make a stalled run harder to read.
 - **Files:** `yuhou_rl_config.py`, `yuhou_rl_env.py`, `train_yuhou_ppo.py`, `test/test_yuhou_rl.py`
+
+## 2026-12-20 — Fixed evaluation: ten criteria
+- **Chose:** `eval_yuhou_policy.py` scores ten criteria 0-100 and their mean: falls, vx / vy / wz tracking and foot
+  slip with random commands at DR 1.0; survival of a 0.1 s push (6 directions x 4 / 7 / 10 N), ice (mu 0.3), an
+  8 deg slope up and down, +0.25 kg on the base, and a dead FSR pad with 30 ms latency, walking at V_REF.
+- **Why:** One number to watch for progress (the training campaign's stop rule), ten to see where a policy fails.
+- **Found:** ice (even mu 0.08), payload (even +0.6 kg on a 0.46 kg base), torque at 50 %, 30 ms latency with
+  double backlash and a command reversal neither fell s3 or s4 nor changed their tracking: the ~20 mm/s
+  quasi-static gait is limited by pushes and slopes. The saturated criteria stay as regression guards.
+- **Dropped:** survival x tracking for criteria 6-10 (it repeats the nominal tracking error); the old
+  `eval_yuhou_benchmark.py` composite (its rough terrain moved the base, its latency criterion timed the Mac).
+- **Files:** `eval_yuhou_policy.py`, `test/test_yuhou_policy_io.py`, `software/ai/README.md`

@@ -33,8 +33,10 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > `--domain-rand --dr-curriculum --dr-start 0.2` ramps every randomization from nominal to full as the fall rate
 > drops below 20 % (`dr_level` column in `train_log.csv`).
 > Runs are compared with `eval_yuhou_policy.py runs/<a>/policy_latest.onnx runs/<b>/policy_latest.onnx`, not by
-> their training reward: fixed seed, DR 1.0 and commands, 64 full episodes; fall rate, velocity tracking error
-> (in V_REF / W_REF) and foot slip (mm/s). Baseline s3_omni: falls 0.73, tracking (0.84, 0.64, 1.39), slip 29 mm/s.
+> their training reward: ten criteria scored 0-100 and their mean (fixed seeds; ~70 s a policy): falls, vx / vy /
+> wz tracking and foot slip under DR 1.0 with random commands, then survival of pushes, ice, an 8 deg slope, a
+> payload and a dead FSR with the slowest latency. Only pushes and slopes trouble the slow gait today; the other
+> three guard against regressions. Compare policies on one code version (a worktree at a tag).
 > By default (`--gpu-learner`, off with `--cpu`) the CPU and the GPU work together: the workers simulate the next
 > rollout on the CPU while the PPO update runs on MPS (decoupled PPO for the one-update-old batch; ~12 % more
 > steps/s on the M4).
