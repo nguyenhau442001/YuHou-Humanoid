@@ -38,6 +38,7 @@ def test_power_follows_servo_torque():
 def test_action_map_residual_follows_the_gait():
     am = io.ActionMap(residual=True, action_filter=0.0)
     t, cmd = 7.3, np.array([io.V_REF, 0.0, 0.0])
+    am.amp = 1.0                                              # already walking (F2 ramps up from standing)
     q = am(np.zeros(32), t, cmd)
     leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
     assert np.allclose(q[leg], io.reference(t, cmd), atol=1e-5)
@@ -50,11 +51,13 @@ def test_action_map_residual_follows_the_gait():
 def test_braking_out_of_a_turn_stays_on_the_turn_plan():
     am = io.ActionMap(residual=True, action_filter=0.0)
     leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
+    am.amp = 1.0
     am(np.zeros(32), 9.0, np.array([0.0, 0.0, 0.75 * io.W_REF]))
     t, braking = 9.02, np.array([0.0, 0.0, 0.3 * io.W_REF])
     q = am(np.zeros(32), t, braking)
     assert np.allclose(q[leg], io.reference(t, [0.0, 0.0, io.W_REF]), atol=1e-5)
     am.reset()                                            # from standing the same command walks in place
+    am.amp = 1.0
     assert np.allclose(am(np.zeros(32), t, braking)[leg], io.reference(t, braking), atol=1e-5)
 
 

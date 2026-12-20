@@ -416,3 +416,24 @@ def test_workers_take_the_command_level(check_prerequisites):
         assert np.any(cmd != 0.0)
     finally:
         vec.close()
+
+
+def test_stand_with_zero_command_and_no_command_jumps(check_prerequisites):
+    """F2: cmd 0 stands (the gait phase runs at amplitude 0, the feet stay down); stand -> walk -> stand ramps the
+    reference over ~0.5 s with no joint command step over 2 deg (at 0.3 V_REF: at full stride the gait's own swing
+    moves the knee up to 9 deg per 20 ms); stand_still pays nothing while walking."""
+    import yuhou_policy_io as io
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True)
+    env.reset(command=np.zeros(3))
+    soles0, prev, jump, lift = env.data.xpos[env.sole_ids, 2].copy(), env.targets.copy(), 0.0, {}
+    for k in range(int(8.0 / env.control_dt)):                     # one 2.7 s step needs the 4 s of walking
+        phase = "stand" if k * env.control_dt < 2.0 else "walk" if k * env.control_dt < 6.0 else "stop"
+        env.command = np.array([0.3 * io.V_REF, 0.0, 0.0]) if phase == "walk" else np.zeros(3)
+        env.step(np.zeros(env.act_dim))
+        jump, prev = max(jump, float(np.max(np.abs(env.targets - prev)))), env.targets.copy()
+        lift[phase] = max(lift.get(phase, 0.0), float(np.max(env.data.xpos[env.sole_ids, 2] - soles0)))
+    assert jump < np.radians(2.0)
+    assert lift["stand"] < 0.002 and lift["walk"] > 0.5 * env_mod.gait.LIFT
+    assert env.action_map.amp == 0.0                                # 2 s after the stop: back to standing
+    env.command = np.array([io.V_REF, 0.0, 0.0])
+    assert env._stand_still() == 0.0

@@ -593,3 +593,17 @@ Template:
   the cause); the diagnosis is for a person to read.
 - **Files:** `train_campaign.py`, `test/test_train_campaign.py`, `humanoid_control/CMakeLists.txt`,
   `software/ai/README.md`
+
+## 2026-12-20 — F2: a command near 0 stands, with no mode switch
+- **Chose:** `ActionMap` scales the reference gait toward the standing pose by smoothstep(|cmd| / 0.1) (largest
+  component in V_REF / W_REF units), slewed at most 1 per 0.5 s; the gait phase keeps running. While stopping it
+  keeps the last stride as the amplitude fades. A `stand_still` reward (-1.0) under cmd ~0 charges the share of feet
+  carrying no weight plus 1 - exp(-mean((q - stand) / 0.05)^2).
+- **Why:** With cmd 0 the reference walked in place, so the policy had to learn to cancel a stepping gait to stand
+  still; a mode switch would jump the joint commands.
+- **Found:** switching the stride to the in-place walk at the stop jumped the hip pitch 11 deg in one step (fixed by
+  holding the last stride). At full stride (0.056 m) the reference's own swing moves the knee 7-9 deg per 20 ms
+  (370-470 deg/s, under the MG92B's ~600 deg/s): that is speed, not a jump, and F2 leaves it alone.
+- **Dropped:** a stand mode chosen by a threshold on the command (a discontinuity at the threshold).
+- **Files:** `yuhou_policy_io.py`, `yuhou_rl_reward.py`, `yuhou_rl_config.py`, `test/test_yuhou_rl.py`,
+  `software/ai/README.md`

@@ -108,6 +108,7 @@ class Reward:
             S["clearance"] * r_clearance +
             S["posture"] * self._posture() +
             S["foot_slip"] * self._foot_slip() +
+            S["stand_still"] * self._stand_still() +
             r_alive +
             p_lateral_vel +
             p_action_rate +
@@ -127,6 +128,15 @@ class Reward:
         regime = "stand" if np.all(c < 0.1) else "run" if c[0] > RUN_VX else "walk"
         err = (self.data.qpos[self.all_joint_qadr] - self.action_map.ref) / STD[regime]
         return float(np.exp(-np.mean(err ** 2)))
+
+    def _stand_still(self):
+        """Under a command ~0 (every component under 0.1 V_REF / W_REF): the share of feet carrying no weight (read
+        from the slip term's contacts, so call after _foot_slip) plus 1 - exp(-mean((q - standing pose) / 0.05)^2)."""
+        if np.any(np.abs(self.command) / SPEED >= 0.1):
+            return 0.0
+        lifted = sum(not on for _, on in self.feet) / len(self.feet)
+        err = (self.data.qpos[self.all_joint_qadr] - self.action_map.q_nominal) / STD["stand"]
+        return float(lifted + 1.0 - np.exp(-np.mean(err ** 2)))
 
     def _foot_slip(self):
         """Horizontal speed (V_REF) summed over the feet that bore weight at this and the last control step."""

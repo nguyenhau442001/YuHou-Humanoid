@@ -43,6 +43,7 @@ assert len(OBS_64_NAMES) == 64 and len(ACTION_32_NAMES) == 32
 
 CONTROL_DT = 0.02                     # s: policy period (50 Hz) in training and on the robot
 ACTION_SCALE, ACTION_FILTER = 0.08, 0.60   # rad per unit action, EMA weight of the previous action
+STAND_BAND, AMP_RAMP_S = 0.1, 0.5   # the reference gait's amplitude: smoothstep(|cmd| / STAND_BAND), slew 1 / 0.5 s
 ROBOT_TAG = "yuhou_cad"               # written into every ONNX policy; the node refuses policies without it
 PHASE_PERIOD = 2 * gait.T_STEP        # s: one gait cycle (two steps) of the reference gait
 V_REF = gait.STEP / gait.T_STEP       # m/s: forward speed of the reference gait (quasi-static, slow)
@@ -219,10 +220,23 @@ class ActionMap:
         self.ref = self.q_nominal.copy()   # the 20 targets before the policy's action, at the last call
         self.ref_roll = 0.0       # pelvis roll (rad, about x) the reference gait plans at the last call
         self.turning = False      # the reference is on its turn plan
+        self.amp, self.t = 0.0, None   # reference gait amplitude (0 stands, 1 walks) and the last call's time
+        self.mode, self.standing = None, True
 
     def reset(self):
         self.filtered = None
         self.turning = False
+        self.amp, self.t = 0.0, None
+        self.mode, self.standing = None, True
+
+    def amplitude(self, t, command):
+        """Scale of the reference gait: smoothstep(|cmd| / STAND_BAND) in V_REF / W_REF units, reached at most
+        1 / AMP_RAMP_S per second. The phase keeps running, so a command near 0 stands with no mode switch."""
+        c = max(abs(command[0]) / V_REF, abs(command[1]) / V_REF, abs(command[2]) / W_REF)
+        dt = 0.0 if self.t is None else min(max(t - self.t, 0.0), 0.1)
+        self.t, self.standing = t, c < STAND_BAND
+        self.amp += float(np.clip(gait.smooth(c / STAND_BAND) - self.amp, -dt / AMP_RAMP_S, dt / AMP_RAMP_S))
+        return self.amp
 
     def gait_command(self, command):
         """The command the reference gait sees. Braking out of a turn (|wz| ramping down through 0.5 W_REF toward
@@ -240,8 +254,13 @@ class ActionMap:
             a = self.filtered
         q = self.q_nominal.copy()
         if self.residual:
+            k = self.amplitude(float(t), command)
             mode = _gait_mode(self.gait_command(command), self.straight_line)
-            base, self.ref_roll = _reference(round(float(t), 6), mode)
+            if self.standing and self.mode is not None:   # stopping: fade out on the last stride (a switch to
+                mode = self.mode                           # the in-place walk jumps the hip pitch ~11 deg)
+            self.mode = mode
+            base, roll = _reference(round(float(t), 6), mode)
+            base, self.ref_roll = q[self.idx["leg"]] + k * (base - q[self.idx["leg"]]), k * roll
         else:
             base = q[self.idx["leg"]]
         leg = base + a[:12] * self.scale

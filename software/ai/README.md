@@ -13,7 +13,8 @@ decision in [`docs/DECISIONS.md`](../../docs/DECISIONS.md).
 > **Status 2026-11-19: no trained policy.** Every policy below was trained on the retired 303 mm / 536 g twin and
 > has been removed from `models/` (they stay in git history). The RL environment (`yuhou_rl_env.py`) now runs on the
 > robot generated from the CAD (1083 g, 407 mm); its residual reference, `yuhou_gait.walk_continuous`, walks on it with
-> zero action. Retrain before using `yuhou_rl_node.py`. The figures in this section describe the old twin.
+> zero action; its amplitude follows smoothstep(|command| / 0.1) with a 0.5 s ramp, so a command near 0 stands
+> while the phase runs on. Retrain before using `yuhou_rl_node.py`. The figures in this section describe the old twin.
 >
 > The pipeline is six files, one per block (all in `ros2/src/humanoid_control/scripts/`):
 > 1 robot model `yuhou_rl_model.py`, 2 simulator `yuhou_rl_env.py` (env, scenes, worker processes),

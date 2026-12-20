@@ -28,6 +28,7 @@ REWARD_STYLE = {
     "straight_yaw": -1.2,
     "posture": 1.0,             # exp(-mean((joint - reference command) / POSTURE_STD)^2), all 20 joints
     "foot_slip": -0.05,         # horizontal speed of the feet that bear weight, in V_REF
+    "stand_still": -1.0,        # command ~0: share of feet off the floor + 1 - exp(-mean((joint - stand) / 0.05)^2)
 }
 CONTACT_N = 1.0                 # N: a foot bears weight above this normal force (heel + toe pads)
 
