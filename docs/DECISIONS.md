@@ -571,3 +571,12 @@ Template:
 - **Dropped:** survival x tracking for criteria 6-10 (it repeats the nominal tracking error); the old
   `eval_yuhou_benchmark.py` composite (its rough terrain moved the base, its latency criterion timed the Mac).
 - **Files:** `eval_yuhou_policy.py`, `test/test_yuhou_policy_io.py`, `software/ai/README.md`
+
+## 2026-12-20 — The evolution trainer and the old benchmark are gone
+- **Chose:** delete `auto_train_yuhou_evolution.py`, `autonomous_locomotion_loop.py`, `evolution_tracker.py`,
+  `evolution_knowledge_base.py` (+ its JSON), `eval_yuhou_benchmark.py`, `docs/engineering/rl_benchmark.md`, the
+  16 generated stagnation reviews, the evolution GIFs and the README leaderboard and telemetry blocks.
+- **Why:** They restarted every 80 iterations on a fixed 10M transformer, tuned settings by fixed rules, rewrote
+  README.md themselves, and scored the retired twin. A campaign trainer that stops and reports when progress stalls
+  replaces them; `eval_yuhou_policy.py` (ten criteria) is the yardstick. Git keeps the history.
+- **Files:** the above, `humanoid_control/CMakeLists.txt`, `software/ai/README.md`

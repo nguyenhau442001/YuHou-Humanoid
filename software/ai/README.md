@@ -76,49 +76,6 @@ flowchart LR
   ONNX_MODEL --> ROS_CTRL
 ```
 
-<!-- evolution:telemetry:start -->
-### ⏱️ Autonomous Evolution Counter & Stagnation Self-Review
-| Evolutionary Metric | Live Counter Value | Status / Description |
-| :--- | :---: | :--- |
-| **Cumulative Training Wall-Time** | **`22h 12m 59s`** | Total physical learning time across all generations |
-| **Total Evolutionary Generations**| **`251 Generations`** | Number of candidate policies trained & evaluated |
-| **Physics Experience Transitions**| **`47,185,920 steps`** | Total MuJoCo simulation steps gathered on Apple Metal |
-| **Active World Champion Policy**  | **`v13.5_bidirectional_sprint_champion_rev96`** | **HLI-20: 65.3 / 100** · **19/20 Passed** |
-| **10-Gen Stagnation Sentinel**    | **ACTIVE** | Auto-triggers 5 Pain Points &rarr; 25 Solutions &rarr; 5 Fixes |
-| **Latest Stagnation Audit**       | [`docs/engineering/evolution_reviews/stagnation_review_gen_248.md`](../../docs/engineering/evolution_reviews/stagnation_review_gen_248.md) (5 Pain Points Analyzed & Solved) | Comprehensive diagnostic report on file |
-<!-- evolution:telemetry:end -->
-
-<a id="foundation-model-evaluation-matrix-multi-dimensional-benchmarking"></a>
-### 🏆 Foundation Model Evaluation Matrix (Multi-Dimensional Benchmarking)
-
-Mirroring frontier AI evaluation protocols (e.g. Anthropic Claude 3.5 Sonnet / OpenAI GPT-4o model cards), YuHou policies are benchmarked across a multi-dimensional matrix spanning **Environmental Disturbance Robustness (10 Criteria)**, **Biomechanical Human-Likeness (HLI-20 Suite)**, and **Edge Computational Latency**:
-
-| Model Version / Architecture | Overall Score | HLI-20 Index | 20 Motions Passed | Roll Sway (RMS) | Violent Kick (0.08 Ns) | Ice Shock (μ=0.15) | Velocity Reversal | Slope (±10°) | 50% Payload (+280g) | Torque Sag (60%) | P99 Latency (M4) | Params |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🥇 **`v12.0_adaptive_pitch_sprint`** *(Deep ResNet)* | **95.0** | **59.4 / 100** | **18 / 20** (90%) | **2.5°** | 67% | 100% | 100% | 100% | 100% | 100% | **196 μs** | 2.14M |
-| 🥈 **`v9.0_titan_transformer`** *(Multi-Stream TF)* | **96.2** | 53.7 / 100 | 8 / 20 (40%) | 3.8° | 75% | 100% | 100% | 100% | 100% | 100% | 647 μs | 6.67M |
-| 🥉 **`v8.1_apex_titan`** *(Titan Deep ResNet)* | **95.6** | 51.4 / 100 | 7 / 20 (35%) | 4.1° | 71% | 100% | 100% | 100% | 100% | 100% | 616 μs | 7.15M |
-| ⚡ **`v1.0_light_50iter`** *(Compact MLP Baseline)* | **97.5** | 56.8 / 100 | 13 / 20 (65%) | 3.6° | **83%** | 100% | 100% | 100% | 100% | 100% | **6 μs** | **46k** |
-| 📐 **`Baseline Kinematic`** *(Analytical LIPM IK)* | 95.2 | 59.6 / 100 | 18 / 20 (90%) | 11.5° | 79% | 100% | 100% | 100% | 100% | 100% | 0.3 μs | N/A |
-
-> **Active Model Symlink:** `models/yuhou_policy.onnx` points to **`v12.0_adaptive_pitch_sprint`** — achieving the lowest torso roll sway ($2.5^\circ$), agile forward sprint ($0.5\text{ m/s}$), and full slope compensation.
-
-```bash
-# Model Registry CLI:
-python3 src/humanoid_control/scripts/model_registry.py activate v12.0_adaptive_pitch_sprint # Activate #1 Champion
-python3 src/humanoid_control/scripts/model_registry.py activate v9.0_titan_transformer       # Activate #1 Transformer
-python3 src/humanoid_control/scripts/model_registry.py activate v8.1_apex_titan              # Activate ResNet Champion
-python3 src/humanoid_control/scripts/model_registry.py list                                  # List all registered policies
-
-# Run 10-Criteria Violent Disturbance Benchmark across all models:
-python3 src/humanoid_control/scripts/eval_yuhou_benchmark.py --compare baseline \
-  src/humanoid_control/models/yuhou_policy_v1.0_light_50iter.onnx \
-  src/humanoid_control/models/yuhou_policy_v8.1_apex_titan.onnx \
-  src/humanoid_control/models/yuhou_policy_v9.0_titan_transformer.onnx \
-  src/humanoid_control/models/yuhou_policy_v12.0_adaptive_pitch_sprint.onnx
-```
-*Full 10-criteria suite, 20-motion breakdown & throughput specs in [docs/engineering/rl_benchmark.md](../../docs/engineering/rl_benchmark.md).*
-
 <a id="20-motion-canonical-benchmark--biomechanical-hli-20"></a>
 ### 🧬 20-Motion Canonical Benchmark & Biomechanical HLI-20
 
@@ -135,9 +92,6 @@ To evaluate true embodied humanoid agility, the robot is benchmarked across **20
 ```bash
 # Run full 20-Motion Benchmark Suite & display 20-parameter HLI report:
 python3 src/humanoid_control/scripts/humanoid_benchmark_20motions.py
-
-# Launch nonstop self-improving training loop with warm-start checkpoint resuming:
-python3 src/humanoid_control/scripts/autonomous_locomotion_loop.py --nonstop --target-hli 85.0
 ```
 
 <a id="quasi-static-vs-dynamic-locomotion-anti-sway-benchmark"></a>

@@ -43,9 +43,8 @@ install(PROGRAMS
   scripts/train_yuhou_ppo.py
   scripts/benchmark_yuhou_sim.py
   scripts/model_registry.py
-  scripts/eval_yuhou_benchmark.py
+  scripts/eval_yuhou_policy.py
   scripts/yuhou_visualizer.py
-  scripts/auto_train_yuhou_evolution.py
   DESTINATION lib/${PROJECT_NAME}
 )
 # imported by yuhou_mujoco_bridge.py and yuhou_rl_node.py from the same folder
