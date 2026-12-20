@@ -607,3 +607,16 @@ Template:
 - **Dropped:** a stand mode chosen by a threshold on the command (a discontinuity at the threshold).
 - **Files:** `yuhou_policy_io.py`, `yuhou_rl_reward.py`, `yuhou_rl_config.py`, `test/test_yuhou_rl.py`,
   `software/ai/README.md`
+
+## 2026-12-20 — R6 step 1: a servo deadband apart from the gear backlash
+- **Chose:** `sim_realism` drives only the error outside DEADBAND / 2 (0.5 deg wide, ~5 us of pulse, MEASURE,
+  randomized x0.5-1.5 per episode): the actuator target is q + deadzone(target - q). The 1 deg play on the target
+  stays, now for the gear backlash alone.
+- **Why:** A hobby servo stops driving inside its deadband, so a loaded joint sags to the band's edge and a command
+  step smaller than the band does nothing; the play operator did not model either.
+- **Found:** with the torque-speed window a knee servo reaches 0.9 of its no-load speed, but an arm servo only 0.43:
+  the shared kv 0.03 + damping 0.02 N.m.s/rad brake its 0.177 N.m. To revisit (kv scaled with stall) before the
+  arms matter; not changed here.
+- **Next:** R6 step 2, A/B of the action scale 0.08 vs 0.057 rad (stall / kp, the same for every joint since kp
+  scales with stall), two campaigns from one tag on this model.
+- **Files:** `sim_realism.py`, `test/test_sim_realism.py`

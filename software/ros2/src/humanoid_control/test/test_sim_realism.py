@@ -42,7 +42,7 @@ def test_latency_and_torque_window_in_the_model():
     env = E.YuHouEnv(realism=True)
     env.reset(command=[0, 0, 0])
     r, m, d = env.real, env.model, env.data
-    r.latency, r.backlash = 0.020, 0.0
+    r.latency, r.backlash, r.deadband = 0.020, 0.0, 0.0
     target = r.target.copy()
     r.command(d.time, target + 0.1)
     for _ in range(20):                                                 # sent at t0; the substeps see t0..t0+19 ms
@@ -85,6 +85,39 @@ def test_randomization_ranges_and_nominal():
     assert np.allclose(m.actuator_biasprm[r.act, 1], -m.actuator_gainprm[r.act, 0])
     r.randomize(m, False)
     assert np.allclose(m.body_mass, nominal) and np.allclose(m.actuator_gainprm[r.act, 0], r.kp)
+
+
+@needs_mujoco
+def test_deadband_and_no_load_speed():
+    """Inside half the deadband the servo does not drive (ctrl = q); outside it drives only the excess. One joint of
+    the robot lifted clear of the floor without gravity, stepped 1 rad, never turns faster than its no-load speed."""
+    np.random.seed(0)
+    env = E.YuHouEnv(realism=True)
+    env.reset(command=[0, 0, 0])
+    r, m, d = env.real, env.model, env.data
+    r.queue.clear()
+    q, half = d.qpos[r.qadr].copy(), r.deadband / 2
+    r.target = q + 0.8 * half
+    r.substep(m, d)
+    assert np.allclose(d.ctrl[r.act], q)                                # inside: no drive, a load sags it
+    r.target = q - 3 * half
+    r.substep(m, d)
+    assert np.allclose(d.ctrl[r.act], q - 2 * half)                     # outside: only the excess
+
+    m.opt.gravity[:], r.latency = 0.0, 0.0
+    for j, step in (("l_knee", 1.0), ("r_elbow", -1.0)):                # a leg and an arm servo, away from the stop
+        k = E.gait.JOINTS.index(j)
+        env.reset(command=[0, 0, 0])
+        d.qpos[env.qa + 2] += 0.5
+        r.target = d.qpos[r.qadr].copy()
+        r.target[k] += step
+        peak = 0.0
+        for _ in range(300):
+            r.substep(m, d)
+            mujoco.mj_step(m, d)
+            peak = max(peak, abs(d.qvel[r.dof[k]]))
+        # the arm reaches 0.43 w0 (kv 0.03 + damping 0.02 brake its 0.177 N.m servo), the knee 0.9 w0
+        assert 0.3 * r.w0[k] < peak <= 1.05 * r.w0[k], j
 
 
 @needs_mujoco

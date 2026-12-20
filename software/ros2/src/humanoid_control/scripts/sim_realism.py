@@ -7,7 +7,9 @@ Servos, every 1 ms physics step:
   * torque-speed curve: the torque that drives the motion falls linearly from stall at rest to zero at the no-load
     speed (URDF effort and velocity = catalogue stall and 60 deg time); braking torque stays at stall
   * gearbox friction: Coulomb (frictionloss) and viscous (damping)
-  * backlash and deadband: a play operator on the target, the output does not answer a reversal smaller than the play
+  * gear backlash: a play operator on the target, the output does not answer a reversal smaller than the play
+  * deadband: the servo stops driving while its error is inside DEADBAND / 2, so a loaded joint sags to the band's
+    edge and a smaller command step does not move it
 Latency: a command reaches the servos LATENCY after the policy sent it (queue on sim time, 10-30 ms).
 Sensors: gyro white noise + bias (random start, random walk), gravity-vector noise, pot noise, 12-bit quantisation
 and calibration offset; joint velocity is the difference of the measured pot angles, as on the robot. FSR402 pads:
@@ -21,7 +23,8 @@ from collections import deque
 import numpy as np
 
 FRICTION = 0.06              # Coulomb friction, share of stall torque                                  MEASURE
-BACKLASH = np.radians(1.0)   # play of a hobby gear train + deadband, rad                                MEASURE
+BACKLASH = np.radians(1.0)   # play of a hobby gear train, rad                                           MEASURE
+DEADBAND = np.radians(0.5)   # width, rad: ~5 us of the servo pulse (MG92B / MG996R datasheets)          MEASURE
 LATENCY = (0.010, 0.030)     # policy -> servo, s (UART frame + 50 Hz servo PWM)                         MEASURE
 GYRO_NOISE = 0.01            # rad/s per sample, MPU6050 with walking vibration                          MEASURE
 GYRO_BIAS = 0.01             # rad/s, residual bias after the start-up calibration                       MEASURE
@@ -45,7 +48,7 @@ TOF_DROP = 0.02              # chance per sample of no return (reads the maximum
 
 # randomization ranges (uniform): scale factors, except CoM offset (m) and latency (s)
 RAND = {"mass": (0.8, 1.2), "com": 0.003, "kp": (0.8, 1.2), "friction": (0.5, 1.5), "damping": (0.5, 1.5),
-        "backlash": (0.5, 1.5)}
+        "backlash": (0.5, 1.5), "deadband": (0.5, 1.5)}
 
 
 def urdf_velocity(urdf_path, joints):
@@ -73,12 +76,13 @@ class Realism:
         self.act, self.rng, self.w0 = np.asarray(act_ids), rng, np.asarray(w0, dtype=float)
         self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
+        self.qadr = np.array([model.jnt_qposadr[model.joint(j).id] for j in joints])
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         model.dof_frictionloss[self.dof] = FRICTION * self.stall
         fields = ("body_mass", "body_inertia", "body_ipos", "dof_frictionloss", "dof_damping")
         self.nominal = {k: getattr(model, k).copy() for k in fields}
         self.kp = model.actuator_gainprm[self.act, 0].copy()
-        self.backlash, self.latency = BACKLASH, float(np.mean(LATENCY))
+        self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
 
     def randomize(self, model, on=True, level=1.0):
         """New physics for an episode (on=False: the nominal model; level in [0, 1] shrinks every range toward
@@ -88,7 +92,7 @@ class Realism:
             idx = self.body if k.startswith("body_") else self.dof
             getattr(model, k)[idx] = v[idx]
         kp = self.kp.copy()
-        self.backlash, self.latency = BACKLASH, float(np.mean(LATENCY))
+        self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
         if on:
             b, L = self.body, level
 
@@ -102,6 +106,7 @@ class Realism:
             model.dof_frictionloss[self.dof] *= u("friction", n)
             model.dof_damping[self.dof] *= u("damping", n)
             self.backlash = BACKLASH * u("backlash")
+            self.deadband = DEADBAND * u("deadband")
             self.latency += (r.uniform(*LATENCY) - self.latency) * L
         model.actuator_gainprm[self.act, 0] = kp
         model.actuator_biasprm[self.act, 1] = -kp
@@ -124,11 +129,14 @@ class Realism:
         self.queue.append((t + self.latency, np.asarray(ctrl, dtype=float).copy()))
 
     def substep(self, model, data):
-        """Before each mj_step: deliver due commands through the play, set the speed-dependent torque window."""
+        """Before each mj_step: deliver due commands through the play, drive only the error outside the deadband,
+        set the speed-dependent torque window."""
         while self.queue and self.queue[0][0] <= data.time + 1e-9:
             cmd = self.queue.popleft()[1]
             self.target = play(self.target, cmd, self.backlash)
-        data.ctrl[self.act] = self.target
+        q = data.qpos[self.qadr]
+        err = self.target - q
+        data.ctrl[self.act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)
         lo, hi = force_limits(self.stall, self.w0, data.qvel[self.dof])
         model.actuator_forcerange[self.act, 0], model.actuator_forcerange[self.act, 1] = lo, hi
 
