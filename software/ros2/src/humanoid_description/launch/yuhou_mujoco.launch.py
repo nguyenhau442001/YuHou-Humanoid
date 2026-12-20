@@ -57,7 +57,7 @@ def generate_launch_description():
 
     rl_node = Node(package='humanoid_control', executable='yuhou_rl_node.py',
                    output='screen', condition=IfCondition(rl),
-                   parameters=[{'use_sim_time': True}])
+                   parameters=[{'use_sim_time': True, 'autostart': True}])   # sim: stand up, then policy
 
     rviz2 = Node(package='rviz2', executable='rviz2', output='log', condition=IfCondition(rviz),
                  arguments=['-d', PathJoinSubstitution([share, 'rviz', 'yuhou.rviz'])],

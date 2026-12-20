@@ -28,7 +28,7 @@ class RobotFSM:
         self.runner, self.dt = runner, float(dt)
         self.q_stand = np.asarray(runner.map.q_nominal, float)
         self.leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
-        self.state, self.latched, self.t, self.q0, self.settled = PASSIVE, False, 0.0, None, False
+        self.state, self.latched, self.t, self.q0, self.settled, self.fallen = PASSIVE, False, 0.0, None, False, False
 
     def request(self, state):
         """Ask for a state; returns whether it was accepted (POLICY needs a settled FIXSTAND, nothing but
@@ -47,6 +47,14 @@ class RobotFSM:
     def clear_estop(self):
         self.latched = False
 
+    def autostart(self):
+        """Walk the order by itself (sim, tests): PASSIVE -> FIXSTAND, then POLICY once settled. Never after an
+        emergency stop or a fall: those wait for a person."""
+        if self.state == PASSIVE and not self.latched and not self.fallen:
+            self.request(FIXSTAND)
+        elif self.state == FIXSTAND and self.settled:
+            self.request(POLICY)
+
     def _enter(self, state):
         self.state, self.t, self.q0, self.settled = state, 0.0, None, False
         if state == POLICY:
@@ -58,6 +66,7 @@ class RobotFSM:
         if self.state != PASSIVE and np.arccos(np.clip(-s["gravity"][2] / np.linalg.norm(s["gravity"]), -1, 1)) \
                 > TILT_MAX:
             self._enter(PASSIVE)                                     # fallen: stop pushing
+            self.fallen = True
         if self.state == PASSIVE:
             return q.copy(), False
         self.t += self.dt

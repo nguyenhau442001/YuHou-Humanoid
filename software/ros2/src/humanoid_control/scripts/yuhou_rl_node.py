@@ -12,11 +12,16 @@ Subscribes:
     /foot_forces    std_msgs/Float32MultiArray, N under L heel, L toe, R heel, R toe
     /tof            sensor_msgs/Range (VL53L0X)
     /cmd_vel        geometry_msgs/Twist
+    /yuhou/fsm      std_msgs/String: "passive", "fixstand" or "policy" (yuhou_fsm.RobotFSM order)
+    /yuhou/estop    std_msgs/Bool: true stops (PASSIVE, latched), false clears the latch
 Publishes:
     /position_controller/commands                   std_msgs/Float64MultiArray, 20 targets (yuhou_gait.JOINTS)
     /joint_trajectory_controller/joint_trajectory   the same as a one-point trajectory, when someone listens
+    /yuhou/fsm_state                                std_msgs/String, on every change
 
-    ros2 run humanoid_control yuhou_rl_node.py --ros-args -p model_path:=/path/to/policy.onnx
+    ros2 run humanoid_control yuhou_rl_node.py --ros-args -p model_path:=/path/to/policy.onnx -p autostart:=true
+The node starts PASSIVE; autostart (sim) stands up and hands over to the policy by itself. The policy stands still
+at command 0 by itself (F2): the node never switches on the command.
 """
 import os
 from pathlib import Path
@@ -31,6 +36,7 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from yuhou_fsm import RobotFSM  # noqa: E402
 import yuhou_gait as gait  # noqa: E402
 import yuhou_policy_io as io  # noqa: E402
 
@@ -144,7 +150,7 @@ def make_rl_node():
     from geometry_msgs.msg import Twist
     from rclpy.node import Node
     from sensor_msgs.msg import Imu, JointState, Range
-    from std_msgs.msg import Float32MultiArray, Float64MultiArray
+    from std_msgs.msg import Bool, Float32MultiArray, Float64MultiArray, String
     from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
     class YuHouRLNode(Node):
@@ -165,7 +171,14 @@ def make_rl_node():
             self.s = dict(q=np.zeros(n), dq=np.zeros(n), effort=np.zeros(n), gravity=np.array([0.0, 0.0, -1.0]),
                           gyro=np.zeros(3), acc_z=9.81, foot_forces=np.zeros(4), tof_m=io.TOF_MAX,
                           command=np.zeros(3))
-            self.has_joint_state = self.has_imu = self.walking = False
+            self.has_joint_state = self.has_imu = False
+            self.fsm, self.autostart = RobotFSM(self.runner, m["control_dt"]), self.declare_parameter(
+                "autostart", False).value
+            self.pub_state, self.last_state = self.create_publisher(String, "/yuhou/fsm_state", 10), None
+            self.create_subscription(String, "/yuhou/fsm", lambda msg: self.fsm.request(msg.data), 10)
+            self.create_subscription(Bool, "/yuhou/estop",
+                                     lambda msg: self.fsm.estop() if msg.data else self.fsm.clear_estop(), 10)
+            self.String = String
 
             self.pub_pos = self.create_publisher(Float64MultiArray, "/position_controller/commands", 10)
             self.pub_traj = self.create_publisher(JointTrajectory, "/joint_trajectory_controller/joint_trajectory", 10)
@@ -206,16 +219,13 @@ def make_rl_node():
             if not (self.has_joint_state and self.has_imu):
                 return
             Float64MultiArray, JointTrajectory, JointTrajectoryPoint, Duration = self.msgs
-            c = self.s["command"]
-            moving = abs(c[0]) > 0.2 * io.V_REF or abs(c[1]) > 0.2 * io.V_REF or abs(c[2]) > 0.2 * io.W_REF
-            if not moving:                                      # hold the gait's start pose, restart the clock
-                if self.walking:
-                    self.runner.reset()
-                    self.walking = False
-                q = self.runner.map.q_nominal
-            else:
-                self.walking = True
-                q = self.runner.step(self.s)
+            if self.autostart:
+                self.fsm.autostart()
+            q, _ = self.fsm.step(self.s)
+            if self.fsm.state != self.last_state:
+                self.last_state = self.fsm.state
+                self.pub_state.publish(self.String(data=self.fsm.state))
+                self.get_logger().info(f"fsm: {self.fsm.state}")
             self.pub_pos.publish(Float64MultiArray(data=[float(v) for v in q]))
             if self.pub_traj.get_subscription_count() > 0:
                 ns = int(round(self.runner.meta["control_dt"] * 1e9))

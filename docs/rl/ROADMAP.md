@@ -97,3 +97,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
 - 2026-12-20 (M2): every sensor channel had a model except the IMU mounting tilt, added (+-1 deg about x and y
   per episode, gravity and gyro). Obs 58 (camera angle) and 60-63 read 0 on the robot as in sim: kept, no gap.
   Nothing moved to the critic. Table: [obs_noise.md](obs_noise.md).
+- 2026-12-20 (T4.1-T4.2): PASSIVE sends the measured joint angles as targets (a position servo then pushes
+  nothing; `enabled` False lets the firmware cut the PWM later). A fall (tilt > 60 deg) drops to PASSIVE and
+  autostart then waits for a person. The node's old switch (hold the stand pose and reset the policy whenever the
+  command was near 0) is gone: since F2 the policy stands by itself, and the switch would differ from training.

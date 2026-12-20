@@ -90,3 +90,20 @@ def test_policy_runs_in_mujoco_after_fixstand(tmp_path):
         for _ in range(env.decimation):
             E.mujoco.mj_step(env.model, d)
     assert m.state == fsm.POLICY and d.xpos[env.base_id][2] > 0.8 * env.nominal_height
+
+
+def test_autostart_walks_the_order_but_not_after_an_estop_or_a_fall():
+    r = FakeRunner()
+    m = fsm.RobotFSM(r)
+    for _ in range(int(fsm.T_STAND / m.dt) + 3):
+        m.autostart()
+        m.step(sensors(r.map.q_nominal))
+    m.autostart()
+    assert m.state == fsm.POLICY
+    m.step(sensors(r.map.q_nominal, gravity=(0.0, -0.95, -0.3)))                  # falls
+    m.autostart()
+    assert m.state == fsm.PASSIVE                                                  # waits for a person
+    m = fsm.RobotFSM(r)
+    m.estop()
+    m.autostart()
+    assert m.state == fsm.PASSIVE
