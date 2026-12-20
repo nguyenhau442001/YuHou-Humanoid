@@ -7,8 +7,8 @@ each sensor channel below changes over 60 reads of one physics state, and that t
 
 | obs | Channels | Source on the robot | Model in sim | Constants |
 |---|---|---|---|---|
-| 0-2 | projected gravity | MPU6050 accelerometer, torso | white noise, renormalised | GRAVITY_NOISE 0.02 |
-| 3-5 | gyro | MPU6050 gyro | white noise + start bias + bias random walk | GYRO_NOISE 0.01 rad/s, GYRO_BIAS 0.01, GYRO_WALK 0.002 |
+| 0-2 | projected gravity | MPU6050 accelerometer, torso | mounting tilt per episode, white noise, renormalised | IMU_TILT 1 deg, GRAVITY_NOISE 0.02 |
+| 3-5 | gyro | MPU6050 gyro | the same mounting tilt, white noise + start bias + bias random walk | GYRO_NOISE 0.01 rad/s, GYRO_BIAS 0.01, GYRO_WALK 0.002 |
 | 6 | vertical acceleration | MPU6050 accelerometer z | white noise | ACC_NOISE 0.3 m/s^2 |
 | 7-18 | leg joint position error | 12 servo pots, 12-bit ADC via mux | noise, calibration offset per joint and episode, 12-bit quantisation | POT_NOISE 0.3 deg, POT_OFFSET 1 deg, POT_LSB 270/4096 deg |
 | 19-30 | leg joint velocity | difference of the pot readings | the difference of the noisy, quantised pots (as on the robot) | (from the pots) |
@@ -22,6 +22,6 @@ each sensor channel below changes over 60 reads of one physics state, and that t
 | 58 | camera target angle | `CameraProxy`: always 0 on the robot too | constant 0, no sim-to-real gap (like the reserved channels) | - |
 | 60-63 | reserved | read 0 on the robot | 0 (INA226 and NTC models unverified: the critic gets them) | - |
 
-Not modelled yet (known gaps): the IMU mounting tilt (a fixed gravity offset, T2.3), sensor read latency (the
-10-30 ms latency is on the commands), IMU vibration spectra beyond white noise, pot nonlinearity over the 270 deg
+Not modelled yet (known gaps, none on an actor channel): sensor read latency (the 10-30 ms latency is on the
+commands), IMU vibration spectra beyond white noise, pot nonlinearity over the 270 deg
 track. All MEASURE values are replaced by the P0 bench identification (gate 4, out of scope here).

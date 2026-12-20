@@ -11,7 +11,8 @@ Servos, every 1 ms physics step:
   * deadband: the servo stops driving while its error is inside DEADBAND / 2, so a loaded joint sags to the band's
     edge and a smaller command step does not move it
 Latency: a command reaches the servos LATENCY after the policy sent it (queue on sim time, 10-30 ms).
-Sensors: gyro white noise + bias (random start, random walk), gravity-vector noise, pot noise, 12-bit quantisation
+Sensors: IMU mounting tilt per episode (gravity and gyro), gyro white noise + bias (random start, random walk),
+gravity-vector noise, pot noise, 12-bit quantisation
 and calibration offset; joint velocity is the difference of the measured pot angles, as on the robot. FSR402 pads:
 gain and offset per pad and episode, drift, noise, hysteresis, a 0.2 N activation threshold, saturation, a pad
 dead for the episode or dropping out for a sample (reads 0). Accelerometer z noise; ToF gain, noise and dropouts.
@@ -30,6 +31,7 @@ GYRO_NOISE = 0.01            # rad/s per sample, MPU6050 with walking vibration 
 GYRO_BIAS = 0.01             # rad/s, residual bias after the start-up calibration                       MEASURE
 GYRO_WALK = 0.002            # rad/s per sqrt(s), bias random walk                                       MEASURE
 GRAVITY_NOISE = 0.02         # unit gravity vector, per component                                        MEASURE
+IMU_TILT = np.radians(1.0)   # MPU6050 board mounting error, +- about x and y per episode, rad           MEASURE
 POT_NOISE = np.radians(0.3)  # rad                                                                       MEASURE
 POT_LSB = np.radians(270.0) / 4096   # 12-bit ADC over the pot's 270 deg track
 POT_OFFSET = np.radians(1.0)  # calibration error per joint, rad                                         MEASURE
@@ -124,6 +126,10 @@ class Realism:
         self.fsr_gain, self.fsr_offset = r.uniform(*FSR_GAIN, 4), r.uniform(-FSR_OFFSET, FSR_OFFSET, 4)
         self.fsr_dead, self.fsr_drift, self.fsr = r.uniform(0, 1, 4) < FSR_DEAD, np.zeros(4), np.zeros(4)
         self.tof_gain = r.uniform(*TOF_GAIN)
+        ax, ay = r.uniform(-IMU_TILT, IMU_TILT, 2)
+        cx, sx, cy, sy = np.cos(ax), np.sin(ax), np.cos(ay), np.sin(ay)
+        rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+        self.imu_rot = rx @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
 
     def command(self, t, ctrl):
         """The policy sends joint targets at sim time t; they arrive after the latency."""
@@ -145,8 +151,8 @@ class Realism:
         """Measured gravity vector, gyro and pot angles and velocities from the true ones."""
         r = self.rng
         self.bias += r.normal(0, GYRO_WALK * np.sqrt(dt), 3)
-        g = gravity + r.normal(0, GRAVITY_NOISE, 3)
-        w = gyro + self.bias + r.normal(0, GYRO_NOISE, 3)
+        g = self.imu_rot @ gravity + r.normal(0, GRAVITY_NOISE, 3)
+        w = self.imu_rot @ gyro + self.bias + r.normal(0, GYRO_NOISE, 3)
         qm = np.round((q + self.offset + r.normal(0, POT_NOISE, len(q))) / POT_LSB) * POT_LSB
         dq = np.zeros_like(qm) if self.q_prev is None else (qm - self.q_prev) / dt
         self.q_prev = qm

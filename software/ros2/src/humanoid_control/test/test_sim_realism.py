@@ -150,3 +150,20 @@ def test_fsr_tof_and_accelerometer_models(monkeypatch):
     assert sense(5.0)[1] == 0.0 and sense(5.0)[0] > 0.0               # a dead pad reads 0, the others do not
     monkeypatch.setattr(sr, "TOF_DROP", 1.0)
     assert real.sense_contact(np.zeros(4), 9.81, 0.5, 2.0, 0.02)[2] == 2.0
+
+
+@needs_mujoco
+def test_imu_mounting_tilt_is_a_fixed_offset_per_episode(monkeypatch):
+    """The MPU6050 board sits up to IMU_TILT off the torso about x and y: noise-free reads of a level robot show a
+    fixed gravity offset, the same all episode, new at the next reset."""
+    monkeypatch.setattr(sr, "GRAVITY_NOISE", 0.0)
+    np.random.seed(0)
+    env = E.YuHouEnv(realism=True)
+    env.reset(command=[0, 0, 0])
+    r, down = env.real, np.array([0.0, 0.0, -1.0])
+    tilt = lambda g: np.arccos(np.clip(g @ down, -1, 1))              # noqa: E731
+    g1 = r.sense(down, np.zeros(3), np.zeros(12), 0.02)[0]
+    g2 = r.sense(down, np.zeros(3), np.zeros(12), 0.02)[0]
+    assert np.allclose(g1, g2) and 0.0 < tilt(g1) <= np.sqrt(2) * sr.IMU_TILT + 1e-9
+    env.reset(command=[0, 0, 0])
+    assert not np.allclose(env.real.sense(down, np.zeros(3), np.zeros(12), 0.02)[0], g1)

@@ -94,3 +94,6 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   x stress, clipped at 0.05; link mass and CoM offsets x stress; latency spread about its 20 ms mean x stress
   (5-35 ms at 1.5); push force x stress. Payload, slope, hurdle and spawn-drop odds stay at level 1. No cliff
   means the 1.25x -> 1.5x rise in falls is at most max(2 x the 1x -> 1.25x rise, 3 points).
+- 2026-12-20 (M2): every sensor channel had a model except the IMU mounting tilt, added (+-1 deg about x and y
+  per episode, gravity and gyro). Obs 58 (camera angle) and 60-63 read 0 on the robot as in sim: kept, no gap.
+  Nothing moved to the critic. Table: [obs_noise.md](obs_noise.md).
