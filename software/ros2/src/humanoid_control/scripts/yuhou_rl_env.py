@@ -263,6 +263,25 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                                d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2],
                                io.power_vec(*self.power.read(d.actuator_force[self.all_act_ids]), self.thermal.temps)])
 
+    def sensors(self):
+        """The raw readings the robot sends (yuhou_rl_node.PolicyRunner.step's dict), through the same sensor
+        models as _sensor_obs: for a controller that runs outside the env (sim2sim). Arm joints have no pot: their
+        q is the true angle, which the node does not read."""
+        d = self.data
+        gravity = d.site_xmat[self.imu_site].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
+        gyro = d.sensordata[self.imu_sens["imu_gyro"]].copy()
+        q, dq = d.qpos[self.all_joint_qadr].copy(), np.zeros(len(gait.JOINTS))
+        leg = [gait.JOINTS.index(j) for j in LEG_JOINTS]
+        dq[leg] = d.qvel[self.leg_joint_dadr]
+        tof = mm.tof_range(self.model, d, prefix=self.prefix)
+        forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
+        if self.real:
+            gravity, gyro, q[leg], dq[leg] = self.real.sense(gravity, gyro, d.qpos[self.leg_joint_qadr],
+                                                             self.control_dt)
+            forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
+        return dict(q=q, dq=dq, gravity=gravity, gyro=gyro, acc_z=float(acc_z), foot_forces=np.asarray(forces),
+                    tof_m=float(tof), command=np.asarray(self.command, float).copy())
+
     def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
         d = self.data

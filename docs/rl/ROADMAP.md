@@ -101,3 +101,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   nothing; `enabled` False lets the firmware cut the PWM later). A fall (tilt > 60 deg) drops to PASSIVE and
   autostart then waits for a person. The node's old switch (hold the stand pose and reset the policy whenever the
   command was near 0) is gone: since F2 the policy stands by itself, and the switch would differ from training.
+- 2026-12-20 (T4.3): `sim2sim_rt.py` pairs a real-time MuJoCo process (sensors every 5 ms, the servo latency model
+  on arrival) with the FSM + PolicyRunner on a 50 Hz wall-clock timer. An episode is FixStand, then 10 s of policy.
+  First run (reference gait, 10 episodes, CPU shared with an eval): period 20.0 ms mean, 25 ms p99, 73 ms max;
+  sensor-to-command latency 8 ms mean; no falls.
