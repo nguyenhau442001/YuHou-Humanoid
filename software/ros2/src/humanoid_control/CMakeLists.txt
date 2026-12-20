@@ -52,6 +52,7 @@ install(PROGRAMS
 )
 # imported by yuhou_mujoco_bridge.py and yuhou_rl_node.py from the same folder
 install(FILES
+  scripts/yuhou_fsm.py
   scripts/yuhou_mujoco.py
   scripts/yuhou_rl_env.py
   DESTINATION lib/${PROJECT_NAME}
