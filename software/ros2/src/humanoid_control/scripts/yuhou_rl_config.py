@@ -48,6 +48,10 @@ POSTURE_STD = {
 }
 FALL = -5.0                     # the reward of the step that ends in a fall
 
+# Command curriculum (--cmd-curriculum): every sampled speed is scaled by scale_start at command level 0, rising to
+# 1 at level 1. The level climbs after the randomization level reaches 1, by the same fall-rate rule.
+COMMAND = {"scale_start": 0.6}
+
 # Randomization: (probability per episode, range). Every range is pulled toward nominal by dr_level.
 RANDOMIZE = {
     "friction": (0.2, 1.2),             # floor sliding friction

@@ -550,3 +550,12 @@ Template:
   ONNX and the node layout change; reading the real INA226 / NTC now: models unverified until the P0 bench.
 - **Files:** `yuhou_policy_io.py`, `yuhou_rl_env.py`, `yuhou_rl_node.py`, tests, `CLAUDE.md`, `software/ai/README.md`,
   `.claude/agents/rl-control.md`
+
+## 2026-12-20 — R5: command curriculum after the randomization curriculum
+- **Chose:** `--cmd-curriculum` (with `--dr-curriculum`): the curriculum level goes on from 1 to 2 by the same
+  fall-rate rule; past 1 it scales every sampled speed from `COMMAND["scale_start"]` (0.6) to 1 of its range.
+- **Why:** Unitree's velocity task starts at half its top speed and widens it once the robot copes; one ladder
+  reuses the existing window, fall-rate threshold, checkpoint field and log column.
+- **Dropped:** a second, independent curriculum (own window and log column): more code, and two levels moving at
+  once make a stalled run harder to read.
+- **Files:** `yuhou_rl_config.py`, `yuhou_rl_env.py`, `train_yuhou_ppo.py`, `test/test_yuhou_rl.py`

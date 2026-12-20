@@ -35,7 +35,7 @@ import sim_realism  # noqa: E402
 import yuhou_rl_model as robot  # noqa: E402
 from yuhou_rl_model import build_scene_model, build_yuhou_model  # noqa: E402
 import yuhou_rl_randomize as randomize  # noqa: E402
-from yuhou_rl_config import RANDOMIZE  # noqa: E402
+from yuhou_rl_config import COMMAND, RANDOMIZE  # noqa: E402
 from yuhou_rl_randomize import slope_gravity  # noqa: E402
 import yuhou_rl_reward as reward  # noqa: E402
 
@@ -44,11 +44,13 @@ ALL_20_JOINTS = LEG_JOINTS + ARM_JOINTS + NECK_JOINTS
 ADAPTIVE_12_NAMES, OBS_64_NAMES, ACTION_32_NAMES = io.ADAPTIVE_12_NAMES, io.OBS_64_NAMES, io.ACTION_32_NAMES
 
 
-def sample_command():
+def sample_command(level=1.0):
     """Omnidirectional command (vx, vy, wz) in units of the reference gait's speed V_REF and turn rate W_REF:
-    40 % walk forward or back, 20 % walk while turning, 20 % turn in place either way, 10 % sidestep, 10 % stand."""
+    40 % walk forward or back, 20 % walk while turning, 20 % turn in place either way, 10 % sidestep, 10 % stand.
+    level: command curriculum, 0 scales every speed by COMMAND["scale_start"], 1 by 1."""
     u, s = np.random.rand(), np.random.choice([-1.0, 1.0])
-    V, W = io.V_REF, io.W_REF
+    k = COMMAND["scale_start"] + (1.0 - COMMAND["scale_start"]) * level
+    V, W = k * io.V_REF, k * io.W_REF
     if u < 0.40:
         return np.array([np.random.uniform(-1.0, 1.5) * V, 0.0, 0.0])
     if u < 0.60:
@@ -116,6 +118,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.action_scale = action_scale
         self.domain_rand = domain_rand
         self.dr_level = 1.0       # curriculum: 0 = nominal robot and floor, 1 = the full randomization below
+        self.cmd_level = 1.0      # command curriculum: 1 = the full speed range (sample_command)
         self.perturb_prob = perturb_prob
         self.use_residual = use_residual
         self.use_perception = bool(use_perception)
@@ -238,7 +241,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                     0.0,
                 ], dtype=np.float64)
             else:
-                self.command = sample_command()
+                self.command = sample_command(self.cmd_level)
         else:
             self.command = np.asarray(command, dtype=np.float64).copy()
 
@@ -458,7 +461,7 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
             conn.send(np.stack(obs))
         elif cmd == "level":
             for e in envs:
-                e.dr_level = float(data)
+                e.dr_level, e.cmd_level = (float(v) for v in data)
         elif cmd == "step":
             if scenes:
                 res, k = [], 0
@@ -513,10 +516,10 @@ class SubprocVectorYuHouEnv:
             c.send(("reset", None))
         return np.concatenate([c.recv() for c in self.conns])
 
-    def set_dr_level(self, level):
-        """Domain-randomization curriculum level in [0, 1] for every robot (takes effect at their next reset)."""
+    def set_dr_level(self, level, cmd_level=1.0):
+        """Domain-randomization and command curriculum levels in [0, 1] for every robot (at their next reset)."""
         for c in self.conns:
-            c.send(("level", level))
+            c.send(("level", (level, cmd_level)))
 
     def step(self, actions):
         for c, idx in zip(self.conns, self.split):

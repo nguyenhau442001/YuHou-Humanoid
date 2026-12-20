@@ -392,3 +392,27 @@ def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     first = env.push_at
     env._disturb()
     assert np.linalg.norm(env.perturb_force) > 0 and lo <= env.push_at - first <= hi
+
+
+def test_command_curriculum_scales_every_speed(check_prerequisites):
+    """R5: at command level 0 every sampled speed is scale_start times the level-1 one (same draws)."""
+    k = env_mod.COMMAND["scale_start"]
+    for seed in range(20):
+        np.random.seed(seed)
+        full = env_mod.sample_command(1.0)
+        np.random.seed(seed)
+        assert env_mod.sample_command(0.0) == pytest.approx(k * full, abs=1e-12)
+
+
+def test_workers_take_the_command_level(check_prerequisites):
+    """set_dr_level(dr, cmd) reaches the worker robots: at command level 0 no command exceeds scale_start x range."""
+    import yuhou_policy_io as io
+    vec = env_mod.SubprocVectorYuHouEnv(num_envs=16, num_workers=2, use_perception=True, use_residual=True)
+    try:
+        vec.set_dr_level(1.0, 0.0)
+        cmd = vec.reset()[:, 47:50] / np.array([io.V_REF, io.V_REF, io.W_REF])
+        k = env_mod.COMMAND["scale_start"]
+        assert np.all(np.abs(cmd[:, 0]) <= 1.5 * k + 1e-9) and np.all(np.abs(cmd[:, 2]) <= 1.0 * k + 1e-9)
+        assert np.any(cmd != 0.0)
+    finally:
+        vec.close()

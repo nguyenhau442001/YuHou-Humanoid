@@ -1011,8 +1011,11 @@ def train(args):
     # Every robot starts its episode at once (start or resume): the fallers end first and the survivors all hit the
     # time limit together, so the first windows swing from ~1 to ~0. Count no episode for two episode lengths.
     dr_warmup = start_iter + 2 * -(-getattr(vec_env, "max_episode_steps", 500) // rollout_len)
+    # --cmd-curriculum: the level goes on from 1 to 2, widening the command range (yuhou_rl_config COMMAND)
+    top = 2.0 if args.cmd_curriculum else 1.0
+    levels = lambda L: (min(L, 1.0), float(np.clip(L - 1.0, 0.0, 1.0)) if args.cmd_curriculum else 1.0)  # noqa: E731
     if args.dr_curriculum and hasattr(vec_env, "set_dr_level"):
-        vec_env.set_dr_level(dr_level)
+        vec_env.set_dr_level(*levels(dr_level))
         print(f"[*] DR curriculum from level {dr_level:.2f}")
 
     # The rollout actor: the policy itself, or with --gpu-learner a CPU copy refreshed after every update
@@ -1104,12 +1107,12 @@ def train(args):
                       round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
                       optimizer.param_groups[0]["lr"], round(dr_level, 2)])
         log_file.flush()
-        if args.dr_curriculum and dr_level < 1.0 and iteration >= dr_warmup:
+        if args.dr_curriculum and dr_level < top and iteration >= dr_warmup:
             dr_hist += list(ep[:, 2])
             dr_since += 1
             if dr_since >= args.dr_window and len(dr_hist) >= 30 and np.mean(dr_hist) < args.dr_fall:
-                dr_level = min(1.0, dr_level + args.dr_step)
-                vec_env.set_dr_level(dr_level)
+                dr_level = min(top, dr_level + args.dr_step)
+                vec_env.set_dr_level(*levels(dr_level))
                 print(f"[*] DR curriculum -> level {dr_level:.2f} (fall rate {np.mean(dr_hist):.2f})", flush=True)
             if dr_since >= args.dr_window:
                 dr_hist, dr_since = [], 0
@@ -1230,6 +1233,8 @@ def parse_args():
                         help="Ramp domain randomization from --dr-start to 1 as the fall rate drops (--domain-rand)")
     parser.add_argument("--dr-start", type=float, default=0.0, help="First curriculum level (0: nominal)")
     parser.add_argument("--dr-step", type=float, default=0.1, help="Curriculum level increment")
+    parser.add_argument("--cmd-curriculum", action="store_true",
+                        help="With --dr-curriculum: past level 1, widen the command speeds (level 1 -> 2)")
     parser.add_argument("--dr-fall", type=float, default=0.2, help="Fall rate under which the level rises")
     parser.add_argument("--dr-window", type=int, default=20, help="Iterations between curriculum checks")
     parser.add_argument("--save-interval", type=int, default=20,
