@@ -60,9 +60,8 @@ RANDOMIZE = {
     "payload_kg": (0.05, 0.25),         # on the base
     "torque_sag_prob": 0.25,
     "torque_sag": 0.75,                 # force range scaled down to this
-    "rough_prob": 0.45,
-    "rough_m": (0.004, 0.014),
     "hurdle_prob": 0.45,
-    "push_n": (1.0, 7.5),               # per control step with the trainer's --perturb-prob
+    "push_interval_s": (5.0, 6.0),      # one push every so often (the trainer's --perturb-prob > 0 turns it on)
+    "push_n": (1.0, 7.5),
     "push_steps": (2, 5),               # duration, control steps (upper bound excluded)
 }

@@ -60,7 +60,7 @@ def sample_command():
     return np.zeros(3)
 
 
-PRIV_DIM = 10
+PRIV_DIM = 12
 
 
 class YuHouScene:
@@ -98,7 +98,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
     def __init__(self, model=None, decimation=20, max_episode_steps=500, action_scale=io.ACTION_SCALE,
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
-                 action_filter=io.ACTION_FILTER, obstacle_rand=False, terrain_roughness=0.0,
+                 action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
@@ -122,7 +122,6 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.use_phase = use_phase or self.use_perception
         self.action_filter = float(action_filter)
         self.obstacle_rand = obstacle_rand
-        self.terrain_roughness = float(terrain_roughness)
         self.straight_line = straight_line
         self.target_speed = target_speed
         self.action_scale = float(action_scale)
@@ -174,6 +173,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.data.xfrc_applied[self.base_id] = 0.0
         self.perturb_force[:] = 0.0
         self.perturb_steps_left = 0
+        self.push_at = self.push_interval()
 
         height_offset, tilt_angle = self._randomize_episode(height_offset, tilt_angle)
 
@@ -248,12 +248,12 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
     def _privileged(self):
         """The critic's extra input, known in sim only: base velocity in the body frame (3), base height, floor
-        friction, payload (kg), push force (3, /10 N), randomization level."""
+        friction, payload (kg), push force (3, /10 N), randomization level, sole heights (2)."""
         d, b = self.data, self.base_id
         v = d.xmat[b].reshape(3, 3).T @ d.qvel[self.va:self.va + 3]
         mu = self.default_friction if self.floor_geom_id is None else self.model.geom_friction[self.floor_geom_id, 0]
         return np.concatenate([v, [d.xpos[b][2], mu, self.model.body_mass[b] - self.orig_mass],
-                               d.xfrc_applied[b, :3] / 10.0, [self.dr_level]])
+                               d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2]])
 
     def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
@@ -268,11 +268,13 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         t = self.step_count * self.control_dt
         if self.use_perception:
             tof = mm.tof_range(self.model, d, prefix=self.prefix)
+            forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
+            if self.real:
+                forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
             bus_v, current = self.power.read(d.actuator_force[self.all_act_ids])
-            return io.obs64(gravity, gyro, d.sensordata[self.imu_sens["imu_acc"]][2], leg_q_err, leg_dq,
+            return io.obs64(gravity, gyro, acc_z, leg_q_err, leg_dq,
                             d.qpos[self.obs_arm_joint_qadr], self.prev_action[:12], self.command, t,
-                            mm.foot_forces(self.model, d, self.prefix), tof, self.camera(tof), bus_v, current,
-                            self.thermal.temps)
+                            forces, tof, self.camera(tof), bus_v, current, self.thermal.temps)
         obs = [gravity, gyro, leg_q_err, leg_dq, self.prev_action[:12], self.command]
         if self.use_phase:
             obs.append(io.phase_vec(t))
@@ -345,7 +347,7 @@ class VectorYuHouEnv:
 
     def __init__(self, num_envs=16, decimation=20, max_episode_steps=500,
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
-                 action_filter=io.ACTION_FILTER, obstacle_rand=False, terrain_roughness=0.0,
+                 action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, privileged=False):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
@@ -360,7 +362,6 @@ class VectorYuHouEnv:
                 use_phase=use_phase,
                 action_filter=action_filter,
                 obstacle_rand=obstacle_rand,
-                terrain_roughness=terrain_roughness,
                 straight_line=straight_line,
                 target_speed=target_speed,
                 use_perception=use_perception,

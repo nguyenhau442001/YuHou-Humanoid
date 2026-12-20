@@ -898,7 +898,6 @@ def train(args):
         use_residual=args.residual,
         use_phase=args.use_phase,
         obstacle_rand=getattr(args, "obstacle_rand", False),
-        terrain_roughness=getattr(args, "terrain_roughness", 0.0),
         straight_line=getattr(args, "straight_line", False),
         target_speed=getattr(args, "target_speed", None),
         use_perception=getattr(args, "perception", False),
@@ -1200,9 +1199,9 @@ def parse_args():
     parser.add_argument("--vf-coef", type=float, default=0.5, help="Value loss coefficient")
     parser.add_argument("--max-grad-norm", type=float, default=0.5, help="Gradient clipping")
     parser.add_argument("--domain-rand", action="store_true", help="Enable push disturbances and friction shock")
-    parser.add_argument("--perturb-prob", type=float, default=0.06, help="Probability of kick perturbation per step")
+    parser.add_argument("--perturb-prob", type=float, default=0.06,
+                        help="> 0: push the base every 5-6 s (yuhou_rl_config)")
     parser.add_argument("--obstacle-rand", action="store_true", help="Enable obstacle hurdle domain randomization")
-    parser.add_argument("--terrain-roughness", type=float, default=0.0, help="Terrain micro-bump roughness in meters")
     parser.add_argument("--resume-checkpoint", type=str, default=None,
                         help="Path to existing PyTorch .pt checkpoint to resume fine-tuning from")
     parser.add_argument("--privileged-critic", action="store_true",

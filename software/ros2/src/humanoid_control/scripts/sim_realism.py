@@ -10,7 +10,9 @@ Servos, every 1 ms physics step:
   * backlash and deadband: a play operator on the target, the output does not answer a reversal smaller than the play
 Latency: a command reaches the servos LATENCY after the policy sent it (queue on sim time, 10-30 ms).
 Sensors: gyro white noise + bias (random start, random walk), gravity-vector noise, pot noise, 12-bit quantisation
-and calibration offset; joint velocity is the difference of the measured pot angles, as on the robot.
+and calibration offset; joint velocity is the difference of the measured pot angles, as on the robot. FSR402 pads:
+gain and offset per pad and episode, drift, noise, hysteresis, a 0.2 N activation threshold, saturation, a pad
+dead for the episode or dropping out for a sample (reads 0). Accelerometer z noise; ToF gain, noise and dropouts.
 Randomization per episode: link mass and inertia, CoM offset, servo gain, friction, damping, backlash, latency.
 """
 import re
@@ -28,6 +30,18 @@ GRAVITY_NOISE = 0.02         # unit gravity vector, per component               
 POT_NOISE = np.radians(0.3)  # rad                                                                       MEASURE
 POT_LSB = np.radians(270.0) / 4096   # 12-bit ADC over the pot's 270 deg track
 POT_OFFSET = np.radians(1.0)  # calibration error per joint, rad                                         MEASURE
+FSR_GAIN = (0.7, 1.3)        # per pad and episode: the divider and part spread                          MEASURE
+FSR_OFFSET = 0.3             # N, +- per pad and episode                                                 MEASURE
+FSR_DRIFT = 0.1              # N per sqrt(s), random walk (creep)                                        MEASURE
+FSR_NOISE = 0.2              # N per sample                                                              MEASURE
+FSR_HYST = 0.5               # N, play between loading and unloading                                     MEASURE
+FSR_ON, FSR_MAX = 0.2, 20.0  # N: FSR402 activation and top of its range (datasheet)
+FSR_DEAD = 0.05              # chance per pad and episode that it reads 0 (connector, broken trace)      MEASURE
+FSR_DROP = 0.01              # chance per pad and sample that it reads 0                                 MEASURE
+ACC_NOISE = 0.3              # m/s^2, accelerometer z with walking vibration                             MEASURE
+TOF_GAIN = (0.97, 1.03)      # per episode, VL53L0X ranging error                                        MEASURE
+TOF_NOISE = 0.01             # m per sample                                                              MEASURE
+TOF_DROP = 0.02              # chance per sample of no return (reads the maximum range)                  MEASURE
 
 # randomization ranges (uniform): scale factors, except CoM offset (m) and latency (s)
 RAND = {"mass": (0.8, 1.2), "com": 0.003, "kp": (0.8, 1.2), "friction": (0.5, 1.5), "damping": (0.5, 1.5),
@@ -100,6 +114,10 @@ class Realism:
         self.bias = self.rng.uniform(-GYRO_BIAS, GYRO_BIAS, 3)
         self.offset = self.rng.uniform(-POT_OFFSET, POT_OFFSET, n_pots)
         self.q_prev = None
+        r = self.rng
+        self.fsr_gain, self.fsr_offset = r.uniform(*FSR_GAIN, 4), r.uniform(-FSR_OFFSET, FSR_OFFSET, 4)
+        self.fsr_dead, self.fsr_drift, self.fsr = r.uniform(0, 1, 4) < FSR_DEAD, np.zeros(4), np.zeros(4)
+        self.tof_gain = r.uniform(*TOF_GAIN)
 
     def command(self, t, ctrl):
         """The policy sends joint targets at sim time t; they arrive after the latency."""
@@ -124,3 +142,14 @@ class Realism:
         dq = np.zeros_like(qm) if self.q_prev is None else (qm - self.q_prev) / dt
         self.q_prev = qm
         return g / np.linalg.norm(g), w, qm, dq
+
+    def sense_contact(self, forces, acc_z, tof_m, tof_max, dt):
+        """Measured FSR forces (N; heel, toe, heel, toe), accelerometer z and ToF range from the true ones."""
+        r = self.rng
+        self.fsr_drift += r.normal(0, FSR_DRIFT * np.sqrt(dt), 4)
+        f = self.fsr_gain * np.asarray(forces, float) + self.fsr_offset + self.fsr_drift + r.normal(0, FSR_NOISE, 4)
+        self.fsr = play(self.fsr, f, FSR_HYST)
+        f = np.clip(self.fsr, 0.0, FSR_MAX)
+        f[(f < FSR_ON) | self.fsr_dead | (r.uniform(0, 1, 4) < FSR_DROP)] = 0.0
+        tof = tof_max if r.uniform() < TOF_DROP else tof_m * self.tof_gain + r.normal(0, TOF_NOISE)
+        return f, acc_z + r.normal(0, ACC_NOISE), float(np.clip(tof, 0.0, tof_max))

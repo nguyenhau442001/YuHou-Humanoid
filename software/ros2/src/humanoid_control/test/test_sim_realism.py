@@ -95,3 +95,25 @@ def test_env_stands_with_realism():
     for _ in range(150):
         obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
         assert np.all(np.isfinite(obs)) and not term
+
+
+@needs_mujoco
+def test_fsr_tof_and_accelerometer_models(monkeypatch):
+    """FSR: activation threshold, saturation, hysteresis, dead pad; ToF dropout reads the maximum range."""
+    for k in ("FSR_DRIFT", "FSR_NOISE", "FSR_DROP", "ACC_NOISE", "TOF_NOISE"):
+        monkeypatch.setattr(sr, k, 0.0)
+    real = E.YuHouEnv(domain_rand=True).real
+    real.reset(E.mujoco.MjModel.from_xml_string(E.build_yuhou_model()[1]), np.zeros(20), 12)
+    real.fsr_gain, real.fsr_offset, real.fsr_dead, real.fsr[:] = np.ones(4), np.zeros(4), np.zeros(4, bool), 0.0
+    sense = lambda f: real.sense_contact(np.full(4, f), 9.81, 1.0, 2.0, 0.02)[0]     # noqa: E731
+    h = sr.FSR_HYST / 2
+    assert sense(5.0) == pytest.approx(np.full(4, 5.0 - h))           # loading: lags by half the play
+    assert sense(5.0 - 2 * h) == pytest.approx(np.full(4, 5.0 - h))   # unloading inside the play: no change
+    assert sense(3.0) == pytest.approx(np.full(4, 3.0 + h))           # unloading: lags the other way
+    assert np.all(sense(100.0) == sr.FSR_MAX)                         # saturation
+    real.fsr[:] = 0.0
+    assert np.all(sense(0.5 * sr.FSR_ON + h) == 0.0)                  # under the activation threshold
+    real.fsr_dead[1] = True
+    assert sense(5.0)[1] == 0.0 and sense(5.0)[0] > 0.0               # a dead pad reads 0, the others do not
+    monkeypatch.setattr(sr, "TOF_DROP", 1.0)
+    assert real.sense_contact(np.zeros(4), 9.81, 0.5, 2.0, 0.02)[2] == 2.0

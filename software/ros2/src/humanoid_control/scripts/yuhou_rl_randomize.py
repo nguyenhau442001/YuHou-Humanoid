@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Randomization (block 5 of the RL pipeline): per episode, floor friction and slope, drop and tilt at spawn, payload,
-torque sag, terrain, obstacles and sim_realism's servo and sensor draws; per step, pushes, terrain jitter and
-hurdles. Every range is pulled toward nominal by the curriculum level dr_level (0 nominal, 1 full).
+torque sag, obstacles and sim_realism's servo and sensor draws; per step, a push every 5-6 s and hurdles.
+Every range is pulled toward nominal by the curriculum level dr_level (0 nominal, 1 full).
 A mixin of yuhou_rl_env.YuHouEnv."""
 import numpy as np
 
@@ -28,6 +28,10 @@ class Randomize:
         """Apply an external force vector (Fx, Fy, Fz in Newtons) to the torso base for N steps."""
         self.perturb_force = np.asarray(force, dtype=np.float64)
         self.perturb_steps_left = int(duration_steps)
+
+    def push_interval(self):
+        """Control steps to the next push."""
+        return int(round(np.random.uniform(*R["push_interval_s"]) / self.control_dt))
 
     def _randomize_episode(self, height_offset, tilt_angle):
         """The episode's draws at reset; returns the (possibly drawn) spawn drop and tilt."""
@@ -63,12 +67,6 @@ class Randomize:
             else:
                 self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
 
-            # Non-flat terrain roughness (micro-bumps & cracks)
-            if np.random.rand() < R["rough_prob"]:
-                self.terrain_roughness = float(np.random.uniform(*R["rough_m"])) * L
-            else:
-                self.terrain_roughness = 0.0
-
             # Obstacle hurdle crossings
             self.obstacle_active = bool(np.random.rand() < R["hurdle_prob"] * L)
         else:
@@ -83,12 +81,12 @@ class Randomize:
     def _disturb(self):
         """Before each control step's physics: pushes, terrain jitter and hurdles."""
         # Random kick disturbance during training
-        if self.domain_rand and self.perturb_prob > 0.0 and self.perturb_steps_left == 0:
-            if np.random.rand() < self.perturb_prob:
-                angle = np.random.uniform(0, 2 * np.pi)
-                mag = np.random.uniform(*R["push_n"]) * self.dr_level
-                self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
-                self.perturb_steps_left = np.random.randint(*R["push_steps"])
+        if self.domain_rand and self.perturb_prob > 0.0 and self.step_count >= self.push_at:
+            angle = np.random.uniform(0, 2 * np.pi)
+            mag = np.random.uniform(*R["push_n"]) * self.dr_level
+            self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
+            self.perturb_steps_left = np.random.randint(*R["push_steps"])
+            self.push_at = self.step_count + self.push_interval()
 
         # Apply perturbation force if active
         if self.perturb_steps_left > 0:
@@ -97,12 +95,8 @@ class Randomize:
         else:
             self.data.xfrc_applied[self.base_id, :3] = 0.0
 
-        # Non-flat uneven terrain & obstacle hurdle domain randomization
-        if self.domain_rand or self.obstacle_rand or self.terrain_roughness > 0.0:
-            if self.terrain_roughness > 0.0 and (self.step_count % 6 == 0):
-                z_jitter = float(np.random.uniform(-self.terrain_roughness, self.terrain_roughness))
-                self.data.qpos[self.qa + 2] = max(self.fall_height, self.data.qpos[self.qa + 2] + z_jitter)
-
+        # Obstacle hurdle domain randomization
+        if self.domain_rand or self.obstacle_rand:
             if getattr(self, "obstacle_active", False) and (self.step_count % 25 == 12):
                 l_z = self.data.xpos[self.sole_ids[0]][2]
                 r_z = self.data.xpos[self.sole_ids[1]][2]

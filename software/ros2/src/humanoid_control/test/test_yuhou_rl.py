@@ -376,3 +376,19 @@ def test_posture_and_foot_slip_terms(check_prerequisites):
     env.feet = [(env.data.xpos[s][:2] - [0.001, 0.0], True) for s in env.sole_ids]     # both feet slid 1 mm
     assert env._foot_slip() == pytest.approx(2 * 0.001 / env.control_dt / io.V_REF, rel=1e-6)
     assert env._foot_slip() == 0.0                                  # feet still: no slip
+
+
+def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
+    """R4: one push every push_interval_s (not a chance per step); the critic sees both sole heights."""
+    env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_perception=True, privileged=True)
+    obs = env.reset()
+    assert obs[-2:] == pytest.approx(env.data.xpos[env.sole_ids, 2], abs=1e-6)
+    lo, hi = (round(s / env.control_dt) for s in env_mod.RANDOMIZE["push_interval_s"])
+    assert lo <= env.push_at <= hi
+    env.step_count = env.push_at - 1
+    env._disturb()
+    assert env.perturb_steps_left == 0                                 # not yet
+    env.step_count += 1
+    first = env.push_at
+    env._disturb()
+    assert np.linalg.norm(env.perturb_force) > 0 and lo <= env.push_at - first <= hi

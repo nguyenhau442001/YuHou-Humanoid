@@ -523,3 +523,17 @@ Template:
 - **Dropped:** a soft joint-limit penalty (90 % of the range): the reference gait straightens the knee to 0.001 rad
   of its stop and the resting shoulder roll sits on its stop, so it would punish the gait itself.
 - **Files:** `yuhou_rl_config.py`, `yuhou_rl_reward.py`, `yuhou_policy_io.py` (ActionMap.ref), `yuhou_rl_env.py`
+
+## 2026-12-20 — Randomization R4 and sensor models F1
+- **Chose:** a push every 5-6 s (`push_interval_s`) instead of a 0.06 chance per control step, which pushed about
+  3 times a second; no terrain jitter (it moved the base up and down, not the floor); the critic sees both sole
+  heights (`PRIV_DIM` 12). `sim_realism` gains FSR402 pads (gain 0.7-1.3 and +-0.3 N offset per pad and episode,
+  drift, noise, 0.5 N hysteresis, 0.2 N activation, 20 N saturation, a pad dead for an episode 5 %, a sample
+  dropout 1 %), accelerometer z noise and ToF gain, noise and dropouts; they reach the 64-dim observation.
+- **Why:** The actor used FSR, accelerometer and ToF exactly as MuJoCo computes them; hobby FSRs are noisy and
+  creep. With the old pushes s3_omni fell in 0.73 of the fixed-eval episodes, with the new ones in about 0.12: most
+  falls were pushes. Fixed-eval baselines taken before this change do not compare with later ones.
+- **Kept:** the encoder offset (`POT_OFFSET` +-1 deg, close to Unitree's +-0.015 rad); the hurdle model, which
+  also lifts the base 5 mm (to revisit).
+- **Files:** `sim_realism.py`, `yuhou_rl_config.py`, `yuhou_rl_randomize.py`, `yuhou_rl_env.py`,
+  `train_yuhou_ppo.py` (`--terrain-roughness` removed), tests
