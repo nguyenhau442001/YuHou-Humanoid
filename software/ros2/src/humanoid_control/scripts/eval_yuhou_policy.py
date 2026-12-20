@@ -100,7 +100,7 @@ def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=50
     sess = ort.InferenceSession(str(onnx_path))
     meta = read_policy_meta(sess)
     kw = dict(use_residual=meta["residual"], straight_line=meta["straight_line"], use_perception=meta["perception"],
-              max_episode_steps=steps)
+              action_scale=meta["action_scale"], max_episode_steps=steps)
     np.random.seed(seed)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=perturb_prob, **kw)
     env.dr_level = dr

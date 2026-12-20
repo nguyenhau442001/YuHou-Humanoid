@@ -437,3 +437,12 @@ def test_stand_with_zero_command_and_no_command_jumps(check_prerequisites):
     assert env.action_map.amp == 0.0                                # 2 s after the stop: back to standing
     env.command = np.array([io.V_REF, 0.0, 0.0])
     assert env._stand_still() == 0.0
+
+
+def test_action_scale_reaches_the_env_and_the_onnx_metadata(check_prerequisites):
+    """R6 A/B: --action-scale sets the envs' ActionMap and is written into the ONNX, which eval and the node read."""
+    import yuhou_policy_io as io
+    vec = env_mod.VectorYuHouEnv(num_envs=1, action_scale=0.057)
+    assert vec.envs[0].action_map.scale == 0.057
+    assert io.policy_meta(True, False, True, 0.057)["action_scale"] == 0.057
+    assert io.policy_meta(True, False, True)["action_scale"] == io.ACTION_SCALE

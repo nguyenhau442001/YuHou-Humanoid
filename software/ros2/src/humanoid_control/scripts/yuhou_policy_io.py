@@ -280,8 +280,8 @@ class ActionMap:
         return q
 
 
-def policy_meta(residual, straight_line, perception):
+def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE):
     """Metadata the trainer writes into the ONNX file so the node rebuilds the same ActionMap."""
     return {"robot": ROBOT_TAG, "residual": bool(residual), "straight_line": bool(straight_line),
-            "perception": bool(perception), "action_scale": ACTION_SCALE, "action_filter": ACTION_FILTER,
+            "perception": bool(perception), "action_scale": float(action_scale), "action_filter": ACTION_FILTER,
             "control_dt": CONTROL_DT}

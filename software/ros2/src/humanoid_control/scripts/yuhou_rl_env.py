@@ -354,7 +354,8 @@ class VectorYuHouEnv:
     def __init__(self, num_envs=16, decimation=20, max_episode_steps=500,
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
-                 straight_line=False, target_speed=None, use_perception=False, privileged=False):
+                 straight_line=False, target_speed=None, use_perception=False, privileged=False,
+                 action_scale=io.ACTION_SCALE):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -372,6 +373,7 @@ class VectorYuHouEnv:
                 target_speed=target_speed,
                 use_perception=use_perception,
                 privileged=privileged,
+                action_scale=action_scale,
             )
             for _ in range(num_envs)
         ]

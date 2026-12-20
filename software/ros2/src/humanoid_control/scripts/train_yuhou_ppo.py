@@ -902,6 +902,7 @@ def train(args):
         target_speed=getattr(args, "target_speed", None),
         use_perception=getattr(args, "perception", False),
         privileged=getattr(args, "privileged_critic", False),
+        action_scale=args.action_scale,
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1126,7 +1127,8 @@ def train(args):
                 torch.save(ckpt, run_dir / f"ckpt_{iteration:06d}.pt")
             export_policy_onnx(actor, run_dir / "policy_latest.onnx", obs_norm)
             reg_mod.set_onnx_metadata(run_dir / "policy_latest.onnx", env_mod.io.policy_meta(   # node and eval read it
-                args.residual, getattr(args, "straight_line", False), getattr(args, "perception", False)))
+                args.residual, getattr(args, "straight_line", False), getattr(args, "perception", False),
+                args.action_scale))
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
@@ -1166,7 +1168,7 @@ def train(args):
         arch=policy.arch_name,
         iterations=args.iterations,
         extra_meta=env_mod.io.policy_meta(args.residual, getattr(args, "straight_line", False),
-                                          getattr(args, "perception", False)),
+                                          getattr(args, "perception", False), args.action_scale),
         activate=args.activate,
     )
 
@@ -1211,6 +1213,8 @@ def parse_args():
                         help="Critic also reads sim-only state (base velocity, friction, payload, push); --arch mlp")
     parser.add_argument("--teacher-onnx", type=str, default=None, help="Teacher ONNX model for distillation")
     parser.add_argument("--distill-coef", type=float, default=0.0, help="Distillation loss coefficient")
+    parser.add_argument("--action-scale", type=float, default=env_mod.io.ACTION_SCALE,
+                        help="rad per unit action (R6 A/B: 0.08, or 0.057 = stall / kp); written into the ONNX")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")
