@@ -44,6 +44,7 @@ install(PROGRAMS
   scripts/benchmark_yuhou_sim.py
   scripts/model_registry.py
   scripts/eval_yuhou_policy.py
+  scripts/eval_gates.py
   scripts/train_campaign.py
   scripts/yuhou_watch.py
   scripts/yuhou_visualizer.py

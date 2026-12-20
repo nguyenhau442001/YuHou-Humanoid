@@ -80,3 +80,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
 ## Decisions taken without asking (with reasons)
 - 2026-12-20: gate 1 includes the training pushes (every 5-6 s): a policy that only walks undisturbed is not ready.
 - 2026-12-20: the A/B runs train from scratch: distilling a 0.08-scale teacher would favour A.
+- 2026-12-20 (T1.1): tracking is the episode's mean body-frame velocity after the first second against the command,
+  RMS over episodes. The filtered instantaneous speed put even the reference gait 0.9 V_REF off: the quasi-static
+  gait surges and stops within each 2.7 s step. Turns are held to < 0.3 W_REF, the analogue of the owner's 0.3 V_REF.
+  "Feet never lift" at command 0 means no sole 5 mm or more above where it stood after the first second (pushes on).
