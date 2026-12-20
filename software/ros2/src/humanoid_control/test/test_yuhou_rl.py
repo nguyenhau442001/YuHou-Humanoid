@@ -446,3 +446,23 @@ def test_action_scale_reaches_the_env_and_the_onnx_metadata(check_prerequisites)
     assert vec.envs[0].action_map.scale == 0.057
     assert io.policy_meta(True, False, True, 0.057)["action_scale"] == 0.057
     assert io.policy_meta(True, False, True)["action_scale"] == io.ACTION_SCALE
+
+
+def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeypatch):
+    """docs/rl/obs_noise.md: 60 reads of one physics state differ on every sensor channel (noise model present; the
+    FSR hysteresis hides single small changes) and agree on the channels that are exact on the robot too (commands,
+    own actions, clock, reserved)."""
+    import yuhou_mujoco as mm
+    monkeypatch.setattr(mm, "tof_range", lambda *a, **k: 1.0)            # a target 1 m ahead: ToF in range
+    np.random.seed(4)
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True, realism=True)
+    env.reset(command=np.zeros(3))
+    for _ in range(25):
+        env.step(np.zeros(env.act_dim))
+    env.real.fsr_dead[:] = False
+    reads = np.array([env._sensor_obs() for _ in range(60)])
+    a, changed = reads[0], set(np.flatnonzero(np.ptp(reads, axis=0) > 1e-9))
+    sensors = set(range(0, 31)) | {56, 59}          # 57: a threshold on the noisy ToF, flips only near it
+    loaded = {52 + k for k in range(4) if a[52 + k] > 0}                 # an unloaded pad reads 0 twice
+    assert sensors | loaded <= changed
+    assert changed.isdisjoint(set(range(31, 52)) | {58} | set(range(60, 64)))
