@@ -121,3 +121,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   instead of tracking alone at weight 1 with a 1 V_REF kernel, under which standing still kept 85 % of the term
   at 0.4 V_REF. The reference gait has no vy, so the residual must find the sideways step; every policy so far
   ignored the vy command. Trained on the A/B winner's action scale.
+- 2026-12-21 (T3.1): action scale 0.057 wins the R6 A/B (equal budget cut short by the campaign's regression rule
+  in both arms after gens 2-3): ahead in composite at every generation and in gate 1 at gen 2 (110 vs 141 falls in
+  1000, chatter 0.43 vs 0.66 deg). Both peaked at iteration 500 and slid after; neither falls less than the
+  reference gait alone (gate 1, action 0: 81 in 1000). That is the gap to close next.
