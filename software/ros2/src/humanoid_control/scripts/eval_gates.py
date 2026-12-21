@@ -5,8 +5,9 @@ Gate 1: each command of COMMANDS, EPISODES episodes of 10 s at randomization lev
 (every 5-6 s), fixed seeds; each episode starts standing on the floor (no spawn drop: the robot starts from
 FixStand, as in gate 3). Pass: falls < 1 %, tracking error < 0.1 m/s and < 0.3 V_REF (turns: < 0.3 W_REF), and
 at command 0 no sole rises more than LIFT_MM above where it stood after the first second. Tracking compares the
-episode's mean body-frame velocity (after the first second) with the command, RMS over episodes: the quasi-static
-gait surges and stops within each 2.7 s step, so its instantaneous speed swings ~V_REF around any command.
+episode's mean body-frame velocity with the command, RMS over episodes; the mean is taken over whole gait cycles
+from the first second on: the quasi-static gait surges and stops within each 2.7 s step, and its pelvis sways
++-3.5 cm sideways once a 5.4 s cycle, so a window ending mid-cycle reads ~0.4 V_REF of sideways speed.
 
     python3 eval_gates.py runs/s6_f2/policy_latest.onnx            # or "zero": the reference gait, action 0
     python3 eval_gates.py zero --episodes 20 --json out.json
@@ -40,6 +41,12 @@ PEAK_MAX, MEAN_MAX, HF_HZ = 0.70, 0.30, 5.0     # servo health: |torque| / stall
 HF_MAX = 0.25      # chatter: deg RMS above HF_HZ of the policy's part of a joint command (command - reference
 #                    gait); half the servo deadband (sim_realism). The reference itself carries ~0.25-0.6 deg there
 #                    (corners between its smoothstep segments, the fast knee swing): reported, not gated.
+
+
+def cycle_mean(v, dt):
+    """Mean of v over the whole gait cycles from its start (all of v if shorter than one cycle)."""
+    n = int(round(2 * io.gait.T_STEP / dt))
+    return np.mean(v[:len(v) // n * n] if len(v) >= n else v, axis=0)
 
 
 def hf_share(targets, dt):
@@ -102,7 +109,7 @@ def episodes(task):
                 falls += int(term)
                 break
         if v and not term:                                       # a fall counts once, as a fall
-            err2 += (np.mean(v, axis=0) - env.command) ** 2
+            err2 += (cycle_mean(v, env.control_dt) - env.command) ** 2
             n += 1
             lift = max(lift, up)
         hf.append((hf_share(resid, env.control_dt), hf_share(targets, env.control_dt)))

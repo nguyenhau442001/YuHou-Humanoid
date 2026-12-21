@@ -50,3 +50,11 @@ def test_stress_widens_friction_mass_latency_and_pushes():
     spread = lambda a: np.ptp(a, axis=0)                                # noqa: E731
     assert np.all(spread(wide)[1:] > 1.3 * spread(one)[1:])           # link mass, latency, push force
     assert spread(wide)[0] > 1.2 * spread(one)[0] and wide[:, 0].min() >= 0.05     # friction, clipped at 0.05
+
+
+def test_tracking_mean_spans_whole_gait_cycles():
+    import numpy as np
+    dt, n = 0.02, int(round(2 * g.io.gait.T_STEP / 0.02))
+    sway = np.sin(2 * np.pi * np.arange(450) / n)[:, None]     # zero-mean sway, 1.67 cycles
+    assert abs(g.cycle_mean(sway, dt)[0]) < 1e-9 < abs(np.mean(sway))
+    assert g.cycle_mean(sway[:50], dt)[0] == pytest.approx(np.mean(sway[:50]))

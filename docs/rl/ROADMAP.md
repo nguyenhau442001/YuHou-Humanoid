@@ -110,3 +110,10 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   whatever the command or pushes; standing, none did without pushes and 0-2 of 30 did with them, each ~1 s after
   a 4-7 N push. The robot starts from FixStand (gate 3 cannot drop it either, and gate 3 is compared with gate 1).
   Training keeps the drop. The thresholds are unchanged.
+- 2026-12-21: gate-1 tracking averages over whole gait cycles (5.4 s, from the first second; was 1-10 s). The pelvis
+  sways +-3.5 cm sideways once a cycle, so the 9 s window (1.67 cycles) always ended on the other side and read
+  -0.3 to -0.4 V_REF of sideways speed with sd 0.03 for every walking command, the reference gait and every policy
+  alike: a measurement artefact, not a drift (nominal 30 s walk: 4 cm). Reference gait, 20 episodes: fwd_1 0.39 ->
+  0.20 V_REF, side_l / side_r 0.72 / 0.14 -> 0.42 / 0.42 (it does not step sideways at all: vy is not in the
+  reference). Thresholds unchanged. Found with it: s6_f2 gen 0 ignores the vy command (side_l vy = side_r vy), and
+  falls 22/50 at fwd_1.5, 19 of them 6-9 s in without a push, where the reference's weight shift falls short.
