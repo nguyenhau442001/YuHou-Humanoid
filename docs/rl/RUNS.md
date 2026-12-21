@@ -13,7 +13,9 @@ evaluation is named. Scores from different code versions are not comparable; the
 | s6_f2 | `feat/rl-f2-stand-still` | as above with `--perturb-prob 0.06` | gen 0 (iter 800): composite 69.9 (fall 85.9, push 33.3, slope 50; training fall rate 0.156) | stopped at 1146 (M0): trained before the deadband and kv-per-stall servo model |
 | s7_a080 | `fix/rl-gate-start-standing` | R6 A/B arm A: action scale 0.08, from scratch, 4 workers | composite 70.3 / 70.8 / 70.1 / 68.5 (gens 0-3); gate 1 gen 2: falls 8-35 %, 141 in 1000, chatter 0.66 deg | stopped by the regression rule (wz 53.9 -> 37.1) |
 | s7_b057 | `fix/rl-gate-start-standing` | R6 A/B arm B: action scale 0.057 | composite 76.8 / 73.0 / 71.7; gate 1 gen 2: falls 7-29 %, 110 in 1000, fwd tracking 0.14 V_REF, chatter 0.43 deg | winner; stopped by the regression rule (slope 87.5 -> 50, 8 episodes) |
-| s8_sidestep | `feat/rl-sidestep-reward` | s7_b057 with vy paid as vx under a sidestep command | running | control: s7_b057 |
+| s8_sidestep | `feat/rl-sidestep-reward` | s7_b057 with vy paid as vx under a sidestep command | composite 76.4 / 70.6; gate 1 gen 0 against s7_b057 gen 0: falls 82 vs 102 in 1000, chatter 0.08 vs 0.19 deg (passes), sidestep still not learned (side_l 0.47 vs 0.45 V_REF) | stopped at 1100 for s10's CPU; s9 carries the change |
+| s9_imu_slope | `fix/rl-imu-slope` | s8 with the IMU seeing slopes | running | control: s8 |
+| s10_batch16k | `fix/rl-imu-slope` | s9 with 256 envs (16k samples an iteration, was 4k), generations of 125 iterations (same samples) | running | control: s9. Every run so far peaks at iteration ~500, when the curriculum tops out, and its training reward stays flat after |
 
 Command of s6_f2:
 
