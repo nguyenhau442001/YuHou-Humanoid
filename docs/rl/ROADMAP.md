@@ -125,3 +125,9 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   in both arms after gens 2-3): ahead in composite at every generation and in gate 1 at gen 2 (110 vs 141 falls in
   1000, chatter 0.43 vs 0.66 deg). Both peaked at iteration 500 and slid after; neither falls less than the
   reference gait alone (gate 1, action 0: 81 in 1000). That is the gap to close next.
+- 2026-12-21 (bug): the simulated IMU read gravity as the world -z, but a slope is simulated by tilting the model's
+  gravity, so no policy ever saw a slope (the real MPU6050 does). Found from the falls of s7_b057's best policy:
+  downhill (gravity forward) 19 of 60 walking episodes with a slope fell against 7 of 190 without, every one
+  downhill, none uphill; its ankle-pitch action barely changed with the slope (-0.16 at +8 deg, -0.29 at -8 deg,
+  the wrong way), while a fixed +0.06 rad ankle offset saved 7 of its 12 fwd_1.5 falls. The IMU now reads the
+  model's gravity (observation and the sim2sim sensors); the fall test stays on the floor normal.

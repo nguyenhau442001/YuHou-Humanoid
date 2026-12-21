@@ -395,6 +395,16 @@ def test_sidestep_paid_as_forward_walking(check_prerequisites):
     assert reward(cmd) - reward(0.0) == pytest.approx(gain, rel=0.02)
 
 
+def test_imu_sees_the_slope(check_prerequisites):
+    """A slope tilts the model's gravity: the IMU reading (observation and sensors) tilts with it."""
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True)
+    env.reset(command=np.zeros(3))
+    flat = env._imu_gravity()
+    env.model.opt.gravity[:] = [-9.81 * np.sin(0.15), 0.0, -9.81 * np.cos(0.15)]     # 8.6 deg about y
+    assert np.degrees(np.arccos(np.clip(flat @ env._imu_gravity(), -1, 1))) == pytest.approx(8.6, abs=0.1)
+    assert env.sensors()["gravity"] == pytest.approx(env._imu_gravity(), abs=0.1)
+
+
 def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     """R4: one push every push_interval_s (not a chance per step); the critic sees both sole heights."""
     env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_perception=True, privileged=True)

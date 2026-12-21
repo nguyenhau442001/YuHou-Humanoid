@@ -263,12 +263,19 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                                d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2],
                                io.power_vec(*self.power.read(d.actuator_force[self.all_act_ids]), self.thermal.temps)])
 
+    def _imu_gravity(self):
+        """Unit gravity in the IMU frame. A slope is simulated by tilting the model's gravity, so this reads it, not
+        the floor normal: the MPU6050 on a slope sees the true vertical (it read the floor normal until 2026-12-21,
+        which hid every slope from the policy)."""
+        g = self.model.opt.gravity
+        return self.data.site_xmat[self.imu_site].reshape(3, 3).T @ (g / np.linalg.norm(g))
+
     def sensors(self):
         """The raw readings the robot sends (yuhou_rl_node.PolicyRunner.step's dict), through the same sensor
         models as _sensor_obs: for a controller that runs outside the env (sim2sim). Arm joints have no pot: their
         q is the true angle, which the node does not read."""
         d = self.data
-        gravity = d.site_xmat[self.imu_site].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
+        gravity = self._imu_gravity()
         gyro = d.sensordata[self.imu_sens["imu_gyro"]].copy()
         q, dq = d.qpos[self.all_joint_qadr].copy(), np.zeros(len(gait.JOINTS))
         leg = [gait.JOINTS.index(j) for j in LEG_JOINTS]
@@ -285,7 +292,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
         d = self.data
-        gravity = d.site_xmat[self.imu_site].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
+        gravity = self._imu_gravity()
         gyro = d.sensordata[self.imu_sens["imu_gyro"]]
         leg_q_err = d.qpos[self.leg_joint_qadr] - self.leg_q_nominal
         leg_dq = d.qvel[self.leg_joint_dadr]
