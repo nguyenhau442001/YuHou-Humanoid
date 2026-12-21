@@ -8,7 +8,7 @@ REWARD_TASK = {
     "vel_track": 2.5,           # exp(-err^2) tracking of the step-averaged vx
     "vel_progress": 1.2,        # progress toward the command, -0.5..1 of it
     "ang_vel": 0.8,             # exp(-err^2) tracking of wz
-    "lat_vel": 1.0,             # exp(-err^2) tracking of vy, when a sidestep is commanded
+    "lat_vel": 1.5,             # vy, when a sidestep is commanded: vel_track and vel_progress, as vx
     "alive": 1.0,
 }
 

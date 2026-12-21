@@ -378,6 +378,23 @@ def test_posture_and_foot_slip_terms(check_prerequisites):
     assert env._foot_slip() == 0.0                                  # feet still: no slip
 
 
+def test_sidestep_paid_as_forward_walking(check_prerequisites):
+    """Under a sidestep command vy earns tracking + progress as vx does: walking it beats standing by about the
+    vx terms' margin (the reference gait has no vy, so the policy must find it)."""
+    import yuhou_policy_io as io
+    from yuhou_rl_config import REWARD_TASK as T
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True)
+    cmd = 0.4 * io.V_REF
+
+    def reward(vy):
+        env.reset(command=np.array([0.0, cmd, 0.0]))
+        env.data.qvel[env.va:env.va + 3] = env.data.xmat[env.base_id].reshape(3, 3) @ [0.0, vy, 0.0]
+        env.v_avg = np.array([0.0, vy, 0.0])
+        return env._compute_reward(np.zeros(env.act_dim))
+    gain = T["lat_vel"] * (T["vel_track"] * (1.0 - np.exp(-0.16)) + T["vel_progress"])
+    assert reward(cmd) - reward(0.0) == pytest.approx(gain, rel=0.02)
+
+
 def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     """R4: one push every push_interval_s (not a chance per step); the critic sees both sole heights."""
     env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_perception=True, privileged=True)

@@ -117,3 +117,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   0.20 V_REF, side_l / side_r 0.72 / 0.14 -> 0.42 / 0.42 (it does not step sideways at all: vy is not in the
   reference). Thresholds unchanged. Found with it: s6_f2 gen 0 ignores the vy command (side_l vy = side_r vy), and
   falls 22/50 at fwd_1.5, 19 of them 6-9 s in without a push, where the reference's weight shift falls short.
+- 2026-12-21 (T3.2, reward group): a commanded sidestep pays vy as vx is paid (tracking 2.5 + progress 1.2, x 1.5),
+  instead of tracking alone at weight 1 with a 1 V_REF kernel, under which standing still kept 85 % of the term
+  at 0.4 V_REF. The reference gait has no vy, so the residual must find the sideways step; every policy so far
+  ignored the vy command. Trained on the A/B winner's action scale.

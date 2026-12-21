@@ -81,8 +81,11 @@ class Reward:
 
         # 6. Lateral velocity handling (allow side-strafing if commanded)
         if abs(self.command[1]) > 0.2 * io.V_REF:
+            # paid as vx is (tracking + progress): with tracking alone at weight 1, standing still under a 0.4 V_REF
+            # sidestep kept 85 % of it, and no policy learned to step sideways (the reference gait has no vy)
             r_lat_vel = float(np.exp(-((vy_avg - self.command[1]) / io.V_REF) ** 2))
-            p_lateral_vel = T["lat_vel"] * r_lat_vel
+            lat_progress = float(np.clip(vy_avg * np.sign(self.command[1]) / abs(self.command[1]), -0.5, 1.0))
+            p_lateral_vel = T["lat_vel"] * (T["vel_track"] * r_lat_vel + T["vel_progress"] * lat_progress)
         else:
             # bounded: the gait's own weight shift sways the pelvis ~3 V_REF sideways, and an unbounded square
             # of a fall's ~0.3 m/s (-200 a step) made dying early pay more than the -5 termination
