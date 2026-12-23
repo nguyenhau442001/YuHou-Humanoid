@@ -18,6 +18,7 @@ import argparse
 import concurrent.futures
 import copy
 import csv
+import math
 import os
 from pathlib import Path
 import sys
@@ -950,6 +951,9 @@ def train(args):
     else:
         policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden,
                                 priv_dim=vec_env.priv_dim).to(device)
+    if args.init_std > 0:     # exploration in rad scales with the action bound: start an absolute policy quieter
+        with torch.no_grad():
+            policy.log_std.fill_(math.log(args.init_std))
 
     # Resume from existing checkpoint if specified (weights only, or a full ckpt_*.pt with optimizer and obs norm)
     full_ckpt = None
@@ -1221,6 +1225,8 @@ def parse_args():
     parser.add_argument("--action-bound", type=float, default=0.0,
                         help="> 0: absolute mode, legs = reference + action x room to the joint limit, at most this "
                              "(rad); 0: residual +-action_scale. Written into the ONNX")
+    parser.add_argument("--init-std", type=float, default=0.0,
+                        help="> 0: initial action std (default: the network's exp(-1.2) = 0.30)")
     parser.add_argument("--reward", choices=("full", "minimal"), default="full",
                         help="Reward set: full (~20 terms) or minimal (8, REWARD_MINIMAL in yuhou_rl_config)")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
