@@ -143,3 +143,8 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   (rad, 0 = today's residual). Leg targets = reference + a x min(room to the joint limit, action_bound); the
   reference still drives the posture (imitation) reward. Old ONNX files read 0 and evaluate as before. Reason: the
   0.057 rad residual cannot lean the 0.17 rad a 9-10 deg downhill needs (feasibility entry above).
+- 2026-12-23 (agent audit of the reward): opt-in `--reward minimal` (8 terms + FALL: velocity tracking over the last
+  gait cycle with vy in the same kernel, turn, foot-height gap from the reference, posture imitation, feet tilt and
+  crossing, alive, upright, action rate). Found with it: the full set's action_rate always read 0 (prev_action was
+  overwritten before the reward), seven of its terms carry under 0.005 a step, lateral_sway and roll_vel punish the
+  gait's own sway, straight_y/yaw score what no sensor sees. The full set is unchanged (identical on 600 states).

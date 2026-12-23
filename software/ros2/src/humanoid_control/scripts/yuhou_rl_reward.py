@@ -2,11 +2,14 @@
 """Reward (block 4 of the RL pipeline): what the policy is paid for (velocity and turn tracking, upright, height,
 foot clearance, staying alive) and penalised for (tilt, sway, drift, jerky or large actions, falling).
 A mixin of yuhou_rl_env.YuHouEnv: it reads the env's state (data, command, action_map, v_avg)."""
+from collections import deque
+
 import numpy as np
 
 import yuhou_gait as gait
 import yuhou_mujoco as mm
-from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_STYLE as S, REWARD_TASK as T, RUN_VX
+from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_MINIMAL as M, REWARD_STYLE as S, \
+    REWARD_TASK as T, RUN_VX
 import yuhou_policy_io as io
 
 STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
@@ -18,6 +21,8 @@ class Reward:
         """Locomotion reward function with robust perturbation recovery."""
         if terminated:
             return FALL
+        if getattr(self, "reward_set", "full") == "minimal":
+            return self._minimal_reward(action)
 
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         v_world = self.data.qvel[self.va:self.va + 3]
@@ -48,15 +53,7 @@ class Reward:
         r_ang_vel = np.exp(-((wz_avg - self.command[2]) / io.W_REF) ** 2)
 
         # 3. Upright posture reward & adaptive roll/pitch lean (Direction 2)
-        theta_roll = float(np.arctan2(r_mat[2, 1], r_mat[2, 2]))
-        theta_pitch = float(np.arctan2(-r_mat[2, 0], np.sqrt(r_mat[2, 1] ** 2 + r_mat[2, 2] ** 2)))
-
-        # Pitch: lean into a slope (no speed lean: the gait is quasi-static). Roll: follow the reference
-        # gait's planned pelvis roll toward the loaded foot (yuhou_gait LEAN) when residual, else stay level.
-        g_x = -self.model.opt.gravity[0]
-        g_z = -self.model.opt.gravity[2]
-        pitch_err = theta_pitch - float(np.arctan2(g_x, g_z))
-        roll_err = theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
+        pitch_err, roll_err = self._tilt_error(r_mat)
 
         p_roll_tilt = S["roll_tilt"] * (roll_err ** 2)
         p_roll_vel = S["roll_vel"] * (omega_base[0] ** 2)
@@ -124,6 +121,43 @@ class Reward:
             p_straight_yaw
         )
         return float(total_reward)
+
+    def _tilt_error(self, r_mat):
+        """(pitch, roll) off the target. Pitch: lean into a slope (no speed lean: the gait is quasi-static). Roll:
+        follow the reference gait's planned pelvis roll toward the loaded foot (yuhou_gait LEAN) when residual."""
+        theta_roll = float(np.arctan2(r_mat[2, 1], r_mat[2, 2]))
+        theta_pitch = float(np.arctan2(-r_mat[2, 0], np.sqrt(r_mat[2, 1] ** 2 + r_mat[2, 2] ** 2)))
+        pitch_err = theta_pitch - float(np.arctan2(-self.model.opt.gravity[0], -self.model.opt.gravity[2]))
+        return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
+
+    def _minimal_reward(self, action):
+        """REWARD_MINIMAL: 8 terms (+ FALL), after Seo et al. 2025."""
+        r_mat = self.data.xmat[self.base_id].reshape(3, 3)
+        if self.step_count <= 1:      # tracking: mean (vx, vy, wz) over the last gait cycle (gate 1's measure)
+            self.trail = deque(maxlen=round(2 * gait.T_STEP / self.control_dt) + 1)
+        self.trail.append((self.data.xpos[self.base_id][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
+        (p0, y0), (p1, y1) = self.trail[0], self.trail[-1]
+        d, c, s = p1 - p0, np.cos(y1), np.sin(y1)
+        v = np.array([c * d[0] + s * d[1], c * d[1] - s * d[0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi])
+        err = (v / (2 * gait.T_STEP) - self.command) / SPEED
+        pitch_err, roll_err = self._tilt_error(r_mat)
+        soles = [self.data.xpos[s] for s in self.sole_ids]
+        T = gait.MODEL.fk(dict(zip(gait.JOINTS, self.action_map.ref)))   # the reference's planned sole gap
+        planned = abs((gait.Rx(self.action_map.ref_roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
+        tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
+        gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y
+        terms = {
+            "lin_vel": np.exp(-(err[0] ** 2 + err[1] ** 2) / M["lin_sigma"] ** 2),
+            "ang_vel": np.exp(-err[2] ** 2),
+            "foot_height": np.exp(-((abs(soles[0][2] - soles[1][2]) - planned) / (0.5 * gait.LIFT)) ** 2),
+            "posture": self._posture(),
+            "feet": tilt + max(0.0, gait.HIP_Y - gap) / gait.HIP_Y,
+            "alive": 1.0,
+            "upright": np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025),
+            "action_rate": np.sum((action - self.action_before) ** 2),
+        }
+        self.reward_terms = terms
+        return float(sum(M[k] * v for k, v in terms.items()))
 
     def _posture(self):
         """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""

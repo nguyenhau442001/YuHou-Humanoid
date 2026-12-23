@@ -103,9 +103,12 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
-                 prefix="", data=None, privileged=False, action_bound=0.0):
+                 prefix="", data=None, privileged=False, action_bound=0.0,
+                 reward_set="full"):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
-        PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged)."""
+        PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
+        "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL)."""
+        self.reward_set = reward_set
         self.prefix, self.shared = prefix, data is not None
         if model is None:
             self.model, _ = build_yuhou_model()
@@ -349,6 +352,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                           io.STALL_NM[[gait.JOINTS.index("l_hip_roll"), gait.JOINTS.index("r_hip_roll")]])
 
         self.step_count += 1
+        self.action_before = self.prev_action.copy()   # the minimal reward's action rate (the full one reads 0)
         self.prev_action = raw_action.copy()
 
         obs = self._get_obs()
@@ -382,7 +386,8 @@ class VectorYuHouEnv:
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, privileged=False,
-                 action_scale=io.ACTION_SCALE, action_bound=0.0):
+                 action_scale=io.ACTION_SCALE, action_bound=0.0,
+                 reward_set="full"):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -402,6 +407,7 @@ class VectorYuHouEnv:
                 privileged=privileged,
                 action_scale=action_scale,
                 action_bound=action_bound,
+                reward_set=reward_set,
             )
             for _ in range(num_envs)
         ]

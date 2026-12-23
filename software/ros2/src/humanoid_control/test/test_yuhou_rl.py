@@ -493,3 +493,25 @@ def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeyp
     loaded = {52 + k for k in range(4) if a[52 + k] > 0}                 # an unloaded pad reads 0 twice
     assert sensors | loaded <= changed
     assert changed.isdisjoint(set(range(31, 52)) | {58} | set(range(60, 64)))
+
+
+def test_minimal_reward_set(check_prerequisites):
+    """--reward minimal: 8 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle;
+    the action rate sees the previous action. The default stays the full set."""
+    import yuhou_policy_io as io
+    from yuhou_rl_config import FALL, REWARD_MINIMAL as M
+    assert env_mod.YuHouEnv().reward_set == "full"
+    env = env_mod.YuHouEnv(use_perception=True, use_residual=True, reward_set="minimal")
+    env.reset(command=np.array([io.V_REF, 0.0, 0.0]))
+    a = np.full(env.act_dim, 0.1)
+    env.step(np.zeros(env.act_dim))
+    r = env.step(a)[1]
+    assert len(env.reward_terms) <= 8 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
+    assert env.reward_terms["action_rate"] == pytest.approx(np.sum(a ** 2))
+    assert env.reward_terms["lin_vel"] == pytest.approx(np.exp(-1.0 / M["lin_sigma"] ** 2), abs=0.01)   # standing
+    cycle = 2 * env_mod.gait.T_STEP
+    env.trail.clear()                                       # walked 1 V_REF straight ahead for one cycle
+    env.trail.append((env.data.xpos[env.base_id][:2] - [io.V_REF * cycle, 0.0], 0.0))
+    env._compute_reward(a)
+    assert env.reward_terms["lin_vel"] > 0.99 and env.reward_terms["feet"] < 0.01
+    assert env._compute_reward(a, terminated=True) == FALL

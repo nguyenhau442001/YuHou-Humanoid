@@ -32,6 +32,19 @@ REWARD_STYLE = {
 }
 CONTACT_N = 1.0                 # N: a foot bears weight above this normal force (heel + toe pads)
 
+# Reward, minimal set (--reward minimal; after Seo et al. 2025): replaces both groups above, FALL stays.
+REWARD_MINIMAL = {
+    "lin_vel": 2.0,             # exp(-|(vx, vy) over the last gait cycle - command|^2 / (lin_sigma V_REF)^2)
+    "ang_vel": 1.0,             # exp(-(wz over the last gait cycle - command)^2 / W_REF^2)
+    "foot_height": 1.0,         # exp(-((sole z gap - reference's planned gap) / (0.5 LIFT))^2)
+    "posture": 1.5,             # imitation of the reference gait, as "posture" above (stands to the default pose)
+    "feet": -1.0,               # soles' tilt (rad^2, summed) + crossing (share of HIP_Y the feet come too close)
+    "alive": 1.0,
+    "upright": 1.0,             # as "upright" above (slope and the reference's roll allowed)
+    "action_rate": -0.05,       # sum((action - previous action)^2)
+    "lin_sigma": 0.5,           # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
+}
+
 # Posture: how far (rad) each joint may stray from the reference gait's command, by regime. The command sets the
 # regime: stand (every component under 0.1 V_REF / W_REF), run (|vx| over RUN_VX V_REF), else walk. The leg
 # residual reaches ACTION_SCALE (0.08 rad), the arms 1.5 times that; the servo sag the command carries is

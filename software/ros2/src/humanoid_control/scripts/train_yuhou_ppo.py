@@ -904,6 +904,7 @@ def train(args):
         privileged=getattr(args, "privileged_critic", False),
         action_scale=args.action_scale,
         action_bound=args.action_bound,
+        reward_set=getattr(args, "reward", "full"),
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1220,6 +1221,8 @@ def parse_args():
     parser.add_argument("--action-bound", type=float, default=0.0,
                         help="> 0: absolute mode, legs = reference + action x room to the joint limit, at most this "
                              "(rad); 0: residual +-action_scale. Written into the ONNX")
+    parser.add_argument("--reward", choices=("full", "minimal"), default="full",
+                        help="Reward set: full (~20 terms) or minimal (8, REWARD_MINIMAL in yuhou_rl_config)")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")
