@@ -53,8 +53,8 @@ HIP_ROLL = (LEG_JOINTS.index("l_hip_roll"), LEG_JOINTS.index("r_hip_roll"))
 STALL_NM = np.array([gait.MODEL.joints[j]["effort"] for j in gait.JOINTS])   # URDF effort = catalogue stall
 
 # ------------------------------------------------------------------ electrical and thermal models (estimates)
-# stall current at 6 V per servo (hardware.py: DS3218 / DS3225 2.5, MG92B 1.2, MG90S 0.95, SG90 0.75)
-STALL_A = {"hip_yaw": 1.2, "shoulder_pitch": 0.95, "hip_roll": 2.5, "hip_pitch": 2.5, "knee": 2.5,
+# stall current at 6 V per servo (hardware.py: DS3218 2.5, HPS-4518SG 4.7, MG92B 1.2, MG90S 0.95, SG90 0.75)
+STALL_A = {"hip_yaw": 1.2, "shoulder_pitch": 0.95, "hip_roll": 4.7, "hip_pitch": 2.5, "knee": 4.7,
            "ankle_pitch": 2.5, "ankle_roll": 2.5}     # every other joint: SG90
 STALL_A_PER_NM = np.array([STALL_A.get(j[2:], 0.75) for j in gait.JOINTS]) / STALL_NM   # A per N.m, per joint
 IDLE_A = 0.01                   # A per servo holding no load

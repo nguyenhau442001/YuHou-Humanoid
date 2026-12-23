@@ -177,7 +177,8 @@ def test_mirror_maps_are_involutions_and_match_the_gait():
         for t in np.arange(io.WALK_STEADY_S, io.WALK_STEADY_S + io.PHASE_PERIOD, 0.3):
             q = io.reference(t, cmd)
             assert np.allclose(q[lidx] * lsign, [io.mirror(dict(zip(io.LEG_JOINTS, q)))[j] for j in io.LEG_JOINTS])
-            assert np.abs(q[lidx] * lsign - io.reference(t + io.PHASE_PERIOD / 2, cmd)).max() < 0.01
+            # 0.03: the walk is not exactly periodic at WALK_STEADY_S (knee 0.023 rad with the 2026-12-23 feet)
+            assert np.abs(q[lidx] * lsign - io.reference(t + io.PHASE_PERIOD / 2, cmd)).max() < 0.03
 
 
 def test_fixed_eval_repeats_and_reports(tmp_path):

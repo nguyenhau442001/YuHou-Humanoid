@@ -60,17 +60,24 @@ DS3218 = Servo("DS3218", length=40.0, width=20.0, case_h=36.5, shaft_off=10.0, t
                size="standard", hole_w=10.0, ear_screw="M3x8", stall_a=2.5)                   # MEASURE all
 # DS3225: the same case and pocket as the DS3218 (40 x 20 x 40.5, 60 g), 21 kg.cm at 5 V, 22 at 6 V, 25 at 6.8 V
 DS3225 = replace(DS3218, name="DS3225", stall_kgcm=22.0, speed_s60=0.14)                       # MEASURE
-SERVOS = {s.name: s for s in (MG92B, MG90S, SG90, DS3218, DS3225)}
+# HPS-4518SG (Hiwonder, coreless, steel gears, 180 deg), knee and hip roll since 2026-12-23. Product page
+# hiwonder.com/products/hps-4518sg: 40 x 20 x 40.5 mm, 60 g, 35 kg.cm at 5 V and 45 at 7.4 V, 0.13 s/60 deg at 7.4 V,
+# stall 3.5-5.8 A, 500-2500 us for 0-180 deg. At the 6 V rail: 39.2 kg.cm interpolated like the DS3225; speed and
+# stall current scaled by 7.4 / 6 (ASSUMED). Case, ears and the 25T spline taken as the DS3218's (ASSUMED): MEASURE
+HPS4518SG = replace(DS3218, name="HPS-4518SG", stall_kgcm=39.2, speed_s60=0.16, stall_a=4.7)      # MEASURE
+SERVOS = {s.name: s for s in (MG92B, MG90S, SG90, DS3218, DS3225, HPS4518SG)}
 POCKET_SERVO = {"micro": MG92B, "standard": DS3218}     # the servo each pocket family is built around
 JOINT_SERVO = {  # which servo type sits in which joint (both sides). Hip yaw: MG92B, same case and pocket as the
-    # MG90S, 3.5 vs 2.2 kg.cm: the MG90S ran at 0.7-0.9 stall p99 under the reference gait with DR (2026-12-23)
-    "hip_yaw": "MG92B", "hip_roll": "DS3218", "hip_pitch": "DS3218", "knee": "DS3225", "ankle_pitch": "DS3218",
+    # MG90S, 3.5 vs 2.2 kg.cm: the MG90S ran at 0.7-0.9 stall p99 under the reference gait with DR (2026-12-23).
+    # Knee and hip roll: HPS-4518SG, same case and pocket as the DS3218; with the DS3225 knee
+    # and DS3218 hip roll servo_sizing gave margins 1.00 and 0.94, 0.94 and 0.88 with the shell armour (2026-12-23)
+    "hip_yaw": "MG92B", "hip_roll": "HPS-4518SG", "hip_pitch": "DS3218", "knee": "HPS-4518SG", "ankle_pitch": "DS3218",
     "ankle_roll": "DS3218", "shoulder_pitch": "MG90S", "shoulder_roll": "SG90", "elbow": "SG90",
     "neck_yaw": "SG90", "head_pitch": "SG90",
 }
 # Servo types whose sizes above still come from datasheets. Remove a name once you have measured that servo
 # with calipers and typed the numbers in (see docs/mechanical/test_print.md).
-UNMEASURED = {"MG92B", "MG90S", "SG90", "DS3218", "DS3225"}
+UNMEASURED = {"MG92B", "MG90S", "SG90", "DS3218", "DS3225", "HPS-4518SG"}
 
 
 # ---------------------------------------------------------------- horn (the round disc horn sold with the servo)

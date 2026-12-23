@@ -639,3 +639,14 @@ Template:
 - **Dropped:** lowering the battery (−3 mm CoM, +0.2°); DS3218/MG996R hip yaw (+85–95 g and a new pocket).
 - **Open:** knee and hip-pitch still peak at stall at touchdown; old policies (s9–s12) are on the previous twin.
 - **Files:** `leg.py`, `hardware.py`, `gen_docs.py`, `gen_manual.py`, BOM, regenerated URDF/MJCF/meshes/drawings.
+
+## 2026-12-23 — HPS-4518SG on knee and hip roll; sole 15 mm wider outboard
+- **Chose:** the Hiwonder HPS-4518SG (35 kg.cm at 5 V, 45 at 7.4 V; 39.2 assumed at 6 V) on the knees and hip
+  rolls, same case and pocket as the DS3218; `leg.SOLE_OUT` 24 → 39 mm (sole 80.4 → 95.4 mm, outboard only).
+- **Why:** a sweep of 15+ shape changes found none that lifts the knee and hip-roll margins (1.00 / 0.94, 0.94 / 0.88
+  with the Light Armour) to 1.10; hip-roll torque is about mass × HIP_Y. The servo gives 1.57 / 1.68 with the
+  armour. The wider sole was the best shape change per effort: side push +29 %, mid-step push +30–47 %.
+- **Dropped:** narrower hips (feet clash in turns), ankle servos on a linkage, a lighter torso.
+- **Open:** stall current 4.7 A per servo (two per leg ≈ 9.4 A) is over the 6 A leg trip and near the 8 A UBEC; the
+  power path is being resized. All HPS values are UNMEASURED. BOM +1.39M VND.
+- **Files:** `hardware.py`, `leg.py`, BOM, firmware `calibration.json`, `yuhou_policy_io.py` (STALL_A), tests.

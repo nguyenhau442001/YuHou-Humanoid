@@ -117,7 +117,8 @@ def test_deadband_and_no_load_speed():
             mujoco.mj_step(m, d)
             peak = max(peak, abs(d.qvel[r.dof[k]]))
         # knee 0.89, elbow 0.86 w0 (0.43 with the flat kv 0.03 + damping 0.02, before both scaled with stall)
-        assert 0.7 * r.w0[k] < peak <= 1.05 * r.w0[k], j
+        # 1.10: the limit acts per physics step, so a strong servo (HPS-4518SG knee) overshoots w0 by one step
+        assert 0.7 * r.w0[k] < peak <= 1.10 * r.w0[k], j
 
 
 @needs_mujoco

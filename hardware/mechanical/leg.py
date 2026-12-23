@@ -53,8 +53,10 @@ TPU_SOLE = 3.0
 # foot outline under the ankle axes: v3 76 x 38 centred; v4 covers the outboard ankle-roll servo and keeps the
 # inner edge 10 mm inside the pocket face, then reaches SOLE_OUT further outboard (+y): a sideways push in single
 # support tips the robot over the stance foot's outer edge (foot width study, 2026-12-16). Length 120 -> 140: the
-# standing robot tipped forward on a 10 deg downhill and under 8 N 60 ms pushes (foot length study, 2026-12-23)
-SOLE_OUT = 24.0 if V4 else 0.0
+# standing robot tipped forward on a 10 deg downhill and under 8 N 60 ms pushes (foot length study, 2026-12-23).
+# SOLE_OUT 24 -> 39: in the twin a mid-step push toward the stance foot's outer edge, the weakest, holds 4.6 -> 6.1 N,
+# a side slope 17 -> 20 deg; the outer edge stays inside the elbows (y 106 vs 113) (shape sweep, 2026-12-23)
+SOLE_OUT = 39.0 if V4 else 0.0
 SOLE = (dict(length=140.0, width=PB0 + PB1 + 12.0 + SOLE_OUT, x=0.0, y=(PB1 - PB0 - 8.0 + SOLE_OUT) / 2) if V4
         else dict(length=76.0, width=38.0, x=0.0, y=0.0))
 # FSR 402 (Interlink datasheet, ASSUMED): disc Ø18.28, 0.46-0.55 thick, tail 56 long; toe and heel under the plate,
