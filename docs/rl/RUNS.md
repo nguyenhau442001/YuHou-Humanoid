@@ -14,8 +14,8 @@ evaluation is named. Scores from different code versions are not comparable; the
 | s7_a080 | `fix/rl-gate-start-standing` | R6 A/B arm A: action scale 0.08, from scratch, 4 workers | composite 70.3 / 70.8 / 70.1 / 68.5 (gens 0-3); gate 1 gen 2: falls 8-35 %, 141 in 1000, chatter 0.66 deg | stopped by the regression rule (wz 53.9 -> 37.1) |
 | s7_b057 | `fix/rl-gate-start-standing` | R6 A/B arm B: action scale 0.057 | composite 76.8 / 73.0 / 71.7; gate 1 gen 2: falls 7-29 %, 110 in 1000, fwd tracking 0.14 V_REF, chatter 0.43 deg | winner; stopped by the regression rule (slope 87.5 -> 50, 8 episodes) |
 | s8_sidestep | `feat/rl-sidestep-reward` | s7_b057 with vy paid as vx under a sidestep command | composite 76.4 / 70.6; gate 1 gen 0 against s7_b057 gen 0: falls 82 vs 102 in 1000, chatter 0.08 vs 0.19 deg (passes), sidestep still not learned (side_l 0.47 vs 0.45 V_REF) | stopped at 1100 for s10's CPU; s9 carries the change |
-| s9_imu_slope | `fix/rl-imu-slope` | s8 with the IMU seeing slopes | running | control: s8 |
-| s10_batch16k | `fix/rl-imu-slope` | s9 with 256 envs (16k samples an iteration, was 4k), generations of 125 iterations (same samples) | running | control: s9. Every run so far peaks at iteration ~500, when the curriculum tops out, and its training reward stays flat after |
+| s9_imu_slope | `fix/rl-imu-slope` | s8 with the IMU seeing slopes | composite 77.0 (gen 0, best so far); gate 1 gen 0: 105 falls in 1000 (reference gait 81) | stopped at ~650 by the owner (feasibility first) |
+| s10_batch16k | `fix/rl-imu-slope` | s9 with 256 envs (16k samples an iteration, was 4k), generations of 125 iterations (same samples) | composite 75.1 (gen 0) | stopped at ~150 (battery). Control: s9. Every run so far peaks at iteration ~500, when the curriculum tops out, and its training reward stays flat after |
 
 Command of s6_f2:
 

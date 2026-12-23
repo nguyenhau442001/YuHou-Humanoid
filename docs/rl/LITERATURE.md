@@ -33,7 +33,8 @@ extraction rather than the text itself.
 4. **Fewer reward terms.** [3] walks robustly with under ten (velocity tracking, foot height, default pose, feet
    orientation, alive, upright, action rate); ours has about twenty, several fighting each other.
 5. **Nobody reports a < 1 % fall gate under pushes.** The sources report speed, tracking error and survival time
-   on hardware. Our gate 1 should be checked for feasibility before it drives more training.
+   on hardware. Checked on 2026-12-23 (ROADMAP): our gate 1 is within reach of the reference gait except its tail
+   (slopes past 8 deg, 7.5 N pushes), and that tail needs the authority of point 1.
 
 ## Proposed order
 

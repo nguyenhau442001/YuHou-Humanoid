@@ -131,3 +131,11 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   downhill, none uphill; its ankle-pitch action barely changed with the slope (-0.16 at +8 deg, -0.29 at -8 deg,
   the wrong way), while a fixed +0.06 rad ankle offset saved 7 of its 12 fwd_1.5 falls. The IMU now reads the
   model's gravity (observation and the sim2sim sensors); the fall test stays on the floor normal.
+- 2026-12-23 (feasibility, the reference gait vs s9 gen 0, 8 s episodes, one 60 ms push at 4 s in 8 directions):
+  gate 1 is not out of reach. The reference gait (action 0) never fell under pushes up to 6 N, standing or walking,
+  DR on or off (7.5 N: 4-12 %), nor on slopes from -8 to +6 deg with DR on; it fell at +-10 deg (83-100 %), and
+  even nominal (mu 1.0, no DR) it cannot stand on a 9-10 deg downhill: standing square to the floor puts the CoM
+  past the toes, and leaning back 0.17 rad exceeds the 0.057 rad residual. s9 gen 0 is no better anywhere and worse
+  downhill (fwd_1 at -8 deg: 100 % vs 0 %); its gate 1 falls are 105 in 1000 against the reference gait's 81.
+  The gate-1 falls come from the tail (slopes past 8 deg, 7.5 N pushes, their mixes), which needs more authority
+  than the residual gives. See [LITERATURE.md](LITERATURE.md).
