@@ -321,6 +321,37 @@ def test_ppo_update_distills_toward_the_teacher():
     assert err() < 0.2 * before
 
 
+def test_ppo_update_mirror_loss_makes_the_actor_symmetric():
+    """--symmetry: the mirror loss pulls the mean on mirrored observations to the mirrored mean, where plain PPO makes
+    it drift; the batch holds only drawn samples, so the clip fraction is plain PPO's (s13's batch of mirrored actions
+    clipped 0.97, then went NaN)."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import Mirror, MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+
+    m, obs = Mirror(64, 0, 32, "cpu"), torch.randn(256, 64)
+    ok = torch.arange(256) % 4 > 0          # a residual walk has no mirror before it is periodic
+    out = {}
+    for coef in (0.0, 30.0):
+        args = argparse.Namespace(ppo_epochs=10, minibatch_size=64, clip_coef=0.2, ent_coef=0.0, vf_coef=0.5,
+                                  max_grad_norm=1.0, symmetry_coef=coef)
+        torch.manual_seed(0)
+        net = MLPActorCritic(obs_dim=64, act_dim=32)
+        with torch.no_grad():
+            net.actor_mean[-2].weight.mul_(30.0)    # a trained actor, not one that outputs ~0 everywhere
+            act, logp, _, _ = net.get_action_and_value(obs)
+        err = lambda: ((net.actor_mean(m.obs(obs[ok])) - m.act(net.actor_mean(obs[ok]))) ** 2).mean().item()  # noqa
+        before = err()
+        clip = ppo_update(net, torch.optim.Adam(net.parameters(), lr=1e-3), None,
+                          (obs, act, logp, torch.randn(256), torch.randn(256)), args, sym=(m.obs(obs), ok, m.act))
+        out[coef] = err(), np.mean(clip), net.sym_loss
+    assert out[30.0][0] < 0.5 * before < out[0.0][0] and np.isfinite(out[30.0][2])
+    assert abs(out[30.0][1] - out[0.0][1]) < 0.05
+
+
 def test_privileged_critic_tail_reaches_the_critic_only(check_prerequisites, tmp_path):
     """--privileged-critic: the env appends PRIV_DIM sim-only values; the actor and the exported ONNX ignore them."""
     torch = pytest.importorskip("torch")
@@ -519,22 +550,24 @@ def test_minimal_reward_set(check_prerequisites):
 
 def test_symmetry_trains_and_mirrors_twice_to_identity(check_prerequisites, tmp_path, monkeypatch):
     """--symmetry: the trainer's mirror is an involution (privileged tail and clock included) and a tiny run of two
-    iterations goes through with twice the batch, its weights finite (the mirrors' NaN log-probs are filled in)."""
+    iterations goes through with the mirror loss, the batch not augmented, the weights and the mirror loss finite."""
     torch = pytest.importorskip("torch")
     import train_yuhou_ppo as tr
     m = tr.Mirror(64, env_mod.PRIV_DIM, 32, "cpu")
     x, a = torch.randn(50, 64 + env_mod.PRIV_DIM), torch.randn(50, 32)
-    x[:25, 49], x[:25, 47] = 1.0, 0.0              # a turn command: the clock stays, else it turns by pi
+    x[:25, 49], x[:25, 47], x[25:, 49] = 1.0, 0.0, 0.0     # a turn command: the clock stays, else it turns by pi
     assert torch.allclose(m.obs(m.obs(x)), x) and torch.allclose(m.act(m.act(a)), a)
     assert torch.equal(m.obs(x)[:25, 50:52], x[:25, 50:52]) and torch.equal(m.obs(x)[25:, 50:52], -x[25:, 50:52])
     monkeypatch.setattr(tr, "REPO", tmp_path)
     monkeypatch.setattr(tr.reg_mod, "register_model", lambda *a, **k: None)
     (tmp_path / "src" / "humanoid_control" / "models").mkdir(parents=True)
-    sizes, update = [], tr.ppo_update
+    sizes, sym_losses, update = [], [], tr.ppo_update
 
-    def counted(policy, opt, sched, batch, *rest):
+    def counted(policy, opt, sched, batch, *rest, **kw):
         sizes.append(len(batch[0]))
-        return update(policy, opt, sched, batch, *rest)
+        out = update(policy, opt, sched, batch, *rest, **kw)
+        sym_losses.append(policy.sym_loss)
+        return out
     monkeypatch.setattr(tr, "ppo_update", counted)
     monkeypatch.setattr(sys, "argv", [
         "train", "--symmetry", "--arch", "mlp", "--mlp-hidden", "16,16", "--perception",
@@ -542,5 +575,6 @@ def test_symmetry_trains_and_mirrors_twice_to_identity(check_prerequisites, tmp_
         "--minibatch-size", "8", "--ppo-epochs", "1", "--workers", "0", "--cpu", "--version-tag", "sym_test"])
     tr.train(tr.parse_args())
     ckpt = torch.load(tmp_path / "software" / "ai" / "runs" / "sym_test" / "ckpt_latest.pt", weights_only=True)
-    assert sizes == [2 * 2 * 8] * 2           # not residual: every sample has a mirror
+    assert sizes == [2 * 8] * 2
     assert ckpt["iteration"] == 2 and all(torch.isfinite(v).all() for v in ckpt["policy"].values())
+    assert np.isfinite(sym_losses).all() and len(sym_losses) == 2      # not residual: every sample has a mirror

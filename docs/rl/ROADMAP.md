@@ -157,3 +157,8 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   PCA9685 frame (random phase per episode) after the U(10,30) ms transport delay, so the total is 10–50 ms (mean
   ~30, as measured on paper); the IMU and pots read 5–15 ms old; stall torque is scaled per joint by U(0.75,1.05)
   every episode. Critic-only power model now uses per-servo A/N.m (hardware.py) and LOGIC_A 0.55 A, batt 6.6–8.4 V.
+
+- 2026-12-23 — `--symmetry` is now a mirror loss (Mittal et al. 2024), `--symmetry-coef` 100: coef × MSE(μ(Mo),
+  M·μ(o)) per minibatch, target held fixed. The batch augmentation it replaces gave mirrored actions log-probs in
+  the tail (46 % of mirrors > 3σ, 10.5 nats below real samples), clip fraction 0.35 and a NaN at iter ~486 (s13).
+  A/B: realism2 alone stays at s12's clip fraction; s13b gen 0 gate 1 = 28 falls (reference gait 36, same twin).

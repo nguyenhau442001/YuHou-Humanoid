@@ -822,19 +822,15 @@ class Mirror:
         return a[..., self.a[0]] * self.a[1]
 
 
-def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
+def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None):
     """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
     With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
     the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
     start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1.
     A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them.
-    A NaN log-prob marks a sample no policy drew (--symmetry's mirrors): it gets the one under the current weights."""
+    sym = (mirrored obs, mask of samples that have one, action mirror) adds --symmetry-coef times the mirror loss
+    MSE(mean(mirror obs), mirror(mean(obs))) on each minibatch, the mirrored mean held fixed (Mittal et al. 2024)."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
-    miss = b_logp.isnan()
-    if miss.any():
-        with torch.no_grad():
-            b_logp = b_logp.clone()
-            b_logp[miss] = policy.get_action_and_value(b_obs[miss], b_act[miss])[1]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
     b_w = torch.ones_like(b_adv)
@@ -844,7 +840,7 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
         b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
     batch_size = b_obs.shape[0]
     policy.train()
-    clip_fracs = []
+    clip_fracs, sym_losses = [], []
     for _ in range(args.ppo_epochs):
         indices = torch.randperm(batch_size, device=b_obs.device)
         for start_idx in range(0, batch_size, args.minibatch_size):
@@ -861,12 +857,21 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
+            ok = mb_idx[sym[1][mb_idx]] if sym is not None else ()
+            if len(ok):
+                with torch.no_grad():
+                    target = sym[2](policy(b_obs[ok]))
+                sym_loss = nn.functional.mse_loss(policy(sym[0][ok]), target)
+                sym_losses.append(sym_loss.detach())
+                loss = loss + args.symmetry_coef * sym_loss
             optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
             optimizer.step()
     if scheduler is not None:
         scheduler.step()
+    if sym_losses:
+        policy.sym_loss = torch.stack(sym_losses).mean().item()     # the update's mean mirror loss, for the log
     return torch.stack(clip_fracs).tolist()     # one sync at the end, not one per minibatch
 
 
@@ -1060,9 +1065,11 @@ def train(args):
     actor = copy.deepcopy(policy).to(rollout_dev).eval() if args.gpu_learner else policy
     learner = concurrent.futures.ThreadPoolExecutor(max_workers=1) if args.gpu_learner else None
     pending = None
-    # --symmetry: the PPO batch also gets the mirror of each sample the env could produce (Mittal et al. 2024); the
-    # normalizer sees both so it stays symmetric. ep_t: each robot's episode time, the walk is mirrored once periodic
+    # --symmetry: a mirror loss on the mirror of each sample the env could produce (Mittal et al. 2024; not batch
+    # augmentation, whose mirrored actions sit in the tail of a policy not yet symmetric and blew up the PPO ratio).
+    # The normalizer sees both so it stays symmetric. ep_t: each robot's episode time; the walk mirrors once periodic
     mirror = Mirror(obs_dim, vec_env.priv_dim, act_dim, rollout_dev) if args.symmetry else None
+    mirror_act = Mirror(obs_dim, vec_env.priv_dim, act_dim, device).act if args.symmetry else None
     norm_update = lambda x: obs_norm.update(x if mirror is None else torch.cat([x, mirror.obs(x)]))  # noqa: E731
     ep_t = torch.zeros(num_envs, device=rollout_dev)
 
@@ -1133,17 +1140,16 @@ def train(args):
             )
         parts = [t.reshape(rollout_len * num_envs, *t.shape[2:])
                  for t in (obs_buf, act_buf, logp_buf, advantages, returns) + ((teach_buf,) if distill else ())]
-        if mirror is not None:      # same advantage and return; NaN log-prob: ppo_update computes it
+        sym = None
+        if mirror is not None:      # the mirror of each sample the env could produce, for the mirror loss
             ok = mirror.turning(raw_buf) | (t_buf >= env_mod.io.WALK_STEADY_S - 1e-6) if args.residual else \
                 torch.ones_like(t_buf, dtype=torch.bool)
-            extra = [obs_norm(mirror.obs(raw_buf)), mirror.act(act_buf), torch.full_like(logp_buf, float("nan")),
-                     advantages, returns] + ([mirror.act(teach_buf)] if distill else [])
-            parts = [torch.cat([p, m[ok]]) for p, m in zip(parts, extra)]
+            sym = (obs_norm(mirror.obs(raw_buf)).flatten(0, 1).to(device), ok.flatten().to(device), mirror_act)
         batch = tuple(t.to(device) for t in parts)
 
         # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
         if learner is None:
-            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args)
+            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, sym=sym)
         else:
             clip_fracs = pending.result() if pending is not None else [0.0]
             actor.load_state_dict(policy.state_dict())
@@ -1186,11 +1192,12 @@ def train(args):
                   f"Avg Reward: {avg_rew:6.2f} | "
                   f"SPS: {sps:6.0f} | "
                   f"Clip Frac: {np.mean(clip_fracs):.3f} | "
+                  + (f"Mirror loss: {policy.sym_loss:.2e} | " if hasattr(policy, "sym_loss") else "") +
                   f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
         if learner is not None:
-            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True)
+            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True, sym)
 
     if pending is not None:
         pending.result()
@@ -1306,7 +1313,10 @@ def parse_args():
     parser.add_argument("--save-interval", type=int, default=20,
                         help="Write runs/<version-tag>/ckpt_latest.pt and policy_latest.onnx every N iterations")
     parser.add_argument("--symmetry", action="store_true",
-                        help="Add the left <-> right mirror of the rollout to each PPO batch (io.mirror_maps)")
+                        help="Mirror loss: the actor's mean on the left <-> right mirror of the rollout "
+                             "(io.mirror_maps) is pulled to the mirror of its mean")
+    parser.add_argument("--symmetry-coef", type=float, default=100.0,
+                        help="Weight of the --symmetry mirror loss (an MSE in action units: ~1/std^2 to match PPO)")
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
     return parser.parse_args()
 
