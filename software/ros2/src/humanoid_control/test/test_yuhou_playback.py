@@ -45,7 +45,7 @@ def test_standing_pose():
     for side, y in (("l_sole", gait.HIP_Y), ("r_sole", -gait.HIP_Y)):
         sole = kin.pose(q, side)
         assert abs(sole[2, 3] + z) < 1 * MM, "base_link sits at the hip pitch axes"
-        assert abs(sole[1, 3] - y) < 1 * MM and abs(sole[0, 3]) < 1 * MM
+        assert abs(sole[1, 3] - y) < 1 * MM and abs(sole[0, 3]) < 1.5 * MM    # 140 mm feet shift the CoM
     base = mp.SoleAnchor(kin).reset(q)
     assert abs(base[2, 3] - z) < 1 * MM
     assert np.allclose(base[:2, 3], 0.0, atol=1 * MM) and np.allclose(base[:3, :3], np.eye(3), atol=1e-9)

@@ -4,7 +4,7 @@ Which servos are loaded, how hard, and against which limit. Tables between `gen:
 `python docs/engineering/gen_docs.py`; CI fails if they drift from the sources.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `b052c2939d17`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `d4a7b7c17b10`
 <!-- /gen:stamp -->
 
 ## Which number to compare with which limit
@@ -30,22 +30,22 @@ the same masses as `mass_budget.md`), so peaks and RMS are measured on the robot
 Static loads come from the gait's planned poses on the same URDF.
 
 <!-- gen:legs -->
-MuJoCo on the CAD robot (1790 g), the demo gait (53.5 s). Static worst is the larger of the left and right joint over two planned poses: the gait's start pose and halfway through a swing on one foot.
+MuJoCo on the CAD robot (1811 g), the demo gait (53.5 s). Static worst is the larger of the left and right joint over two planned poses: the gait's start pose and halfway through a swing on one foot.
 
 | Joint | Servo | Stall kg·cm | Peak p99 (/ stall) | RMS (/ continuous) | Time above continuous | Static worst (/ continuous) | Flag |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `l_hip_yaw` | MG90S | 2.20 | 0.66 (30%) | 0.25 (34%) | 0% | 0.17 (23%) | – |
-| `l_hip_roll` | DS3218 | 20.00 | 6.64 (33%) | 3.78 (57%) | 1% | 6.09 (91%) | – |
-| `l_hip_pitch` | DS3218 | 20.00 | 2.73 (14%) | 1.10 (16%) | 0% | 0.89 (13%) | – |
-| `l_knee` | DS3225 | 22.00 | 7.94 (36%) | 3.66 (50%) | 3% | 6.19 (84%) | – |
-| `l_ankle_pitch` | DS3218 | 20.00 | 2.92 (15%) | 1.00 (15%) | 0% | 0.14 (2%) | – |
-| `l_ankle_roll` | DS3218 | 20.00 | 2.65 (13%) | 1.20 (18%) | 0% | 3.08 (46%) | – |
-| `r_hip_yaw` | MG90S | 2.20 | 0.63 (29%) | 0.23 (32%) | 0% | 0.17 (23%) | – |
-| `r_hip_roll` | DS3218 | 20.00 | 6.54 (33%) | 3.72 (56%) | 0% | 6.09 (91%) | – |
-| `r_hip_pitch` | DS3218 | 20.00 | 2.73 (14%) | 1.06 (16%) | 0% | 0.89 (13%) | – |
-| `r_knee` | DS3225 | 22.00 | 7.46 (34%) | 3.62 (49%) | 1% | 6.19 (84%) | – |
-| `r_ankle_pitch` | DS3218 | 20.00 | 3.48 (17%) | 0.98 (15%) | 0% | 0.14 (2%) | – |
-| `r_ankle_roll` | DS3218 | 20.00 | 2.90 (15%) | 1.18 (18%) | 0% | 3.08 (46%) | – |
+| `l_hip_yaw` | MG92B | 3.50 | 0.66 (19%) | 0.25 (21%) | 0% | 0.17 (15%) | – |
+| `l_hip_roll` | DS3218 | 20.00 | 6.64 (33%) | 3.78 (57%) | 1% | 6.23 (94%) | – |
+| `l_hip_pitch` | DS3218 | 20.00 | 2.73 (14%) | 1.10 (16%) | 0% | 0.90 (13%) | – |
+| `l_knee` | DS3225 | 22.00 | 7.94 (36%) | 3.66 (50%) | 3% | 6.22 (85%) | – |
+| `l_ankle_pitch` | DS3218 | 20.00 | 2.92 (15%) | 1.00 (15%) | 0% | 0.12 (2%) | – |
+| `l_ankle_roll` | DS3218 | 20.00 | 2.65 (13%) | 1.20 (18%) | 0% | 3.14 (47%) | – |
+| `r_hip_yaw` | MG92B | 3.50 | 0.63 (18%) | 0.23 (20%) | 0% | 0.17 (15%) | – |
+| `r_hip_roll` | DS3218 | 20.00 | 6.54 (33%) | 3.72 (56%) | 0% | 6.23 (94%) | – |
+| `r_hip_pitch` | DS3218 | 20.00 | 2.73 (14%) | 1.06 (16%) | 0% | 0.90 (13%) | – |
+| `r_knee` | DS3225 | 22.00 | 7.46 (34%) | 3.62 (49%) | 1% | 6.22 (85%) | – |
+| `r_ankle_pitch` | DS3218 | 20.00 | 3.48 (17%) | 0.98 (15%) | 0% | 0.12 (2%) | – |
+| `r_ankle_roll` | DS3218 | 20.00 | 2.90 (15%) | 1.18 (18%) | 0% | 3.14 (47%) | – |
 <!-- /gen:legs -->
 
 Flags: **peak** when p99 is above 80% of stall, **thermal** when RMS is above 60% of the continuous limit

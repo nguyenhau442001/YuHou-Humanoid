@@ -62,8 +62,9 @@ DS3218 = Servo("DS3218", length=40.0, width=20.0, case_h=36.5, shaft_off=10.0, t
 DS3225 = replace(DS3218, name="DS3225", stall_kgcm=22.0, speed_s60=0.14)                       # MEASURE
 SERVOS = {s.name: s for s in (MG92B, MG90S, SG90, DS3218, DS3225)}
 POCKET_SERVO = {"micro": MG92B, "standard": DS3218}     # the servo each pocket family is built around
-JOINT_SERVO = {  # which servo type sits in which joint (both sides)
-    "hip_yaw": "MG90S", "hip_roll": "DS3218", "hip_pitch": "DS3218", "knee": "DS3225", "ankle_pitch": "DS3218",
+JOINT_SERVO = {  # which servo type sits in which joint (both sides). Hip yaw: MG92B, same case and pocket as the
+    # MG90S, 3.5 vs 2.2 kg.cm: the MG90S ran at 0.7-0.9 stall p99 under the reference gait with DR (2026-12-23)
+    "hip_yaw": "MG92B", "hip_roll": "DS3218", "hip_pitch": "DS3218", "knee": "DS3225", "ankle_pitch": "DS3218",
     "ankle_roll": "DS3218", "shoulder_pitch": "MG90S", "shoulder_roll": "SG90", "elbow": "SG90",
     "neck_yaw": "SG90", "head_pitch": "SG90",
 }

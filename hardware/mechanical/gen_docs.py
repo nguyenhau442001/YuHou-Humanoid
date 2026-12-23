@@ -316,7 +316,7 @@ centre of every servo.
 4. **Servos into pockets.** Feed the plug flat through the window at the far end of the pocket (it is cut for the
    3-pin plug), then slide the servo in from the shaft side while drawing the lead through, and fix the ears with
    2 × M2×6: ankle roll and ankle pitch into `ankle_block`, knee into `thigh`, hip roll and hip pitch into
-   `hip_block`, hip yaw (MG90S) into `hip_mount` from below.
+   `hip_block`, hip yaw (MG92B) into `hip_mount` from below.
 
    ![pockets](images/step_03_pockets.jpg)
 5. **Foot.** Screw the TPU `sole` under `foot` with 4 × M2×6 from below.

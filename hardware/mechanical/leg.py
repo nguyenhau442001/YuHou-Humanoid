@@ -52,16 +52,18 @@ SOLE_PLATE = 3.0
 TPU_SOLE = 3.0
 # foot outline under the ankle axes: v3 76 x 38 centred; v4 covers the outboard ankle-roll servo and keeps the
 # inner edge 10 mm inside the pocket face, then reaches SOLE_OUT further outboard (+y): a sideways push in single
-# support tips the robot over the stance foot's outer edge (foot width study, 2026-12-16)
+# support tips the robot over the stance foot's outer edge (foot width study, 2026-12-16). Length 120 -> 140: the
+# standing robot tipped forward on a 10 deg downhill and under 8 N 60 ms pushes (foot length study, 2026-12-23)
 SOLE_OUT = 24.0 if V4 else 0.0
-SOLE = (dict(length=120.0, width=PB0 + PB1 + 12.0 + SOLE_OUT, x=0.0, y=(PB1 - PB0 - 8.0 + SOLE_OUT) / 2) if V4
+SOLE = (dict(length=140.0, width=PB0 + PB1 + 12.0 + SOLE_OUT, x=0.0, y=(PB1 - PB0 - 8.0 + SOLE_OUT) / 2) if V4
         else dict(length=76.0, width=38.0, x=0.0, y=0.0))
 # FSR 402 (Interlink datasheet, ASSUMED): disc Ø18.28, 0.46-0.55 thick, tail 56 long; toe and heel under the plate,
 # tails out along +y (outboard) to the leg harness; a TPU puck Ø10 x 0.3 on the sole presses the active area
 FSR_X = (SOLE["length"] / 2 - 16.0, -(SOLE["length"] / 2 - 16.0))
 # 45° chamfer on the inner toe and heel corners: with the 120 mm sole the two feet otherwise meet when one hip yaws
-# 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears). The inner sole screws move in past the cut.
-SOLE_CHAMFER = 15.0 if V4 else 0.0
+# 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears; the 140 mm sole needs 22). The inner sole
+# screws move in past the cut.
+SOLE_CHAMFER = 22.0 if V4 else 0.0
 FSR_POCKET = (18.8, 0.6)       # diameter, depth in the plate underside
 FSR_TAIL = (8.4, 0.6)          # channel width, depth
 FSR_PUCK = (10.0, 0.3)
@@ -114,10 +116,10 @@ def sole_outline(z):
 
 
 def sole_screws():
-    """Sole screw points: outer corners 7 mm in; inner ones 18 mm in from the toe/heel, clear of the chamfer."""
+    """Sole screw points: outer corners 7 mm in; inner ones chamfer + 3 mm in from the toe/heel, clear of the cut."""
     x0, x1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
     y0, y1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
-    ix, iy = (18.0, 6.0) if SOLE_CHAMFER > 0 else (7.0, 7.0)
+    ix, iy = (SOLE_CHAMFER + 3.0, 6.0) if SOLE_CHAMFER > 0 else (7.0, 7.0)
     return [(x0 + ix, y0 + iy), (x1 - ix, y0 + iy), (x0 + 7, y1 - 7), (x1 - 7, y1 - 7)]
 
 

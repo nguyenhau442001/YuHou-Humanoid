@@ -325,7 +325,7 @@ def main():
         "hip_block": "Khối hông (L6) mang hip roll và hip pitch. Đùi lên trục hip pitch (chân thẳng).",
         "yaw_bracket": "Giá yaw (L7) lên trục hip roll (khối hông nằm ngang): horn + vít giữa, idler: ống đồng "
                        f"{tube}, W3 + {scr} đầu dù.",
-        "thrust_ring": "Servo hip yaw MG90S vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Ép mặt trên giá yaw vào "
+        "thrust_ring": "Servo hip yaw MG92B vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Ép mặt trên giá yaw vào "
                        "trục (chân hướng thẳng ra trước), vít giữa horn từ dưới. Lắp vòng chặn tải (L8) từ dưới: "
                        "2 × M2×6 vào đế gắn chân. Giá yaw phải xoay nhẹ, khe 0.2 mm với vòng; 1 giọt mỡ lithium.",
     }

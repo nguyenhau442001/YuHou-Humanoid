@@ -630,3 +630,12 @@ Template:
   in the MuJoCo builder, like kp).
 - **Files:** `yuhou_mujoco.py`, `test/test_sim_realism.py`, `sim/mujoco/yuhou.xml` (regenerated; the committed copy
   was already stale against this MuJoCo's writer)
+
+## 2026-12-23 — 140 mm feet and an MG92B hip yaw
+- **Chose:** sole 120 → 140 mm (inner toe/heel chamfer 15 → 22 mm so the feet clear at 30° toe-out; FSRs follow
+  the ends, ±44 → ±54 mm) and the hip yaw MG90S → MG92B (0.216 → 0.343 N.m, same micro pocket).
+- **Why:** standing in the sim it now holds a 12° downhill (was 10°) and a 9 N push (was 8 N); the hip yaw, the only
+  servo the policy saturates, drops from p99.9 0.78–1.00 to 0.47–0.70 of stall. Mass 1790 → 1811 g, BOM +259k VND.
+- **Dropped:** lowering the battery (−3 mm CoM, +0.2°); DS3218/MG996R hip yaw (+85–95 g and a new pocket).
+- **Open:** knee and hip-pitch still peak at stall at touchdown; old policies (s9–s12) are on the previous twin.
+- **Files:** `leg.py`, `hardware.py`, `gen_docs.py`, `gen_manual.py`, BOM, regenerated URDF/MJCF/meshes/drawings.
