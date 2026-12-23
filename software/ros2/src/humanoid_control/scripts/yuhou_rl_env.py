@@ -103,7 +103,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
-                 prefix="", data=None, privileged=False):
+                 prefix="", data=None, privileged=False, action_bound=0.0):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged)."""
         self.prefix, self.shared = prefix, data is not None
@@ -143,7 +143,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             self.act_dim = 12
         self.priv_dim = PRIV_DIM if privileged else 0
 
-        self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line)
+        self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line, action_bound)
         self.control_dt = decimation * self.model.opt.timestep          # io.CONTROL_DT at the default 20
         self.power, self.thermal, self.camera = io.PowerModel(), io.ThermalModel(), io.CameraProxy()
 
@@ -382,7 +382,7 @@ class VectorYuHouEnv:
                  domain_rand=False, perturb_prob=0.0, use_residual=False, use_phase=False,
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, privileged=False,
-                 action_scale=io.ACTION_SCALE):
+                 action_scale=io.ACTION_SCALE, action_bound=0.0):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -401,6 +401,7 @@ class VectorYuHouEnv:
                 use_perception=use_perception,
                 privileged=privileged,
                 action_scale=action_scale,
+                action_bound=action_bound,
             )
             for _ in range(num_envs)
         ]

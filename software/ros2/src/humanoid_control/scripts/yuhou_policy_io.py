@@ -209,13 +209,18 @@ class ActionMap:
     """Policy output in [-1, 1] -> the 20 joint position targets (gait.JOINTS order)."""
 
     def __init__(self, action_scale=ACTION_SCALE, action_filter=ACTION_FILTER, residual=False,
-                 straight_line=False):
+                 straight_line=False, action_bound=0.0):
+        """action_bound 0: legs = reference + action x action_scale (residual). > 0 ("absolute" mode): legs =
+        reference + action x the room to the joint limit on that side, at most action_bound rad; the reference
+        then only shapes the reward (self.ref)."""
         stand = gait.crouch_pose(1.0)[0]
         self.q_nominal = np.array([stand[j] for j in gait.JOINTS])
         self.idx = {n: np.array([gait.JOINTS.index(j) for j in js])
                     for n, js in (("leg", LEG_JOINTS), ("arm", ARM_JOINTS), ("neck", NECK_JOINTS))}
         self.scale, self.alpha = float(action_scale), float(action_filter)
-        self.residual, self.straight_line = residual, straight_line
+        self.residual, self.straight_line, self.bound = residual, straight_line, float(action_bound)
+        lim = np.array([gait.MODEL.joints[j]["limit"] for j in LEG_JOINTS])
+        self.leg_lo, self.leg_hi = lim[:, 0], lim[:, 1]
         self.filtered = None
         self.ref = self.q_nominal.copy()   # the 20 targets before the policy's action, at the last call
         self.ref_roll = 0.0       # pelvis roll (rad, about x) the reference gait plans at the last call
@@ -263,7 +268,11 @@ class ActionMap:
             base, self.ref_roll = q[self.idx["leg"]] + k * (base - q[self.idx["leg"]]), k * roll
         else:
             base = q[self.idx["leg"]]
-        leg = base + a[:12] * self.scale
+        if self.bound > 0.0:
+            room = np.where(a[:12] >= 0.0, self.leg_hi - base, base - self.leg_lo)
+            leg = base + a[:12] * np.clip(room, 0.0, self.bound)
+        else:
+            leg = base + a[:12] * self.scale
         if len(a) >= 32:
             leg[[1, 7, 4, 10]] += a[20:24] * 0.015                  # anti-backlash pre-tension
             q[self.idx["arm"]] = q[self.idx["arm"]] + a[12:18] * self.scale * 1.5
@@ -280,8 +289,9 @@ class ActionMap:
         return q
 
 
-def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE):
-    """Metadata the trainer writes into the ONNX file so the node rebuilds the same ActionMap."""
+def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE, action_bound=0.0):
+    """Metadata the trainer writes into the ONNX file so the node rebuilds the same ActionMap (a file without
+    action_bound reads 0: the residual mode)."""
     return {"robot": ROBOT_TAG, "residual": bool(residual), "straight_line": bool(straight_line),
             "perception": bool(perception), "action_scale": float(action_scale), "action_filter": ACTION_FILTER,
-            "control_dt": CONTROL_DT}
+            "control_dt": CONTROL_DT, "action_bound": float(action_bound)}

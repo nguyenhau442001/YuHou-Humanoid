@@ -94,7 +94,7 @@ def read_policy_meta(session):
     flag = lambda k: raw.get(k, "False") == "True"                                     # noqa: E731
     return dict(residual=flag("residual"), straight_line=flag("straight_line"), perception=flag("perception"),
                 action_scale=float(raw["action_scale"]), action_filter=float(raw["action_filter"]),
-                control_dt=float(raw["control_dt"]))
+                control_dt=float(raw["control_dt"]), action_bound=float(raw.get("action_bound", 0.0)))
 
 
 class PolicyRunner:
@@ -107,7 +107,7 @@ class PolicyRunner:
         self.obs_dim = int(session.get_inputs()[0].shape[-1])
         self.act_dim = int(session.get_outputs()[0].shape[-1])
         self.map = io.ActionMap(self.meta["action_scale"], self.meta["action_filter"], self.meta["residual"],
-                                self.meta["straight_line"])
+                                self.meta["straight_line"], self.meta["action_bound"])
         self.camera = io.CameraProxy()
         self.leg = [gait.JOINTS.index(j) for j in LEG_JOINTS]
         self.arm = [gait.JOINTS.index(j) for j in OBS_ARM_JOINTS]

@@ -59,7 +59,7 @@ def sim(conn, meta, jobs, policy_s, out):
     import mujoco
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=10**6,
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
-                     action_scale=meta["action_scale"])
+                     action_scale=meta["action_scale"], action_bound=meta["action_bound"])
     per_ctrl = env.decimation
     for name, seed in jobs:
         np.random.seed(seed)

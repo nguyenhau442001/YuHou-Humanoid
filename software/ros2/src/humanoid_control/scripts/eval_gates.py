@@ -60,7 +60,8 @@ def hf_share(targets, dt):
 def policy(onnx):
     """obs -> action: an ONNX session, or zeros (the reference gait alone)."""
     if onnx == "zero":
-        return None, {"residual": True, "straight_line": False, "perception": True, "action_scale": io.ACTION_SCALE}
+        return None, {"residual": True, "straight_line": False, "perception": True, "action_scale": io.ACTION_SCALE,
+                      "action_bound": 0.0}
     import onnxruntime as ort
     from yuhou_rl_node import read_policy_meta
     sess = ort.InferenceSession(onnx)
@@ -77,7 +78,7 @@ def episodes(task):
     sess, meta = policy(onnx)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=steps,
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
-                     action_scale=meta["action_scale"])
+                     action_scale=meta["action_scale"], action_bound=meta["action_bound"])
     env.stress = stress
     cmd = np.array(COMMANDS[name]) * SCALE
     falls, err2, n, lift = 0, np.zeros(3), 0, 0.0

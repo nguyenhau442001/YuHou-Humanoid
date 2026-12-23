@@ -48,6 +48,25 @@ def test_action_map_residual_follows_the_gait():
     assert one[knee] - q[knee] == pytest.approx(io.ACTION_SCALE, abs=1e-5)     # the gait IK is solved to ~1e-6
 
 
+def test_absolute_mode_reaches_the_bound_and_keeps_the_reference(tmp_path):
+    ort = pytest.importorskip("onnxruntime")
+    import yuhou_rl_node as N
+    old = {k: v for k, v in io.policy_meta(True, False, True, 0.057).items() if k != "action_bound"}
+    meta = N.read_policy_meta(ort.InferenceSession(str(tiny_policy(tmp_path / "old.onnx", 64, 32, old))))
+    assert meta["action_bound"] == 0.0                       # a file from before the flag: the residual, unchanged
+    t, cmd, a = 7.3, np.array([io.V_REF, 0.0, 0.0]), np.random.default_rng(1).uniform(-1, 1, 12)   # legs only
+    leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
+    res, ab = (io.ActionMap(meta["action_scale"], 0.0, True, False, b) for b in (meta["action_bound"], 0.4))
+    res.amp = ab.amp = 1.0
+    q = res(a, t, cmd)
+    assert np.allclose(q[leg] - res.ref[leg], a * 0.057, atol=1e-9)
+    lo, hi = ab(-np.ones(12), t, cmd)[leg], ab(np.ones(12), t, cmd)[leg]
+    ref = ab.ref[leg]
+    assert np.allclose(ref, res.ref[leg]) and np.allclose(lo, np.maximum(ref - 0.4, ab.leg_lo))
+    assert np.allclose(hi, np.minimum(ref + 0.4, ab.leg_hi))
+    assert (hi - ref).max() == pytest.approx(0.4) and (ref - lo).max() == pytest.approx(0.4)
+
+
 def test_braking_out_of_a_turn_stays_on_the_turn_plan():
     am = io.ActionMap(residual=True, action_filter=0.0)
     leg = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]

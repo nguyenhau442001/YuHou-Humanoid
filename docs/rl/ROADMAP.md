@@ -139,3 +139,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   downhill (fwd_1 at -8 deg: 100 % vs 0 %); its gate 1 falls are 105 in 1000 against the reference gait's 81.
   The gate-1 falls come from the tail (slopes past 8 deg, 7.5 N pushes, their mixes), which needs more authority
   than the residual gives. See [LITERATURE.md](LITERATURE.md).
+- 2026-12-23 (owner: an agent loop, no human in the loop): opt-in absolute action mode, ONNX key `action_bound`
+  (rad, 0 = today's residual). Leg targets = reference + a x min(room to the joint limit, action_bound); the
+  reference still drives the posture (imitation) reward. Old ONNX files read 0 and evaluate as before. Reason: the
+  0.057 rad residual cannot lean the 0.17 rad a 9-10 deg downhill needs (feasibility entry above).

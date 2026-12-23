@@ -903,6 +903,7 @@ def train(args):
         use_perception=getattr(args, "perception", False),
         privileged=getattr(args, "privileged_critic", False),
         action_scale=args.action_scale,
+        action_bound=args.action_bound,
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1128,7 +1129,7 @@ def train(args):
             export_policy_onnx(actor, run_dir / "policy_latest.onnx", obs_norm)
             reg_mod.set_onnx_metadata(run_dir / "policy_latest.onnx", env_mod.io.policy_meta(   # node and eval read it
                 args.residual, getattr(args, "straight_line", False), getattr(args, "perception", False),
-                args.action_scale))
+                args.action_scale, args.action_bound))
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
@@ -1168,7 +1169,8 @@ def train(args):
         arch=policy.arch_name,
         iterations=args.iterations,
         extra_meta=env_mod.io.policy_meta(args.residual, getattr(args, "straight_line", False),
-                                          getattr(args, "perception", False), args.action_scale),
+                                          getattr(args, "perception", False), args.action_scale,
+                                          args.action_bound),
         activate=args.activate,
     )
 
@@ -1215,6 +1217,9 @@ def parse_args():
     parser.add_argument("--distill-coef", type=float, default=0.0, help="Distillation loss coefficient")
     parser.add_argument("--action-scale", type=float, default=env_mod.io.ACTION_SCALE,
                         help="rad per unit action (R6 A/B: 0.08, or 0.057 = stall / kp); written into the ONNX")
+    parser.add_argument("--action-bound", type=float, default=0.0,
+                        help="> 0: absolute mode, legs = reference + action x room to the joint limit, at most this "
+                             "(rad); 0: residual +-action_scale. Written into the ONNX")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")
