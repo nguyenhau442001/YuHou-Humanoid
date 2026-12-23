@@ -30,10 +30,11 @@ One torso deck in the v4 CAD is 89 × 108 mm = 9 612 mm². The tray needs **two 
 | VBAT divider to PA3, 1 kΩ on every PWM line | firmware battery cut-off; one-pin-off plug protection | +6 000 |
 | XT30 pairs, silicone wire by gauge, JST leads (replaces the 60 000 lump) | sized wiring instead of a guess | +20 000 |
 | Wiper buffers MCP6002 on 3.3 V instead of LMV358 on 5 V | the buffer output can never exceed the ADC input range | ≈ 0 |
-| Second 6 V 8 A UBEC: one per leg | leg v4 DS3218 / DS3225: a single fault (one leg at its 6 A trip) must stay inside one UBEC's rating; see [power_calc.md](power_calc.md) | +250 000 |
+| Second 6 V 8 A UBEC: one per leg | leg v4 DS3218 / HPS-4518SG: one leg at its 7.5 A trip must stay inside its own UBEC's 8 A rating; see [power_calc.md](power_calc.md) | +250 000 |
 | 6 V 3 A UBEC for the arms + neck | equal 2 × derating: sharing a leg UBEC left it at 1.9 ×; every branch now has its own source ([power_calc.md](power_calc.md), electrical safety) | +70 000 (est.) |
-| Battery INA226 shunt R010 → R005 (2512, 1 %) | the battery INA226 reads every single fault (16.4 A range) | +5 000 |
-| **Total** | | **≈ +600 000 VND** |
+| INA226 shunts R010 → R005 on all four (2512, 1 %) | 16.4 A range: the battery INA226 reads every single fault, a leg INA226 two stalled HPS-4518SG ([power_calc.md](power_calc.md)) | +20 000 |
+| Amass MR30 3-pin plugs on the four HPS-4518SG (JR plug cut off) | 4.7 A stall is over a JR contact's ≈ 3 A | +80 000 (est.) |
+| **Total** | | **≈ +695 000 VND** |
 
 ## The BOM follows the CAD
 

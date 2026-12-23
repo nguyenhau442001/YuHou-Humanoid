@@ -650,3 +650,15 @@ Template:
 - **Open:** stall current 4.7 A per servo (two per leg ≈ 9.4 A) is over the 6 A leg trip and near the 8 A UBEC; the
   power path is being resized. All HPS values are UNMEASURED. BOM +1.39M VND.
 - **Files:** `hardware.py`, `leg.py`, BOM, firmware `calibration.json`, `yuhou_policy_io.py` (STALL_A), tests.
+
+## 2026-12-23 — Leg power path for the HPS-4518SG
+- **Chose:** leg trip 6 → 7.5 A (200 ms); branch shunts R010 → R005 (16.4 A range); a new all-servo trip of 13 A
+  for 200 ms on the battery lead; Amass MR30 plugs on the four HPS-4518SG (JR contacts ≈ 3 A vs 4.7 A stall).
+  The 8 A UBEC, 7.5 A leg fuse, 20 AWG leg wire and the battery side stay.
+- **Why:** with the RL loads × 1.4 a leg reaches a 6.09 A 200 ms max; 7.5 A clears it 1.23× and still trips two
+  stalled HPS in ~215 ms. Derating rule for legs and battery is now 1.2 × (RL load × 1.4), not 2 × twin peak × 1.5
+  (the demo gait reads ~60 % of what the policy draws); arms, neck and logic keep the 2× rule.
+- **Dropped:** a 10 A leg fuse (breaks selectivity against the 15 A battery fuse).
+- **Open:** UBEC continuous margin vs the trip is 1.07×; upgrade to a 15 A regulator if P0 measures > 5.5 A for
+  200 ms. RL current figures predate the HPS. Firmware `config.h` values pending (firmware agent).
+- **Files:** `hardware/electrical/tray/power_calc.py`/`.md`, `modules.csv`, tray and electrical READMEs.
