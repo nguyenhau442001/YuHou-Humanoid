@@ -798,13 +798,43 @@ class ObsNorm(nn.Module):
         return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
 
 
+class Mirror:
+    """--symmetry: left <-> right mirror of raw observations (with a privileged tail) and actions (io.mirror_maps)."""
+
+    def __init__(self, obs_dim, priv_dim, act_dim, device):
+        names = env_mod.io.obs_names(obs_dim) + env_mod.PRIV_NAMES[:priv_dim]
+        self.o, self.a = ([torch.as_tensor(m, device=device) for m in env_mod.io.mirror_maps(n)]
+                          for n in (names, env_mod.io.ACTION_32_NAMES[:act_dim]))
+        self.phase = [i for i, n in enumerate(names) if n.startswith("gait_phase")]
+        self.vx, self.wz = names.index("cmd_vel_vx"), names.index("cmd_vel_yaw_rate")
+
+    def turning(self, x):
+        """The command selects a turn plan (io._gait_mode): its mirror is the other turn at the same time."""
+        return (x[..., self.wz].abs() > 0.5 * env_mod.io.W_REF) & (x[..., self.vx].abs() < 0.25 * env_mod.io.V_REF)
+
+    def obs(self, x):
+        y = x[..., self.o[0]] * self.o[1]
+        if self.phase:      # walking: the mirror is half a cycle later, the clock turns by pi
+            y[..., self.phase] *= torch.where(self.turning(x), 1.0, -1.0).unsqueeze(-1)
+        return y
+
+    def act(self, a):
+        return a[..., self.a[0]] * self.a[1]
+
+
 def ppo_update(policy, optimizer, scheduler, batch, args, stale=False):
     """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
     With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
     the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
     start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1.
-    A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them."""
+    A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them.
+    A NaN log-prob marks a sample no policy drew (--symmetry's mirrors): it gets the one under the current weights."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
+    miss = b_logp.isnan()
+    if miss.any():
+        with torch.no_grad():
+            b_logp = b_logp.clone()
+            b_logp[miss] = policy.get_action_and_value(b_obs[miss], b_act[miss])[1]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
     b_w = torch.ones_like(b_adv)
@@ -1029,9 +1059,14 @@ def train(args):
     actor = copy.deepcopy(policy).to(rollout_dev).eval() if args.gpu_learner else policy
     learner = concurrent.futures.ThreadPoolExecutor(max_workers=1) if args.gpu_learner else None
     pending = None
+    # --symmetry: the PPO batch also gets the mirror of each sample the env could produce (Mittal et al. 2024); the
+    # normalizer sees both so it stays symmetric. ep_t: each robot's episode time, the walk is mirrored once periodic
+    mirror = Mirror(obs_dim, vec_env.priv_dim, act_dim, rollout_dev) if args.symmetry else None
+    norm_update = lambda x: obs_norm.update(x if mirror is None else torch.cat([x, mirror.obs(x)]))  # noqa: E731
+    ep_t = torch.zeros(num_envs, device=rollout_dev)
 
     raw_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=rollout_dev)
-    obs_norm.update(raw_obs)
+    norm_update(raw_obs)
     current_obs = obs_norm(raw_obs)
     start_time = time.time()
 
@@ -1054,10 +1089,11 @@ def train(args):
         done_buf = torch.zeros((rollout_len, num_envs), dtype=torch.bool, device=rollout_dev)
         val_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
         teach_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev) if distill else None
+        raw_buf, t_buf = torch.zeros_like(obs_buf), torch.zeros((rollout_len, num_envs), device=rollout_dev)
         actor.eval()
         for step in range(rollout_len):
             total_steps += num_envs
-            obs_buf[step] = current_obs
+            obs_buf[step], raw_buf[step], t_buf[step] = current_obs, raw_obs, ep_t
             if distill:     # the teacher's ONNX carries its own normalizer: it takes the raw observation
                 teach_obs = raw_obs[:, :obs_dim].cpu().numpy()
                 teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": teach_obs})[0])
@@ -1083,8 +1119,9 @@ def train(args):
                     with torch.no_grad():
                         rew_buf[step, idx] += args.gamma * actor.get_value(obs_norm(fin))
             done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=rollout_dev)
+            ep_t = torch.where(done_buf[step], 0.0, ep_t + env_mod.io.CONTROL_DT)
             raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=rollout_dev)
-            obs_norm.update(raw_obs)
+            norm_update(raw_obs)
             current_obs = obs_norm(raw_obs)
 
         # 2. Compute Advantages with GAE
@@ -1093,8 +1130,15 @@ def train(args):
             advantages, returns = compute_gae(
                 rew_buf, val_buf, done_buf, next_val, gamma=args.gamma, lam=args.gae_lambda
             )
-        batch = tuple(t.reshape(rollout_len * num_envs, *t.shape[2:]).to(device)
-                      for t in (obs_buf, act_buf, logp_buf, advantages, returns) + ((teach_buf,) if distill else ()))
+        parts = [t.reshape(rollout_len * num_envs, *t.shape[2:])
+                 for t in (obs_buf, act_buf, logp_buf, advantages, returns) + ((teach_buf,) if distill else ())]
+        if mirror is not None:      # same advantage and return; NaN log-prob: ppo_update computes it
+            ok = mirror.turning(raw_buf) | (t_buf >= env_mod.io.WALK_STEADY_S - 1e-6) if args.residual else \
+                torch.ones_like(t_buf, dtype=torch.bool)
+            extra = [obs_norm(mirror.obs(raw_buf)), mirror.act(act_buf), torch.full_like(logp_buf, float("nan")),
+                     advantages, returns] + ([mirror.act(teach_buf)] if distill else [])
+            parts = [torch.cat([p, m[ok]]) for p, m in zip(parts, extra)]
+        batch = tuple(t.to(device) for t in parts)
 
         # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
         if learner is None:
@@ -1257,6 +1301,8 @@ def parse_args():
     parser.add_argument("--dr-window", type=int, default=20, help="Iterations between curriculum checks")
     parser.add_argument("--save-interval", type=int, default=20,
                         help="Write runs/<version-tag>/ckpt_latest.pt and policy_latest.onnx every N iterations")
+    parser.add_argument("--symmetry", action="store_true",
+                        help="Add the left <-> right mirror of the rollout to each PPO batch (io.mirror_maps)")
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
     return parser.parse_args()
 

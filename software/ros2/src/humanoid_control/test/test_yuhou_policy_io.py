@@ -154,6 +154,32 @@ def test_right_turn_is_the_left_turn_mirrored():
     assert io._gait_mode([io.V_REF, 0.0, 0.0]) == pytest.approx(gait.STEP)
 
 
+def test_mirror_maps_are_involutions_and_match_the_gait():
+    """--symmetry: mirroring twice is the identity on every layout; the walk mirrored is itself half a cycle later
+    once periodic, and the leg map is io.mirror."""
+    for dim in (45, 47, 49, 51, 64):
+        names = io.obs_names(dim)
+        idx, sign = io.mirror_maps(names)
+        x = np.random.default_rng(dim).normal(size=dim)
+        assert np.allclose((x[idx] * sign)[idx] * sign, x)
+    idx, sign = io.mirror_maps(list(io.OBS_64_NAMES))
+    n = io.OBS_64_NAMES.index
+    for a, b, s in (("imu_gravity_y", "imu_gravity_y", -1), ("imu_gyro_pitch", "imu_gyro_pitch", 1),
+                    ("l_hip_yaw_err", "r_hip_yaw_err", -1), ("r_knee_vel", "l_knee_vel", 1),
+                    ("prev_action_1", "prev_action_7", -1), ("fsr_left_toe", "fsr_right_toe", 1),
+                    ("cmd_vel_yaw_rate", "cmd_vel_yaw_rate", -1), ("l_elbow_cmd", "r_elbow_cmd", 1)):
+        assert idx[n(a)] == n(b) and sign[n(a)] == s
+    aidx, asign = io.mirror_maps(io.ACTION_32_NAMES)
+    assert aidx[20] == 21 and asign[20] == -1 and aidx[22] == 23 and asign[22] == 1    # hip roll, ankle pre-tension
+    lidx, lsign = io.mirror_maps(io.LEG_JOINTS)
+    for stride in (0.0, gait.STEP):
+        cmd = [stride / gait.T_STEP, 0.0, 0.0]
+        for t in np.arange(io.WALK_STEADY_S, io.WALK_STEADY_S + io.PHASE_PERIOD, 0.3):
+            q = io.reference(t, cmd)
+            assert np.allclose(q[lidx] * lsign, [io.mirror(dict(zip(io.LEG_JOINTS, q)))[j] for j in io.LEG_JOINTS])
+            assert np.abs(q[lidx] * lsign - io.reference(t + io.PHASE_PERIOD / 2, cmd)).max() < 0.01
+
+
 def test_fixed_eval_repeats_and_reports(tmp_path):
     """eval_yuhou_policy: same seed, same numbers; ten criteria, in range, averaging to the composite."""
     pytest.importorskip("onnxruntime")

@@ -63,6 +63,9 @@ def sample_command(level=1.0):
 
 
 PRIV_DIM = 16
+PRIV_NAMES = ["base_vx", "base_vy", "base_vz", "base_height", "floor_mu", "payload", "push_x", "push_y", "push_z",
+              "dr_level", "l_sole_z", "r_sole_z", "bus_v", "load_a", "l_hip_roll_temp", "r_hip_roll_temp"]
+assert len(PRIV_NAMES) == PRIV_DIM
 OBS_ARM = [gait.JOINTS.index(j) for j in io.OBS_ARM_JOINTS]
 
 

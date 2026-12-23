@@ -156,6 +156,42 @@ def mirror(q):
             for j in LEG_JOINTS}
 
 
+# Left <-> right mirror of whole observation / action vectors (train_yuhou_ppo --symmetry). The walk's mirror is
+# itself half a cycle later (its clock turns by pi) once past its two starting steps; a turn's is the other turn.
+WALK_STEADY_S = 2 * gait.T_STEP       # s: walk_continuous is periodic from here
+_MIRROR_FLIP = {"imu_gravity_y", "cmd_vel_vy", "cmd_vel_yaw_rate", "cam_target_angle_x", "base_vy", "push_y"}
+_BACKLASH = dict(zip(ADAPTIVE_12_NAMES[:4], [LEG_JOINTS[i] for i in (1, 7, 4, 10)]))   # the joint each pre-tensions
+
+
+def obs_names(obs_dim):
+    """Channel names of each layout the env builds: 64 = OBS_64_NAMES; 45 / 47 / 49 / 51 leave out the impact, arm,
+    ToF, camera and reserved channels and add the clock (47, 51) and the FSRs (49, 51)."""
+    drop = ["imu_accel", "_cmd", "tof", "cam_", "reserved"] + ["gait_phase"] * (obs_dim in (45, 49)) + \
+        ["fsr"] * (obs_dim < 49)
+    names = list(OBS_64_NAMES) if obs_dim == 64 else [n for n in OBS_64_NAMES if not any(d in n for d in drop)]
+    assert len(names) == obs_dim, obs_dim
+    return names
+
+
+def _other_side(n):
+    if n.startswith("prev_action_"):
+        return f"prev_action_{LEG_JOINTS.index(_other_side(LEG_JOINTS[int(n[12:])]))}"
+    for a, b in (("l_", "r_"), ("r_", "l_")):
+        if n.startswith(a) or f"_{a}" in n:
+            return b + n[2:] if n.startswith(a) else n.replace(f"_{a}", f"_{b}")
+    return n.replace("left", "@").replace("right", "left").replace("@", "right")
+
+
+def mirror_maps(names):
+    """Index and sign arrays, x[idx] * sign = x mirrored about the sagittal plane: sides swap; y components, roll
+    and yaw (joints, gyro, command) change sign, like mirror(). The clock is the caller's (see WALK_STEADY_S)."""
+    joint = [LEG_JOINTS[int(n[12:])] if n.startswith("prev_action_") else
+             _BACKLASH.get(n, n[:-4] if n.endswith(("_err", "_vel", "_cmd")) else n) for n in names]
+    idx = np.array([names.index(_other_side(n)) for n in names])
+    sign = np.array([-1.0 if j.endswith(("yaw", "roll")) or n in _MIRROR_FLIP else 1.0 for n, j in zip(names, joint)])
+    return idx, sign.astype(np.float32)
+
+
 _REF = {}           # (t, mode) -> (leg commands, pelvis roll); training revisits the same 50 Hz times every episode
 
 

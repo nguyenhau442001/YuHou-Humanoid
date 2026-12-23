@@ -515,3 +515,32 @@ def test_minimal_reward_set(check_prerequisites):
     env._compute_reward(a)
     assert env.reward_terms["lin_vel"] > 0.99 and env.reward_terms["feet"] < 0.01
     assert env._compute_reward(a, terminated=True) == FALL
+
+
+def test_symmetry_trains_and_mirrors_twice_to_identity(check_prerequisites, tmp_path, monkeypatch):
+    """--symmetry: the trainer's mirror is an involution (privileged tail and clock included) and a tiny run of two
+    iterations goes through with twice the batch, its weights finite (the mirrors' NaN log-probs are filled in)."""
+    torch = pytest.importorskip("torch")
+    import train_yuhou_ppo as tr
+    m = tr.Mirror(64, env_mod.PRIV_DIM, 32, "cpu")
+    x, a = torch.randn(50, 64 + env_mod.PRIV_DIM), torch.randn(50, 32)
+    x[:25, 49], x[:25, 47] = 1.0, 0.0              # a turn command: the clock stays, else it turns by pi
+    assert torch.allclose(m.obs(m.obs(x)), x) and torch.allclose(m.act(m.act(a)), a)
+    assert torch.equal(m.obs(x)[:25, 50:52], x[:25, 50:52]) and torch.equal(m.obs(x)[25:, 50:52], -x[25:, 50:52])
+    monkeypatch.setattr(tr, "REPO", tmp_path)
+    monkeypatch.setattr(tr.reg_mod, "register_model", lambda *a, **k: None)
+    (tmp_path / "src" / "humanoid_control" / "models").mkdir(parents=True)
+    sizes, update = [], tr.ppo_update
+
+    def counted(policy, opt, sched, batch, *rest):
+        sizes.append(len(batch[0]))
+        return update(policy, opt, sched, batch, *rest)
+    monkeypatch.setattr(tr, "ppo_update", counted)
+    monkeypatch.setattr(sys, "argv", [
+        "train", "--symmetry", "--arch", "mlp", "--mlp-hidden", "16,16", "--perception",
+        "--privileged-critic", "--num-envs", "2", "--rollout-length", "8", "--iterations", "2",
+        "--minibatch-size", "8", "--ppo-epochs", "1", "--workers", "0", "--cpu", "--version-tag", "sym_test"])
+    tr.train(tr.parse_args())
+    ckpt = torch.load(tmp_path / "software" / "ai" / "runs" / "sym_test" / "ckpt_latest.pt", weights_only=True)
+    assert sizes == [2 * 2 * 8] * 2           # not residual: every sample has a mirror
+    assert ckpt["iteration"] == 2 and all(torch.isfinite(v).all() for v in ckpt["policy"].values())

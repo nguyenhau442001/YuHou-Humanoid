@@ -148,3 +148,7 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   crossing, alive, upright, action rate). Found with it: the full set's action_rate always read 0 (prev_action was
   overwritten before the reward), seven of its terms carry under 0.005 a step, lateral_sway and roll_vel punish the
   gait's own sway, straight_y/yaw score what no sensor sees. The full set is unchanged (identical on 600 states).
+
+- 2026-12-23 — `--symmetry` (opt-in): each PPO minibatch is joined by its left/right mirror (obs and action
+  mirrored, same advantage), so the policy learns one gait for both sides. With `--residual`, only samples after
+  the first 5.4 s cycle mirror cleanly (~45 % of walking samples); the absolute mode mirrors all.
