@@ -13,7 +13,10 @@ The sensors come from MuJoCo the way the bridge publishes them: IMU site, yuhou_
 servo torques through PowerModel and ThermalModel.
 realism (default: on with domain_rand) adds sim_realism: torque-speed curve, gearbox friction, backlash, 10-30 ms
 command latency, IMU and pot noise, and randomizes link masses, CoM, servo gains and friction every episode.
+realism2 (default off) adds the electrical review's servo path: a 20 ms PCA9685 frame holding each command, IMU and
+pot readings 5-15 ms old, and a stall-torque scale per joint and episode.
 """
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
@@ -107,11 +110,11 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
-                 reward_set="full"):
+                 reward_set="full", realism2=False):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
-        "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL)."""
-        self.reward_set = reward_set
+        "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring."""
+        self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
         if model is None:
             self.model, _ = build_yuhou_model()
@@ -159,7 +162,9 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
         self.real = None if not (domain_rand if realism is None else realism) else sim_realism.Realism(
             m, [P + j for j in gait.JOINTS], self.all_act_ids, sim_realism.urdf_velocity(gait.URDF, gait.JOINTS),
-            bodies=[b for b in range(m.nbody) if m.body(b).name.startswith(P)] if P else None)
+            bodies=[b for b in range(m.nbody) if m.body(b).name.startswith(P)] if P else None,
+            frame=sim_realism.FRAME if self.realism2 else 0.0)
+        self.obs_delay, self.past = 0, deque(maxlen=decimation)    # physics steps; (IMU xmat, gyro, leg q) each
 
         # Disturbance state
         self.perturb_force = np.zeros(3, dtype=np.float64)
@@ -228,11 +233,16 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.camera.reset()
         self.prev_action = np.zeros(self.act_dim, dtype=np.float64)
         if self.domain_rand:      # battery charge, room temperature, servos already warm from a previous run
-            self.power.batt_v = float(self.toward(7.2, 8.3, io.BATT_V))
+            self.power.batt_v = float(self.toward(6.6, 8.4, io.BATT_V))
             self.thermal.reset(np.random.uniform(25.0, 35.0), np.random.uniform(0.0, 25.0, 2))
         else:
             self.power.batt_v = io.BATT_V
             self.thermal.reset()
+
+        if self.realism2:      # IMU (I2C) and pot (ADC) readings this old when the policy reads them
+            delay = self.toward(*RANDOMIZE["obs_delay_s"], 0.010) if self.domain_rand else 0.010
+            self.obs_delay = int(round(delay / self.model.opt.timestep))
+            self.past.clear()
 
         if command is None:
             if getattr(self, "straight_line", False):
@@ -269,28 +279,34 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                                d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2],
                                io.power_vec(*self.power.read(d.actuator_force[self.all_act_ids]), self.thermal.temps)])
 
-    def _imu_gravity(self):
+    def _imu_pot(self):
+        """IMU gravity, gyro and leg pot angles, obs_delay physics steps old (realism2), else current."""
+        d = self.data
+        if self.obs_delay and len(self.past) >= self.obs_delay:
+            xmat, gyro, q = self.past[-self.obs_delay]
+            return self._imu_gravity(xmat), gyro.copy(), q.copy()
+        return self._imu_gravity(), d.sensordata[self.imu_sens["imu_gyro"]].copy(), d.qpos[self.leg_joint_qadr].copy()
+
+    def _imu_gravity(self, xmat=None):
         """Unit gravity in the IMU frame. A slope is simulated by tilting the model's gravity, so this reads it, not
         the floor normal: the MPU6050 on a slope sees the true vertical (it read the floor normal until 2026-12-21,
         which hid every slope from the policy)."""
-        g = self.model.opt.gravity
-        return self.data.site_xmat[self.imu_site].reshape(3, 3).T @ (g / np.linalg.norm(g))
+        g, xmat = self.model.opt.gravity, self.data.site_xmat[self.imu_site] if xmat is None else xmat
+        return xmat.reshape(3, 3).T @ (g / np.linalg.norm(g))
 
     def sensors(self):
         """The raw readings the robot sends (yuhou_rl_node.PolicyRunner.step's dict), through the same sensor
         models as _sensor_obs: for a controller that runs outside the env (sim2sim). Arm joints have no pot: their
         q is the true angle, which the node does not read."""
         d = self.data
-        gravity = self._imu_gravity()
-        gyro = d.sensordata[self.imu_sens["imu_gyro"]].copy()
+        gravity, gyro, leg_q = self._imu_pot()
         q, dq = d.qpos[self.all_joint_qadr].copy(), np.zeros(len(gait.JOINTS))
         leg = [gait.JOINTS.index(j) for j in LEG_JOINTS]
-        dq[leg] = d.qvel[self.leg_joint_dadr]
+        q[leg], dq[leg] = leg_q, d.qvel[self.leg_joint_dadr]
         tof = mm.tof_range(self.model, d, prefix=self.prefix)
         forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
         if self.real:
-            gravity, gyro, q[leg], dq[leg] = self.real.sense(gravity, gyro, d.qpos[self.leg_joint_qadr],
-                                                             self.control_dt)
+            gravity, gyro, q[leg], dq[leg] = self.real.sense(gravity, gyro, leg_q, self.control_dt)
             forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
         return dict(q=q, dq=dq, gravity=gravity, gyro=gyro, acc_z=float(acc_z), foot_forces=np.asarray(forces),
                     tof_m=float(tof), command=np.asarray(self.command, float).copy())
@@ -298,12 +314,11 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def _sensor_obs(self):
         """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
         d = self.data
-        gravity = self._imu_gravity()
-        gyro = d.sensordata[self.imu_sens["imu_gyro"]]
-        leg_q_err = d.qpos[self.leg_joint_qadr] - self.leg_q_nominal
+        gravity, gyro, leg_q = self._imu_pot()
+        leg_q_err = leg_q - self.leg_q_nominal
         leg_dq = d.qvel[self.leg_joint_dadr]
         if self.real:
-            gravity, gyro, q, leg_dq = self.real.sense(gravity, gyro, d.qpos[self.leg_joint_qadr], self.control_dt)
+            gravity, gyro, q, leg_dq = self.real.sense(gravity, gyro, leg_q, self.control_dt)
             leg_q_err = q - self.leg_q_nominal
         t = self.step_count * self.control_dt
         if self.use_perception:
@@ -331,6 +346,10 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def substep(self):
         if self.real:
             self.real.substep(self.model, self.data)
+        if self.obs_delay:
+            d = self.data
+            self.past.append((d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
+                              d.qpos[self.leg_joint_qadr].copy()))
 
     def act(self, action):
         """Before the physics: disturbances and the joint targets of this control step."""
@@ -390,7 +409,7 @@ class VectorYuHouEnv:
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, privileged=False,
                  action_scale=io.ACTION_SCALE, action_bound=0.0,
-                 reward_set="full"):
+                 reward_set="full", realism2=False):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -411,6 +430,7 @@ class VectorYuHouEnv:
                 action_scale=action_scale,
                 action_bound=action_bound,
                 reward_set=reward_set,
+                realism2=realism2,
             )
             for _ in range(num_envs)
         ]

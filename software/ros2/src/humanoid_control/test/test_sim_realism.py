@@ -167,3 +167,32 @@ def test_imu_mounting_tilt_is_a_fixed_offset_per_episode(monkeypatch):
     assert np.allclose(g1, g2) and 0.0 < tilt(g1) <= np.sqrt(2) * sr.IMU_TILT + 1e-9
     env.reset(command=[0, 0, 0])
     assert not np.allclose(env.real.sense(down, np.zeros(3), np.zeros(12), 0.02)[0], g1)
+
+
+@needs_mujoco
+def test_realism2_frame_hold_obs_delay_and_per_joint_torque():
+    """realism2: an arrived command waits for the next 20 ms PWM frame edge; IMU and pots read 5-15 ms old; each
+    joint gets its own stall scale. Default: none of it."""
+    assert E.YuHouEnv(realism=True).real.frame == 0.0 and E.YuHouEnv(realism=True).obs_delay == 0
+    np.random.seed(0)
+    env = E.YuHouEnv(realism=True, realism2=True, domain_rand=True)
+    env.reset(command=[0, 0, 0])
+    r, m, d = env.real, env.model, env.data
+    scale = r.stall / env.orig_forcerange[env.all_act_ids, 1]
+    assert np.all((scale >= 0.75) & (scale <= 1.05)) and np.ptp(scale) > 0.05
+    assert 5 <= env.obs_delay <= 15
+    r.latency, r.backlash, r.deadband, r.phase = 0.010, 0.0, 0.0, 0.0055    # frame edges at 5.5, 25.5 ms, ...
+    target = r.target.copy()
+    r.command(d.time, target + 0.1)                                     # arrives at 10 ms, held to the 25.5 ms edge
+    for k in range(40):
+        r.substep(m, d)
+        if np.allclose(d.ctrl[r.act], target + 0.1):
+            break
+        mujoco.mj_step(m, d)
+    assert k == 26
+    np.random.seed(1)
+    env.reset(command=[0, 0, 0])
+    for _ in range(100):
+        obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
+        assert np.all(np.isfinite(obs)) and not term
+    assert np.array_equal(env._imu_pot()[2], env.past[-env.obs_delay][2])

@@ -936,6 +936,7 @@ def train(args):
         action_scale=args.action_scale,
         action_bound=args.action_bound,
         reward_set=getattr(args, "reward", "full"),
+        realism2=getattr(args, "realism2", False),
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1273,6 +1274,9 @@ def parse_args():
                         help="> 0: initial action std (default: the network's exp(-1.2) = 0.30)")
     parser.add_argument("--reward", choices=("full", "minimal"), default="full",
                         help="Reward set: full (~20 terms) or minimal (8, REWARD_MINIMAL in yuhou_rl_config)")
+    parser.add_argument("--realism2", action="store_true",
+                        help="Servo path of the electrical review: 20 ms PWM frame hold, 5-15 ms old IMU and pot "
+                             "readings, per-joint stall scale 0.75-1.05 every episode")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")

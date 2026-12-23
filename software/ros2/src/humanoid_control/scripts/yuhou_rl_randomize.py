@@ -63,12 +63,15 @@ class Randomize:
             else:
                 self.model.body_mass[self.base_id] = self.orig_mass
 
-            # Actuator torque sag domain randomization (75% to 100%)
-            if np.random.rand() < R["torque_sag_prob"]:
-                self.model.actuator_forcerange[self.all_act_ids] = \
-                    self.orig_forcerange[self.all_act_ids] * self.toward(R["torque_sag"], 1.0, 1.0)
+            # Actuator torque sag: 75-100 % for all joints in a quarter of episodes; realism2: per joint, every one
+            ids = self.all_act_ids
+            if getattr(self, "realism2", False):
+                s = 1.0 + (np.random.uniform(*R["torque_scale2"], len(ids)) - 1.0) * L
+            elif np.random.rand() < R["torque_sag_prob"]:
+                s = self.toward(R["torque_sag"], 1.0, 1.0)
             else:
-                self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
+                s = 1.0
+            self.model.actuator_forcerange[ids] = self.orig_forcerange[ids] * np.reshape(s, (-1, 1))
 
             # Obstacle hurdle crossings
             self.obstacle_active = bool(np.random.rand() < R["hurdle_prob"] * L)

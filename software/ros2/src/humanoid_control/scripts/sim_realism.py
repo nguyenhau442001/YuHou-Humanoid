@@ -10,7 +10,8 @@ Servos, every 1 ms physics step:
   * gear backlash: a play operator on the target, the output does not answer a reversal smaller than the play
   * deadband: the servo stops driving while its error is inside DEADBAND / 2, so a loaded joint sags to the band's
     edge and a smaller command step does not move it
-Latency: a command reaches the servos LATENCY after the policy sent it (queue on sim time, 10-30 ms).
+Latency: a command reaches the servos LATENCY after the policy sent it (queue on sim time, 10-30 ms). frame > 0
+(realism2): the PCA9685 then holds it until its next free-running PWM frame edge (random phase per episode).
 Sensors: IMU mounting tilt per episode (gravity and gyro), gyro white noise + bias (random start, random walk),
 gravity-vector noise, pot noise, 12-bit quantisation
 and calibration offset; joint velocity is the difference of the measured pot angles, as on the robot. FSR402 pads:
@@ -27,6 +28,7 @@ FRICTION = 0.06              # Coulomb friction, share of stall torque          
 BACKLASH = np.radians(1.0)   # play of a hobby gear train, rad                                           MEASURE
 DEADBAND = np.radians(0.5)   # width, rad: ~5 us of the servo pulse (MG92B / MG996R datasheets)          MEASURE
 LATENCY = (0.010, 0.030)     # policy -> servo, s (UART frame + 50 Hz servo PWM)                         MEASURE
+FRAME = 0.020                # realism2: PCA9685 PWM frame, s; a command waits for the next frame edge
 GYRO_NOISE = 0.01            # rad/s per sample, MPU6050 with walking vibration                          MEASURE
 GYRO_BIAS = 0.01             # rad/s, residual bias after the start-up calibration                       MEASURE
 GYRO_WALK = 0.002            # rad/s per sqrt(s), bias random walk                                       MEASURE
@@ -73,8 +75,10 @@ def play(prev, cmd, width):
 class Realism:
     """Servo, latency and sensor models of one environment. joints: names in actuator order (act_ids)."""
 
-    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None):
-        """bodies: the robot's body ids in a multi-robot scene (default: every body)."""
+    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None, frame=0.0):
+        """bodies: the robot's body ids in a multi-robot scene (default: every body). frame: servo PWM frame
+        period (s) that samples and holds the arrived command, 0: applied on arrival."""
+        self.frame = float(frame)
         self.act, self.rng, self.w0 = np.asarray(act_ids), rng, np.asarray(w0, dtype=float)
         self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
@@ -119,6 +123,8 @@ class Realism:
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         self.target = np.asarray(q_target, dtype=float).copy()
         self.queue = deque()
+        self.reg, self.frame_k = self.target.copy(), None     # PCA9685 register, frame index of the last edge
+        self.phase = self.rng.uniform(0.0, self.frame) if self.frame else 0.0
         self.bias = self.rng.uniform(-GYRO_BIAS, GYRO_BIAS, 3)
         self.offset = self.rng.uniform(-POT_OFFSET, POT_OFFSET, n_pots)
         self.q_prev = None
@@ -140,7 +146,13 @@ class Realism:
         set the speed-dependent torque window."""
         while self.queue and self.queue[0][0] <= data.time + 1e-9:
             cmd = self.queue.popleft()[1]
-            self.target = play(self.target, cmd, self.backlash)
+            if self.frame:
+                self.reg = cmd
+            else:
+                self.target = play(self.target, cmd, self.backlash)
+        k = np.floor((data.time - self.phase) / self.frame) if self.frame else None
+        if k != self.frame_k:
+            self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
         q = data.qpos[self.qadr]
         err = self.target - q
         data.ctrl[self.act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)

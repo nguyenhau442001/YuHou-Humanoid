@@ -152,3 +152,8 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
 - 2026-12-23 — `--symmetry` (opt-in): each PPO minibatch is joined by its left/right mirror (obs and action
   mirrored, same advantage), so the policy learns one gait for both sides. With `--residual`, only samples after
   the first 5.4 s cycle mirror cleanly (~45 % of walking samples); the absolute mode mirrors all.
+
+- 2026-12-23 — `--realism2` (opt-in), from the electrical review: the command is held until the next 20 ms
+  PCA9685 frame (random phase per episode) after the U(10,30) ms transport delay, so the total is 10–50 ms (mean
+  ~30, as measured on paper); the IMU and pots read 5–15 ms old; stall torque is scaled per joint by U(0.75,1.05)
+  every episode. Critic-only power model now uses per-servo A/N.m (hardware.py) and LOGIC_A 0.55 A, batt 6.6–8.4 V.

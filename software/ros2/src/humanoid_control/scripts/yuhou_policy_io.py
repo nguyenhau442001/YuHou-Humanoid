@@ -53,9 +53,12 @@ HIP_ROLL = (LEG_JOINTS.index("l_hip_roll"), LEG_JOINTS.index("r_hip_roll"))
 STALL_NM = np.array([gait.MODEL.joints[j]["effort"] for j in gait.JOINTS])   # URDF effort = catalogue stall
 
 # ------------------------------------------------------------------ electrical and thermal models (estimates)
-STALL_A_PER_NM = 0.85 / 0.343   # A per N.m of servo torque: MG92B reported stall current / stall torque (P0)
+# stall current at 6 V per servo (hardware.py: DS3218 / DS3225 2.5, MG92B 1.2, MG90S 0.95, SG90 0.75)
+STALL_A = {"hip_yaw": 1.2, "shoulder_pitch": 0.95, "hip_roll": 2.5, "hip_pitch": 2.5, "knee": 2.5,
+           "ankle_pitch": 2.5, "ankle_roll": 2.5}     # every other joint: SG90
+STALL_A_PER_NM = np.array([STALL_A.get(j[2:], 0.75) for j in gait.JOINTS]) / STALL_NM   # A per N.m, per joint
 IDLE_A = 0.01                   # A per servo holding no load
-SERVO_V, LOGIC_A = 6.0, 0.4     # servo rail (UBEC out) and Radxa + STM32 + sensors from the battery side
+SERVO_V, LOGIC_A = 6.0, 0.55    # servo rail (UBEC out) and Radxa + STM32 + sensors from the battery side
 UBEC_EFF = 0.9
 BATT_V, BATT_R = 7.6, 0.08      # 2S LiPo open-circuit voltage at mid charge, internal + wiring resistance (ohm)
 V_LO, V_HI, I_FULL = 6.8, 8.4, 10.0   # normalisation of the INA226 readings
