@@ -131,12 +131,13 @@ class Reward:
         return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
     def _minimal_reward(self, action):
-        """REWARD_MINIMAL: 8 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
+        """REWARD_MINIMAL: 10 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
         whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         if self.step_count <= 1:      # tracking: mean (vx, vy, wz) over the last gait cycle (gate 1's measure)
             self.trail = deque(maxlen=round(io.PHASE_PERIOD / self.control_dt) + 1)
+            self.action_before2 = self.action_before      # the action two steps back, for action_smooth
         self.trail.append((self.data.xpos[self.base_id][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
         (p0, y0), (p1, y1) = self.trail[0], self.trail[-1]
         d, c, s = p1 - p0, np.cos(y1), np.sin(y1)
@@ -159,7 +160,10 @@ class Reward:
             "alive": 1.0,
             "upright": np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025),
             "action_rate": np.sum((action - self.action_before) ** 2),
+            "feet_slip": self._foot_slip(),
+            "action_smooth": np.sum((action - 2.0 * self.action_before + self.action_before2)[:12] ** 2),
         }
+        self.action_before2 = self.action_before
         self.reward_terms = terms
         return float(sum(M[k] * v for k, v in terms.items()))
 

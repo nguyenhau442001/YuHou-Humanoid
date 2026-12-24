@@ -4,7 +4,8 @@
 The run trains from a detached git worktree at --tag (never from the checkout being edited): optionally
 --distill-iters iterations with a teacher, then one continuous PPO run (optimizer and normalizer kept). Every
 --gen-iters iterations (a generation) it scores the latest policy with eval_yuhou_policy (ten criteria, the same
-tag's code) and appends runs/<name>/campaign/generations.csv; the best policy is kept as best.onnx. It stops,
+tag's code) and a quick gate 1 (eval_gates, --gate1-episodes per command: falls, tracking, chatter) and appends
+runs/<name>/campaign/generations.jsonl; the best policy (rank()) is kept as best.onnx. It stops,
 kills the trainer and writes diagnosis.md when:
   stall       the composite has not beaten its best by --min-gain within --patience generations
   regression  one criterion is --drop points under its best for two generations running
@@ -34,6 +35,7 @@ RUNS = REPO / "software" / "ai" / "runs"
 SCRIPTS = Path("software/ros2/src/humanoid_control/scripts")
 sys.path.insert(0, str(HERE))
 from eval_yuhou_policy import CRITERIA  # noqa: E402
+from eval_gates import FALL_MAX, HF_MAX, TRACK_REF  # noqa: E402
 
 HINTS = {   # symptom -> where to look first
     "dr": "the randomization curriculum never reached level 1: rewards or randomization too hard for the policy",
@@ -46,7 +48,25 @@ HINTS = {   # symptom -> where to look first
     "vy": "sidestep tracking: lat_vel weight, the sidestep share of sample_command",
     "wz": "turn tracking: ang_vel weight and the reference gait's turn plan",
     "slip": "foot slip: foot_slip weight, floor friction range, the swing reference",
+    "chatter": "gate-1 command chatter above 5 Hz: action_smooth weight, the lr schedule (--desired-kl)",
+    "gate1": "gate-1 falls or tracking: compare with the composite's fall / vx vy wz (random commands vs fixed)",
 }
+
+
+def gate1_summary(res):
+    """The quick gate 1 (eval_gates.gate1 result) in a generation: fall rate, worst tracking (V_REF, turns W_REF),
+    chatter (deg RMS above 5 Hz, policy part) and how many of the three break their gate threshold."""
+    track = max(max(r["track_vref"], r["turn_wref"]) for r in res["commands"].values())
+    g = {"fall_rate": res["fall_rate"], "track": round(track, 3), "chatter": round(res["servo"]["hf_max"], 3)}
+    g["fails"] = int(g["fall_rate"] >= FALL_MAX) + int(track >= TRACK_REF) + int(g["chatter"] >= HF_MAX)
+    return g
+
+
+def rank(g):
+    """Sort key of a generation, highest best: no chatter over the gate first, then the fewest gate-1 fails, then
+    the composite, so a chattering generation never beats a smooth one (a generation without gate 1: composite)."""
+    q = g.get("gate1")
+    return (q is None or q["chatter"] < HF_MAX, -(q or {"fails": 0})["fails"], g["composite"])
 
 
 def verdict(gens, patience=6, min_gain=2.0, drop=10.0):
@@ -71,12 +91,15 @@ def verdict(gens, patience=6, min_gain=2.0, drop=10.0):
 
 def diagnosis(gens, reason):
     """Markdown: why it stopped, every generation, first / best / last per criterion, and where to look."""
-    head = "| gen | iter | composite | " + " | ".join(CRITERIA) + " | dr | train fall | clip | std |"
-    rows = [head, "|" + "---|" * (len(CRITERIA) + 7)]
+    head = "| gen | iter | composite | " + " | ".join(CRITERIA) + " | dr | train fall | clip | std | g1 fall | " \
+        "g1 track | g1 chatter |"
+    rows = [head, "|" + "---|" * (len(CRITERIA) + 10)]
     for g in gens:
+        q = g.get("gate1") or {"fall_rate": "", "track": "", "chatter": ""}
         rows.append(f"| {g['gen']} | {g['iter']} | {g['composite']} | "
                     + " | ".join(str(g["scores"][c]) for c in CRITERIA)
-                    + f" | {g['dr']:.2f} | {g['fall']:.2f} | {g['clip']:.2f} | {g['std']:.3f} |")
+                    + f" | {g['dr']:.2f} | {g['fall']:.2f} | {g['clip']:.2f} | {g['std']:.3f} | {q['fall_rate']} | "
+                    f"{q['track']} | {q['chatter']} |")
     weak = sorted(CRITERIA, key=lambda c: gens[-1]["scores"][c])[:3]
     look = [HINTS[c] for c in weak if gens[-1]["scores"][c] < 90]
     if gens[-1]["dr"] < 1.0:
@@ -85,9 +108,17 @@ def diagnosis(gens, reason):
         look.append(HINTS["clip"])
     if gens[-1]["std"] < 0.1:
         look.append(HINTS["std"])
+    q = gens[-1].get("gate1")
+    if q and q["chatter"] >= HF_MAX:
+        look.insert(0, HINTS["chatter"])
+    if q and (q["fall_rate"] >= FALL_MAX or q["track"] >= TRACK_REF):
+        look.append(HINTS["gate1"])
+    best = max(gens, key=rank)
     span = [f"- {c}: first {gens[0]['scores'][c]}, best {max(g['scores'][c] for g in gens)}, "
             f"last {gens[-1]['scores'][c]}" for c in CRITERIA]
-    return "\n".join([f"# Campaign stopped: {reason}", "", *rows, "", "## Criteria", *span, "",
+    return "\n".join([f"# Campaign stopped: {reason}", "", *rows, "",
+                      f"Best (gate-1 chatter, gate-1 fails, composite): gen {best['gen']}", "",
+                      "## Criteria", *span, "",
                       "## Where to look first", *[f"- {s}" for s in look or ["nothing stands out: read the table"]],
                       ""])
 
@@ -116,6 +147,8 @@ def main():
     ap.add_argument("--min-gain", type=float, default=2.0)
     ap.add_argument("--drop", type=float, default=10.0)
     ap.add_argument("--generations", type=int, default=0, help="> 0: stop after this many (an A/B at equal budget)")
+    ap.add_argument("--gate1-episodes", type=int, default=10, help="quick gate 1 per generation, episodes per command"
+                    " (0: off, best by composite alone)")
     ap.add_argument("--teacher", help="ONNX to distill from first (runs/... path)")
     ap.add_argument("--distill-iters", type=int, default=300)
     ap.add_argument("train_args", nargs=argparse.REMAINDER, help="-- then train_yuhou_ppo.py arguments")
@@ -169,12 +202,18 @@ def watch(proc, wt, run, gens, args):
                                         check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1])
         g = {"gen": len(gens), "iter": nxt, "composite": res["composite"], "scores": res["scores"],
              **train_stats(log, nxt - args.gen_iters, nxt)}
+        if args.gate1_episodes > 0:     # exits 1 on a fail: read the JSON, not the code
+            q = out / f"gen_{len(gens):03d}.gate1.json"
+            subprocess.run([sys.executable, str(SCRIPTS / "eval_gates.py"), str(snap), "--episodes",
+                            str(args.gate1_episodes), "--workers", "2", "--json", str(q)], cwd=wt, capture_output=True)
+            g["gate1"] = gate1_summary(json.load(open(q)))
         gens.append(g)
         open(out / "generations.jsonl", "a").write(json.dumps(g) + "\n")
-        if g["composite"] >= max(x["composite"] for x in gens):
+        best = max(gens, key=rank)
+        if best is g:
             shutil.copy(snap, out / "best.onnx")
-        print(f"[campaign] gen {g['gen']} iter {nxt}: composite {g['composite']} "
-              f"(best {max(x['composite'] for x in gens)}) dr {g['dr']:.2f} clip {g['clip']:.2f}", flush=True)
+        print(f"[campaign] gen {g['gen']} iter {nxt}: composite {g['composite']} gate1 {g.get('gate1')} "
+              f"(best gen {best['gen']}) dr {g['dr']:.2f} clip {g['clip']:.2f}", flush=True)
         reason = verdict(gens, args.patience, args.min_gain, args.drop)
         if reason is None and len(gens) == args.generations:
             reason = f"done: {args.generations} generations"

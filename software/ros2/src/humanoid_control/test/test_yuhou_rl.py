@@ -298,6 +298,35 @@ def test_ppo_update_stale_matches_fresh_batch():
         assert next(n.parameters()).device.type == "mps"
 
 
+def test_ppo_update_adaptive_kl_schedule():
+    """--desired-kl: after each update the lr falls by 1.5 if its mean KL is over 2 x the target and rises by 1.5 if
+    under half of it, within [1e-5, 1e-2]; the update's mean KL and value loss are left on the policy."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+    import copy
+
+    torch.manual_seed(0)
+    net = MLPActorCritic(obs_dim=64, act_dim=12)
+    obs = torch.randn(128, 64)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    batch = (obs, act, logp, torch.randn(128), torch.randn(128))
+    lrs = []
+    for lr, kl in ((1e-2, 1e-6), (1e-6, 1.0), (1e-2, 1e3), (1e-5, 1e-6)):   # far over, far under; the clamps
+        n = copy.deepcopy(net)
+        args = argparse.Namespace(ppo_epochs=2, minibatch_size=32, clip_coef=0.2, ent_coef=0.0, vf_coef=0.5,
+                                  max_grad_norm=0.5, desired_kl=kl)
+        opt = torch.optim.Adam(n.parameters(), lr=lr)
+        ppo_update(n, opt, None, batch, args)
+        lrs.append(opt.param_groups[0]["lr"])
+        assert n.approx_kl >= 0.0 and np.isfinite(n.v_loss)
+    assert lrs == pytest.approx([1e-2 / 1.5, 1e-6 * 1.5, 1e-2, 1e-5])
+
+
 def test_ppo_update_distills_toward_the_teacher():
     """A sixth batch entry, the teacher's actions, pulls the actor mean toward them (--teacher-onnx)."""
     torch = pytest.importorskip("torch")
@@ -527,9 +556,9 @@ def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeyp
 
 
 def test_minimal_reward_set(check_prerequisites):
-    """--reward minimal: 8 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
-    and pays nothing before one whole cycle (a lunge then is unpaid); the action rate sees the previous action.
-    The default stays the full set."""
+    """--reward minimal: 10 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
+    and pays nothing before one whole cycle (a lunge then is unpaid); the action rate sees the previous action, the
+    smoothness the two before (a constant action costs 0), the slip the stance feet's speed. Full set by default."""
     import yuhou_policy_io as io
     from yuhou_rl_config import FALL, REWARD_MINIMAL as M
     assert env_mod.YuHouEnv().reward_set == "full"
@@ -538,8 +567,16 @@ def test_minimal_reward_set(check_prerequisites):
     a = np.full(env.act_dim, 0.1)
     env.step(np.zeros(env.act_dim))
     r = env.step(a)[1]
-    assert len(env.reward_terms) <= 8 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
+    assert len(env.reward_terms) <= 10 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
     assert env.reward_terms["action_rate"] == pytest.approx(np.sum(a ** 2))
+    assert env.reward_terms["action_smooth"] == pytest.approx(np.sum(a[:12] ** 2))     # (a - 0 + 0)^2, legs only
+    env.step(a)
+    env.step(a)
+    assert env.reward_terms["action_smooth"] == pytest.approx(0.0)
+    assert M["feet_slip"] < 0 and M["action_smooth"] < 0
+    env.feet = [(p - [io.V_REF * env.control_dt, 0.0], True) for p, _ in env.feet]   # both stance feet slid 1 V_REF
+    env._compute_reward(a)
+    assert env.reward_terms["feet_slip"] == pytest.approx(2.0 * all(on for _, on in env.feet), abs=1e-6)
     cycle = 2 * env_mod.gait.T_STEP
     start = env.data.xpos[env.base_id][:2] - [io.V_REF * cycle, 0.0]
     env.trail.clear()                                       # a cycle's travel inside the first cycle: unpaid

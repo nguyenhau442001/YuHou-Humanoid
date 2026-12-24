@@ -43,6 +43,16 @@ REWARD_MINIMAL = {
     "alive": 1.0,
     "upright": 1.0,             # as "upright" above (slope and the reference's roll allowed)
     "action_rate": -0.05,       # sum((action - previous action)^2)
+    # Walk These Ways (Margolis & Agrawal 2022) feet_slip, linear in speed as eval_yuhou_policy's slip criterion: the
+    # summed horizontal speed (V_REF) of the feet bearing weight. Eval's zero-score slip (40 mm/s) on the ~1.3 stance
+    # feet of the dynamic gait (0.21 V_REF) costs 0.32 a step, a tenth of lin_vel + ang_vel; s15 gen 0 (10 mm/s) 0.08.
+    "feet_slip": -1.5,
+    # Walk These Ways action_smoothness_2 (also Humanoid-Gym, Gu et al. 2024): sum over the 12 leg actions of
+    # (a_t - 2 a_t-1 + a_t-2)^2, a high-pass of power gain 16 sin^4(pi f dt): 0.15 at 5 Hz, 0.004 at 1 Hz, so it
+    # bites above eval_gates' 5 Hz chatter band and leaves the gait. Policy means (12 eps): s15 gen 0 at 0.19 deg
+    # RMS above 5 Hz reads 0.019, gen 2 at 0.44 deg (gate 0.25) 0.055. Exploration (std 0.1) adds 6 std^2 x 12 =
+    # 0.72, a step cost of 0.72 (~10 % of the step's reward, the share legged_gym's action_rate takes at std 1).
+    "action_smooth": -1.0,
     "lin_sigma": 0.5,           # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
 }
 

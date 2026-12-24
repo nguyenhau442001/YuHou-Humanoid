@@ -832,7 +832,13 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
     start of this update and weights each sample by their likelihood ratio to the behaviour policy, truncated at 1.
     A sixth batch entry, the teacher's actions, adds --distill-coef times the MSE of the actor mean to them.
     sym = (mirrored obs, mask of samples that have one, action mirror) adds --symmetry-coef times the mirror loss
-    MSE(mean(mirror obs), mirror(mean(obs))) on each minibatch, the mirrored mean held fixed (Mittal et al. 2024)."""
+    MSE(mean(mirror obs), mirror(mean(obs))) on each minibatch, the mirrored mean held fixed (Mittal et al. 2024).
+    --desired-kl > 0: the adaptive lr of rsl_rl / legged_gym (Rudin et al. 2022): the KL to the update's start (k3
+    estimator, mean((r - 1) - log r)) divides the lr by 1.5 above 2 x desired_kl and multiplies it by 1.5 under half
+    of it, within [1e-5, 1e-2], once per update on the update's mean KL (as the PPO paper adapts its KL penalty), not
+    per minibatch as rsl_rl: over 32 minibatches the KL to the start grows from 0, so the lr climbed x1.5 a step from
+    the floor, overshot and fell back, and the mean KL ran 0.015-0.28 at a 1e-5 end lr against 0.006-0.025 at a
+    constant 1e-4 (s15 iteration 1000, 2026-12-24). The mean KL and value loss are left on the policy for the log."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
@@ -843,7 +849,7 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
     batch_size = b_obs.shape[0]
     policy.train()
-    clip_fracs, sym_losses = [], []
+    clip_fracs, sym_losses, kls, v_losses = [], [], [], []
     for _ in range(args.ppo_epochs):
         indices = torch.randperm(batch_size, device=b_obs.device)
         for start_idx in range(0, batch_size, args.minibatch_size):
@@ -852,10 +858,12 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
             ratio = (new_logp - b_logp[mb_idx]).exp()
             with torch.no_grad():
                 clip_fracs.append(((ratio - 1.0).abs() > args.clip_coef).float().mean())
+                kls.append(((ratio - 1.0) - ratio.log()).mean())
             mb_adv = b_adv[mb_idx] * b_w[mb_idx]
             pg_loss = torch.max(-mb_adv * ratio,
                                 -mb_adv * torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef)).mean()
             v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
+            v_losses.append(v_loss.detach())
             loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
@@ -875,6 +883,12 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         scheduler.step()
     if sym_losses:
         policy.sym_loss = torch.stack(sym_losses).mean().item()     # the update's mean mirror loss, for the log
+    policy.approx_kl, policy.v_loss = torch.stack(kls).mean().item(), torch.stack(v_losses).mean().item()
+    kl, lr, target = policy.approx_kl, optimizer.param_groups[0]["lr"], getattr(args, "desired_kl", 0.0)
+    if target > 0.0:
+        lr = max(1e-5, lr / 1.5) if kl > 2.0 * target else min(1e-2, lr * 1.5) if kl < 0.5 * target else lr
+        for g in optimizer.param_groups:
+            g["lr"] = lr
     return torch.stack(clip_fracs).tolist()     # one sync at the end, not one per minibatch
 
 
@@ -1030,7 +1044,7 @@ def train(args):
 
     effective_lr = 8e-5 if args.arch == "transformer" and args.lr == 2e-4 else args.lr
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
-    scheduler = None if args.constant_lr else torch.optim.lr_scheduler.CosineAnnealingLR(
+    scheduler = None if args.constant_lr or args.desired_kl > 0.0 else torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=args.iterations, eta_min=1e-5)
     obs_norm = ObsNorm(full_dim).to(rollout_dev)
     start_iter, total_steps = 1, 0
@@ -1051,7 +1065,7 @@ def train(args):
     log = csv.writer(log_file)
     if new_log:
         log.writerow(["iter", "steps", "wall_s", "mean_rew", "ep_return", "ep_len", "fall_rate", "episodes",
-                      "sps", "clip_frac", "action_std", "lr", "dr_level"])
+                      "sps", "clip_frac", "action_std", "lr", "dr_level", "approx_kl", "value_loss"])
     episodes = []
     # Domain-randomization curriculum: raise the level by dr_step whenever the robots fell in fewer than dr_fall of
     # the episodes of the last dr_window iterations
@@ -1169,7 +1183,8 @@ def train(args):
                       round(ep[:, 0].mean(), 3) if len(ep) else "", round(ep[:, 1].mean(), 1) if len(ep) else "",
                       round(ep[:, 2].mean(), 3) if len(ep) else "", len(ep), round(sps), round(np.mean(clip_fracs), 4),
                       round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
-                      optimizer.param_groups[0]["lr"], round(dr_level, 2)])
+                      optimizer.param_groups[0]["lr"], round(dr_level, 2), f"{getattr(policy, 'approx_kl', 0.0):.2e}",
+                      round(getattr(policy, "v_loss", 0.0), 4)])
         log_file.flush()
         if args.dr_curriculum and dr_level < top and iteration >= dr_warmup:
             dr_hist += list(ep[:, 2])
@@ -1330,6 +1345,8 @@ def parse_args():
     parser.add_argument("--symmetry-coef", type=float, default=100.0,
                         help="Weight of the --symmetry mirror loss (an MSE in action units: ~1/std^2 to match PPO)")
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
+    parser.add_argument("--desired-kl", type=float, default=0.0,
+                        help="> 0: adaptive lr toward this KL per update (rsl_rl; recommended 0.01), --lr the start")
     return parser.parse_args()
 
 
