@@ -13,7 +13,6 @@ from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_MINIMAL as M, R
 import yuhou_policy_io as io
 
 STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
-SPEED = np.array([io.V_REF, io.V_REF, io.W_REF])
 
 
 class Reward:
@@ -31,7 +30,7 @@ class Reward:
         # Tracking scores the velocity averaged over about one step (time constant T_STEP): the quasi-static gait's
         # pelvis surges and stops within each step, so the instantaneous speed says little about the walk
         self.v_avg += (np.array([v_base[0], v_base[1], omega_base[2]]) - self.v_avg) * \
-            min(1.0, self.control_dt / gait.T_STEP)
+            min(1.0, self.control_dt / (0.5 * io.PHASE_PERIOD))
         vx_avg, vy_avg, wz_avg = self.v_avg
 
         # Speeds are scored in units of the reference gait's own speed and turn rate (io.V_REF, io.W_REF):
@@ -136,12 +135,12 @@ class Reward:
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         if self.step_count <= 1:      # tracking: mean (vx, vy, wz) over the last gait cycle (gate 1's measure)
-            self.trail = deque(maxlen=round(2 * gait.T_STEP / self.control_dt) + 1)
+            self.trail = deque(maxlen=round(io.PHASE_PERIOD / self.control_dt) + 1)
         self.trail.append((self.data.xpos[self.base_id][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
         (p0, y0), (p1, y1) = self.trail[0], self.trail[-1]
         d, c, s = p1 - p0, np.cos(y1), np.sin(y1)
         v = np.array([c * d[0] + s * d[1], c * d[1] - s * d[0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi])
-        err = (v / (2 * gait.T_STEP) - self.command) / SPEED
+        err = (v / io.PHASE_PERIOD - self.command) / io.speed_scale()
         full = float(len(self.trail) == self.trail.maxlen)
         pitch_err, roll_err = self._tilt_error(r_mat)
         soles = [self.data.xpos[s] for s in self.sole_ids]
@@ -164,7 +163,7 @@ class Reward:
 
     def _posture(self):
         """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""
-        c = np.abs(self.command) / SPEED
+        c = np.abs(self.command) / io.speed_scale()
         regime = "stand" if np.all(c < 0.1) else "run" if c[0] > RUN_VX else "walk"
         err = (self.data.qpos[self.all_joint_qadr] - self.action_map.ref) / STD[regime]
         return float(np.exp(-np.mean(err ** 2)))
@@ -172,7 +171,7 @@ class Reward:
     def _stand_still(self):
         """Under a command ~0 (every component under 0.1 V_REF / W_REF): the share of feet carrying no weight (read
         from the slip term's contacts, so call after _foot_slip) plus 1 - exp(-mean((q - standing pose) / 0.05)^2)."""
-        if np.any(np.abs(self.command) / SPEED >= 0.1):
+        if np.any(np.abs(self.command) / io.speed_scale() >= 0.1):
             return 0.0
         lifted = sum(not on for _, on in self.feet) / len(self.feet)
         err = (self.data.qpos[self.all_joint_qadr] - self.action_map.q_nominal) / STD["stand"]

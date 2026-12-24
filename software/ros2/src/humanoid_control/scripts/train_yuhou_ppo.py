@@ -809,7 +809,10 @@ class Mirror:
         self.vx, self.wz = names.index("cmd_vel_vx"), names.index("cmd_vel_yaw_rate")
 
     def turning(self, x):
-        """The command selects a turn plan (io._gait_mode): its mirror is the other turn at the same time."""
+        """The command selects a turn plan (io._gait_mode): its mirror is the other turn at the same time. The
+        dynamic gait has none: every command's mirror is half a cycle later."""
+        if env_mod.io.GAIT == "dynamic":
+            return torch.zeros_like(x[..., self.wz], dtype=torch.bool)
         return (x[..., self.wz].abs() > 0.5 * env_mod.io.W_REF) & (x[..., self.vx].abs() < 0.25 * env_mod.io.V_REF)
 
     def obs(self, x):
@@ -925,6 +928,7 @@ def train(args):
         args.perception = True
         args.use_phase = True
 
+    env_mod.io.set_gait(args.gait)      # this process's V_REF, clock and mirror timing (the workers set their own)
     vec_cls = env_mod.SubprocVectorYuHouEnv if args.workers > 0 else env_mod.VectorYuHouEnv
     vec_env = vec_cls(
         num_envs=num_envs,
@@ -942,6 +946,7 @@ def train(args):
         action_bound=args.action_bound,
         reward_set=getattr(args, "reward", "full"),
         realism2=getattr(args, "realism2", False),
+        ref_gait=args.gait,
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1185,7 +1190,7 @@ def train(args):
             export_policy_onnx(actor, run_dir / "policy_latest.onnx", obs_norm)
             reg_mod.set_onnx_metadata(run_dir / "policy_latest.onnx", env_mod.io.policy_meta(   # node and eval read it
                 args.residual, getattr(args, "straight_line", False), getattr(args, "perception", False),
-                args.action_scale, args.action_bound))
+                args.action_scale, args.action_bound, args.gait))
 
         if iteration % args.log_interval == 0 or iteration == args.iterations:
             print(f"Iter {iteration:3d}/{args.iterations} | "
@@ -1227,7 +1232,7 @@ def train(args):
         iterations=args.iterations,
         extra_meta=env_mod.io.policy_meta(args.residual, getattr(args, "straight_line", False),
                                           getattr(args, "perception", False), args.action_scale,
-                                          args.action_bound),
+                                          args.action_bound, args.gait),
         activate=args.activate,
     )
 
@@ -1284,6 +1289,10 @@ def parse_args():
     parser.add_argument("--realism2", action="store_true",
                         help="Servo path of the electrical review: 20 ms PWM frame hold, 5-15 ms old IMU and pot "
                              "readings, per-joint stall scale 0.75-1.05 every episode")
+    parser.add_argument("--gait", choices=("quasi", "dynamic"), default="quasi",
+                        help="Reference gait of --residual: quasi (yuhou_gait, 0.02 m/s) or dynamic (LIPM / ZMP, "
+                             "software/ai/sim/dyngait, up to 0.24 m/s); sets V_REF, the clock and the command ranges, "
+                             "written into the ONNX")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")

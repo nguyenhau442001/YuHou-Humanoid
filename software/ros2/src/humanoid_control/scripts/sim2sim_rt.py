@@ -59,11 +59,11 @@ def sim(conn, meta, jobs, policy_s, out):
     import mujoco
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=10**6,
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
-                     action_scale=meta["action_scale"], action_bound=meta["action_bound"])
+                     action_scale=meta["action_scale"], action_bound=meta["action_bound"], ref_gait=meta["gait"])
     per_ctrl = env.decimation
     for name, seed in jobs:
         np.random.seed(seed)
-        env.reset(command=np.array(G.COMMANDS[name]) * G.SCALE, tilt_angle=(0.0, 0.0))    # standing, as gate 1
+        env.reset(command=G.command(name), tilt_angle=(0.0, 0.0))    # standing, as gate 1
         conn.send(("reset", None))
         while conn.recv() is not None:                                  # drop the last episode's commands
             pass

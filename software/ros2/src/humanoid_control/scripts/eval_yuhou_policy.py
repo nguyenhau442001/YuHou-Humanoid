@@ -47,7 +47,7 @@ def feet(env):
 def run(sess, env, episodes, steps, setup=None, command=None):
     """Episodes of env under the policy; setup(env, k) changes episode k after its reset. Returns falls, the summed
     squared tracking error and its count, the summed slip and its count."""
-    dt, scale = env.control_dt, np.array([io.V_REF, io.V_REF, io.W_REF])
+    dt, scale = env.control_dt, io.speed_scale()
     falls, err2, n_err, slip, n_slip = 0, np.zeros(3), 0, 0.0, 0
     for k in range(episodes):
         obs = env.reset(command=command)
@@ -100,7 +100,8 @@ def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=50
     sess = ort.InferenceSession(str(onnx_path))
     meta = read_policy_meta(sess)
     kw = dict(use_residual=meta["residual"], straight_line=meta["straight_line"], use_perception=meta["perception"],
-              action_scale=meta["action_scale"], action_bound=meta["action_bound"], max_episode_steps=steps)
+              action_scale=meta["action_scale"], action_bound=meta["action_bound"], max_episode_steps=steps,
+              ref_gait=meta["gait"])
     np.random.seed(seed)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=perturb_prob, **kw)
     env.dr_level = dr

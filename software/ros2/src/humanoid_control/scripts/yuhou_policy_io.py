@@ -10,7 +10,9 @@ MuJoCo) and deployment (yuhou_rl_node.py, on ROS 2). numpy only, no MuJoCo, no R
 Anything here that is not a measurement is an estimate marked as such; the P0 bench replaces it.
 """
 import math
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -49,6 +51,11 @@ PHASE_PERIOD = 2 * gait.T_STEP        # s: one gait cycle (two steps) of the ref
 V_REF = gait.STEP / gait.T_STEP       # m/s: forward speed of the reference gait (quasi-static, slow)
 W_REF = gait.TURN / (2 * (gait.T_SHIFT + gait.T_SWING * gait.T_TURN + gait.T_SETTLE))   # rad/s: its turning rate
 TOF_MAX = 2.0                         # m: VL53L0X range used for normalisation
+# Which reference gait the residual policy rides on, one per process (set_gait; the ONNX metadata "gait" selects it):
+# "quasi" yuhou_gait (default), "dynamic" software/ai/sim/dyngait. CMD_RANGE: sample_command's ranges in V_REF.
+GAIT, _DG = "quasi", None
+CMD_RANGE = {"fwd": (-1.0, 1.5), "walk_vx": (0.3, 1.2), "side": (0.3, 0.5)}
+DYN_GRID = np.array([0.01, 0.005, 0.04])     # m/s, m/s, rad/s: the dynamic gait's command steps (4, 7, 7 % of range)
 HIP_ROLL = (LEG_JOINTS.index("l_hip_roll"), LEG_JOINTS.index("r_hip_roll"))
 STALL_NM = np.array([gait.MODEL.joints[j]["effort"] for j in gait.JOINTS])   # URDF effort = catalogue stall
 
@@ -146,6 +153,8 @@ def _gait_mode(command, straight_line=False):
     """Which reference the command selects: "turn" (left), "turn_r" (right: the left turn mirrored), or the stride
     in m from the commanded speed (2 mm steps, CAD reach; 0 walks in place). straight_line: kept for the ONNX
     metadata, the reference is the same."""
+    if GAIT == "dynamic":         # the clipped command on a grid (cache key: ~200 modes cover sample_command)
+        return ("dyn",) + tuple(float(x) for x in np.round(clip_command(command) / DYN_GRID) * DYN_GRID)
     vx, _, wz = (float(c) for c in command)
     if abs(wz) > 0.5 * W_REF and abs(vx) < 0.25 * V_REF:
         return "turn" if wz > 0 else "turn_r"
@@ -163,7 +172,42 @@ def mirror(q):
 # itself half a cycle later (its clock turns by pi) once past its two starting steps; a turn's is the other turn.
 WALK_STEADY_S = 2 * gait.T_STEP       # s: walk_continuous is periodic from here
 _MIRROR_FLIP = {"imu_gravity_y", "cmd_vel_vy", "cmd_vel_yaw_rate", "cam_target_angle_x", "base_vy", "push_y"}
+_QUASI = dict(PHASE_PERIOD=PHASE_PERIOD, V_REF=V_REF, W_REF=W_REF, WALK_STEADY_S=WALK_STEADY_S, CMD_RANGE=CMD_RANGE)
 _BACKLASH = dict(zip(ADAPTIVE_12_NAMES[:4], [LEG_JOINTS[i] for i in (1, 7, 4, 10)]))   # the joint each pre-tensions
+
+
+def set_gait(name):
+    """Switch this process to the "quasi" or "dynamic" reference gait: _reference, the clock (PHASE_PERIOD), V_REF /
+    W_REF, CMD_RANGE and WALK_STEADY_S. The dynamic gait's mirror is itself one step (half a cycle) later, turns
+    and sidesteps included, from its third step on (checked: within 0.002 rad from t_lead + 3 steps)."""
+    global GAIT, _DG
+    if name == "dynamic":
+        if _DG is None:       # software/ai/sim/dyngait in the repo this file sits in
+            d = [p / "software/ai/sim/dyngait" for p in Path(__file__).resolve().parents]
+            d = [x for x in d if (x / "yuhou_dyngait.py").is_file()]
+            if not d:
+                raise ImportError("the dynamic gait needs software/ai/sim/dyngait/yuhou_dyngait.py of the repo")
+            sys.path.insert(0, str(d[0]))
+            import yuhou_dyngait
+            _DG = yuhou_dyngait
+        g, v = _DG.GAIT, _DG.V_MAX
+        globals().update(PHASE_PERIOD=g.period, V_REF=v, W_REF=g.turn_max / g.T, WALK_STEADY_S=g.t_lead + 3 * g.T,
+                         CMD_RANGE={"fwd": (-0.5, 1.0), "walk_vx": (0.3, 1.0), "side": (0.15, g.side_max / g.T / v)})
+    elif name == "quasi":
+        globals().update(_QUASI)
+    else:
+        raise ValueError(f"unknown gait {name!r}")
+    GAIT = name
+
+
+def speed_scale():
+    """(V_REF, V_REF, W_REF): command units of the active gait."""
+    return np.array([V_REF, V_REF, W_REF])
+
+
+def clip_command(command):
+    """The command inside the active gait's envelope (the dynamic gait's step and turn limits; quasi: as is)."""
+    return np.array(_DG.GAIT.clip(command)) if GAIT == "dynamic" else np.asarray(command, float)
 
 
 def obs_names(obs_dim):
@@ -195,20 +239,27 @@ def mirror_maps(names):
     return idx, sign.astype(np.float32)
 
 
-_REF = {}           # (t, mode) -> (leg commands, pelvis roll); training revisits the same 50 Hz times every episode
+_REF = {}      # (t, mode) -> (legs, pelvis roll, arms or None); training revisits the same 50 Hz times every episode
 
 
 def _reference(t, mode):
-    """Leg commands and planned pelvis roll at t, cached (preloaded from a table in training)."""
+    """Leg commands, planned pelvis roll and arm commands (dynamic gait: its arm swing; quasi: None) at t, cached
+    (quasi: preloaded from a table in training)."""
     hit = _REF.get((t, mode))
     if hit is None:
         if len(_REF) >= 200_000:          # the robot node's times never repeat: keep the cache bounded
             _REF.clear()
-        q = gait.turn(t) if mode == "turn" else mirror(gait.turn(t)) if mode == "turn_r" else \
-            gait.walk_continuous(t, step_len=mode)
+        if isinstance(mode, tuple):
+            q = _DG.targets(t, mode[1:])
+            arm = np.array([q[j] for j in ARM_JOINTS])
+            arm.flags.writeable = False
+        else:
+            arm = None
+            q = gait.turn(t) if mode == "turn" else mirror(gait.turn(t)) if mode == "turn_r" else \
+                gait.walk_continuous(t, step_len=mode)
         base = np.array([q[j] for j in LEG_JOINTS])
         base.flags.writeable = False
-        hit = _REF[(t, mode)] = (base, pelvis_roll(dict(zip(LEG_JOINTS, base))))
+        hit = _REF[(t, mode)] = (base, pelvis_roll(dict(zip(LEG_JOINTS, base))), arm)
     return hit
 
 
@@ -230,7 +281,7 @@ def preload_reference(modes, dt, base, roll):
         for i in range(len(b)):
             row = b[i].copy()
             row.flags.writeable = False
-            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]))
+            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]), None)
 
 
 def reference(t, command, straight_line=False):
@@ -248,10 +299,12 @@ class ActionMap:
     """Policy output in [-1, 1] -> the 20 joint position targets (gait.JOINTS order)."""
 
     def __init__(self, action_scale=ACTION_SCALE, action_filter=ACTION_FILTER, residual=False,
-                 straight_line=False, action_bound=0.0):
+                 straight_line=False, action_bound=0.0, ref_gait="quasi"):
         """action_bound 0: legs = reference + action x action_scale (residual). > 0 ("absolute" mode): legs =
         reference + action x the room to the joint limit on that side, at most action_bound rad; the reference
-        then only shapes the reward (self.ref)."""
+        then only shapes the reward (self.ref). ref_gait: "quasi" or "dynamic", set for the process (set_gait)."""
+        set_gait(ref_gait)
+        self.gait = ref_gait
         stand = gait.crouch_pose(1.0)[0]
         self.q_nominal = np.array([stand[j] for j in gait.JOINTS])
         self.idx = {n: np.array([gait.JOINTS.index(j) for j in js])
@@ -286,6 +339,8 @@ class ActionMap:
         """The command the reference gait sees. Braking out of a turn (|wz| ramping down through 0.5 W_REF toward
         the 0.2 W_REF stop) stays on the turn plan: switching to the walk plan there jumps the leg targets ~15 deg
         and the robot falls in about 1 stop in 3 (foot-length benchmark, 2026-12-13)."""
+        if self.gait == "dynamic":      # the dynamic gait plans turns itself
+            return command
         vx, vy, wz = (float(c) for c in command)
         slow = abs(vx) < 0.25 * V_REF
         self.turning = slow and (abs(wz) > 0.5 * W_REF or (self.turning and abs(wz) > 0.2 * W_REF))
@@ -297,13 +352,17 @@ class ActionMap:
             self.filtered = a if self.filtered is None else self.alpha * self.filtered + (1 - self.alpha) * a
             a = self.filtered
         q = self.q_nominal.copy()
+        if GAIT != self.gait:
+            raise RuntimeError(f"ActionMap of the {self.gait} gait in a process set to {GAIT}")
         if self.residual:
             k = self.amplitude(float(t), command)
             mode = _gait_mode(self.gait_command(command), self.straight_line)
             if self.standing and self.mode is not None:   # stopping: fade out on the last stride (a switch to
                 mode = self.mode                           # the in-place walk jumps the hip pitch ~11 deg)
             self.mode = mode
-            base, roll = _reference(round(float(t), 6), mode)
+            base, roll, arm = _reference(round(float(t), 6), mode)
+            if arm is not None:      # the dynamic gait swings the arms against the legs
+                q[self.idx["arm"]] += k * (arm - q[self.idx["arm"]])
             base, self.ref_roll = q[self.idx["leg"]] + k * (base - q[self.idx["leg"]]), k * roll
         else:
             base = q[self.idx["leg"]]
@@ -328,9 +387,9 @@ class ActionMap:
         return q
 
 
-def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE, action_bound=0.0):
+def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE, action_bound=0.0, gait="quasi"):
     """Metadata the trainer writes into the ONNX file so the node rebuilds the same ActionMap (a file without
-    action_bound reads 0: the residual mode)."""
+    action_bound reads 0: the residual mode; without gait, "quasi")."""
     return {"robot": ROBOT_TAG, "residual": bool(residual), "straight_line": bool(straight_line),
             "perception": bool(perception), "action_scale": float(action_scale), "action_filter": ACTION_FILTER,
-            "control_dt": CONTROL_DT, "action_bound": float(action_bound)}
+            "control_dt": CONTROL_DT, "action_bound": float(action_bound), "gait": gait}

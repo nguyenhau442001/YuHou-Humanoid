@@ -50,18 +50,23 @@ ADAPTIVE_12_NAMES, OBS_64_NAMES, ACTION_32_NAMES = io.ADAPTIVE_12_NAMES, io.OBS_
 def sample_command(level=1.0):
     """Omnidirectional command (vx, vy, wz) in units of the reference gait's speed V_REF and turn rate W_REF:
     40 % walk forward or back, 20 % walk while turning, 20 % turn in place either way, 10 % sidestep, 10 % stand.
-    level: command curriculum, 0 scales every speed by COMMAND["scale_start"], 1 by 1."""
+    level: command curriculum, 0 scales every speed by COMMAND["scale_start"], 1 by 1. Ranges: io.CMD_RANGE (the active
+    gait's), clipped to its envelope (io.clip_command)."""
+    return io.clip_command(_sample_command(level))
+
+
+def _sample_command(level):
     u, s = np.random.rand(), np.random.choice([-1.0, 1.0])
     k = COMMAND["scale_start"] + (1.0 - COMMAND["scale_start"]) * level
     V, W = k * io.V_REF, k * io.W_REF
     if u < 0.40:
-        return np.array([np.random.uniform(-1.0, 1.5) * V, 0.0, 0.0])
+        return np.array([np.random.uniform(*io.CMD_RANGE["fwd"]) * V, 0.0, 0.0])
     if u < 0.60:
-        return np.array([np.random.uniform(0.3, 1.2) * V, 0.0, s * np.random.uniform(0.2, 0.45) * W])
+        return np.array([np.random.uniform(*io.CMD_RANGE["walk_vx"]) * V, 0.0, s * np.random.uniform(0.2, 0.45) * W])
     if u < 0.80:
         return np.array([0.0, 0.0, s * np.random.uniform(0.6, 1.0) * W])
     if u < 0.90:
-        return np.array([0.0, s * np.random.uniform(0.3, 0.5) * V, 0.0])
+        return np.array([0.0, s * np.random.uniform(*io.CMD_RANGE["side"]) * V, 0.0])
     return np.zeros(3)
 
 
@@ -110,10 +115,11 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
-                 reward_set="full", realism2=False):
+                 reward_set="full", realism2=False, ref_gait="quasi"):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
-        "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring."""
+        "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
+        ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait)."""
         self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
         if model is None:
@@ -152,7 +158,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             self.act_dim = 12
         self.priv_dim = PRIV_DIM if privileged else 0
 
-        self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line, action_bound)
+        self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line, action_bound, ref_gait)
         self.control_dt = decimation * self.model.opt.timestep          # io.CONTROL_DT at the default 20
         self.power, self.thermal, self.camera = io.PowerModel(), io.ThermalModel(), io.CameraProxy()
 
@@ -252,11 +258,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                     vx_sample = float(np.random.uniform(-1.0, -0.5) * io.V_REF)
                 else:
                     vx_sample = float(np.random.uniform(0.75, 1.25) * sp)
-                self.command = np.array([
-                    vx_sample,
-                    0.0,
-                    0.0,
-                ], dtype=np.float64)
+                self.command = io.clip_command([vx_sample, 0.0, 0.0])
             else:
                 self.command = sample_command(self.cmd_level)
         else:
@@ -409,7 +411,7 @@ class VectorYuHouEnv:
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, privileged=False,
                  action_scale=io.ACTION_SCALE, action_bound=0.0,
-                 reward_set="full", realism2=False):
+                 reward_set="full", realism2=False, ref_gait="quasi"):
         self.num_envs = num_envs
         _, xml = build_yuhou_model()
         self.envs = [
@@ -431,6 +433,7 @@ class VectorYuHouEnv:
                 action_bound=action_bound,
                 reward_set=reward_set,
                 realism2=realism2,
+                ref_gait=ref_gait,
             )
             for _ in range(num_envs)
         ]
@@ -558,7 +561,8 @@ class SubprocVectorYuHouEnv:
         ctx = mp.get_context("spawn")
         num_workers = min(num_workers, num_envs)
         probe = YuHouEnv(**{k: v for k, v in kwargs.items() if k != "model"})
-        table = reference_table(probe.max_episode_steps, probe.control_dt) if probe.use_residual else None
+        table = reference_table(probe.max_episode_steps, probe.control_dt) if probe.use_residual and \
+            io.GAIT == "quasi" else None      # the dynamic gait's commands are continuous: cached as they come
         self.split = np.array_split(np.arange(num_envs), num_workers)
         self.conns, self.procs = [], []
         for w, idx in enumerate(self.split):

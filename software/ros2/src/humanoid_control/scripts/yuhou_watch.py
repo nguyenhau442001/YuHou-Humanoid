@@ -57,7 +57,7 @@ def main():
     meta = read_policy_meta(sess)
     scene = E.YuHouScene(args.n, domain_rand=True, perturb_prob=args.push, use_residual=meta["residual"],
                          straight_line=meta["straight_line"], use_perception=meta["perception"],
-                         action_scale=meta["action_scale"], action_bound=meta["action_bound"])
+                         action_scale=meta["action_scale"], action_bound=meta["action_bound"], ref_gait=meta["gait"])
     obs, dim, checked = [o for o in scene.reset()], scene.env0.obs_dim, 0.0
     with mujoco.viewer.launch_passive(scene.model, scene.data) as viewer:
         side = int(np.ceil(np.sqrt(args.n))) - 1

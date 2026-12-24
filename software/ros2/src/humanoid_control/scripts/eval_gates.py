@@ -11,6 +11,7 @@ from the first second on: the quasi-static gait surges and stops within each 2.7
 
     python3 eval_gates.py runs/s6_f2/policy_latest.onnx            # or "zero": the reference gait, action 0
     python3 eval_gates.py zero --episodes 20 --json out.json
+    python3 eval_gates.py zero:dynamic                              # the dynamic reference gait (yuhou_dyngait)
     python3 eval_gates.py runs/s6_f2/policy_latest.onnx --gate 2      # the stress sweep
 
 Gate 2: the gate-1 episodes with friction, link mass, CoM, latency and push ranges widened STRESS-fold. Pass: falls
@@ -28,12 +29,11 @@ import numpy as np
 import yuhou_policy_io as io
 import yuhou_rl_env as E
 
-COMMANDS = {   # (vx, vy, wz) in V_REF, V_REF, W_REF
+COMMANDS = {   # (vx, vy, wz) in the policy's gait's V_REF, V_REF, W_REF, clipped to its envelope (command())
     "stand": (0.0, 0.0, 0.0), "fwd_0.5": (0.5, 0.0, 0.0), "fwd_1": (1.0, 0.0, 0.0), "fwd_1.5": (1.5, 0.0, 0.0),
     "back_1": (-1.0, 0.0, 0.0), "side_l": (0.0, 0.4, 0.0), "side_r": (0.0, -0.4, 0.0),
     "turn_l": (0.0, 0.0, 0.8), "turn_r": (0.0, 0.0, -0.8), "walk_turn": (0.8, 0.0, 0.3),
 }
-SCALE = np.array([io.V_REF, io.V_REF, io.W_REF])
 EPISODES, STEPS, SETTLE_S, CHUNK = 100, 500, 1.0, 25
 FALL_MAX, TRACK_MS, TRACK_REF, LIFT_MM = 0.01, 0.1, 0.3, 5.0
 STRESS, STRESS_FALL_MAX, CLIFF_PTS = (1.0, 1.25, 1.5), 0.10, 3.0
@@ -45,7 +45,7 @@ HF_MAX = 0.25      # chatter: deg RMS above HF_HZ of the policy's part of a join
 
 def cycle_mean(v, dt):
     """Mean of v over the whole gait cycles from its start (all of v if shorter than one cycle)."""
-    n = int(round(2 * io.gait.T_STEP / dt))
+    n = int(round(io.PHASE_PERIOD / dt))
     return np.mean(v[:len(v) // n * n] if len(v) >= n else v, axis=0)
 
 
@@ -57,15 +57,24 @@ def hf_share(targets, dt):
     return float(np.degrees(np.sqrt(np.mean(np.fft.irfft(f, len(x), axis=0) ** 2, axis=0))).max())
 
 
+def command(name):
+    """COMMANDS[name] in m/s and rad/s of the active gait (io.set_gait), inside its envelope."""
+    return io.clip_command(np.array(COMMANDS[name]) * io.speed_scale())
+
+
 def policy(onnx):
-    """obs -> action: an ONNX session, or zeros (the reference gait alone)."""
-    if onnx == "zero":
-        return None, {"residual": True, "straight_line": False, "perception": True, "action_scale": io.ACTION_SCALE,
-                      "action_bound": 0.0}
-    import onnxruntime as ort
-    from yuhou_rl_node import read_policy_meta
-    sess = ort.InferenceSession(onnx)
-    return sess, read_policy_meta(sess)
+    """obs -> action: an ONNX session, or zeros (the reference gait alone; "zero:dynamic" the dynamic gait), and
+    its metadata; sets this process's gait to the policy's."""
+    if onnx.startswith("zero"):
+        sess, meta = None, {"residual": True, "straight_line": False, "perception": True,
+                            "action_scale": io.ACTION_SCALE, "action_bound": 0.0, "gait": onnx[5:] or "quasi"}
+    else:
+        import onnxruntime as ort
+        from yuhou_rl_node import read_policy_meta
+        sess = ort.InferenceSession(onnx)
+        meta = read_policy_meta(sess)
+    io.set_gait(meta["gait"])
+    return sess, meta
 
 
 def episodes(task):
@@ -78,9 +87,9 @@ def episodes(task):
     sess, meta = policy(onnx)
     env = E.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=steps,
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
-                     action_scale=meta["action_scale"], action_bound=meta["action_bound"])
+                     action_scale=meta["action_scale"], action_bound=meta["action_bound"], ref_gait=meta["gait"])
     env.stress = stress
-    cmd = np.array(COMMANDS[name]) * SCALE
+    cmd = command(name)
     falls, err2, n, lift = 0, np.zeros(3), 0, 0.0
     peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
     for seed in seeds:
@@ -119,6 +128,7 @@ def episodes(task):
 
 def gate1(onnx, n_episodes=EPISODES, steps=STEPS, workers=None, seed=0, stress=1.0):
     """Per command: fall rate, tracking RMS (m/s and V_REF; turns rad/s and W_REF), sole lift; and the verdict."""
+    policy(onnx)                # V_REF, W_REF of the policy's gait
     tasks = [(onnx, name, list(range(seed + s, seed + min(s + CHUNK, n_episodes))), steps, stress)
              for name in COMMANDS for s in range(0, n_episodes, CHUNK)]
     with Pool(workers or max(1, (os.cpu_count() or 2) - 1)) as pool:

@@ -10,4 +10,4 @@ is joint speed (≈ 70 % of servo no-load at V_MAX), not torque.
     python3 check_dyngait.py --validate     # open loop in the twin, realism on, with and without DR
     python3 check_dyngait.py --frames DIR   # frame strip and GIF
 
-Not yet wired into training (`yuhou_policy_io` still uses the quasi-static gait).
+Training uses it with `train_yuhou_ppo.py --gait dynamic` (the ONNX metadata records the gait; the default stays `quasi`).
