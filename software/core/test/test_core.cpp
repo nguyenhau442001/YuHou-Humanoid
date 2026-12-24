@@ -304,6 +304,12 @@ static bool log_seen(Controller& c, const char* text) {
   return last_frame(c, MSG_LOG, p, &n) && n > 1 && strstr(reinterpret_cast<const char*>(p + 1), text);
 }
 
+static int joint_index(const char* name) {
+  for (int j = 0; j < NJ; ++j)
+    if (strcmp(JOINT_NAMES[j], name) == 0) return j;
+  return -1;
+}
+
 static void test_soft_start() {
   Controller c;
   Outputs out;
@@ -313,10 +319,15 @@ static void test_soft_start() {
   const uint32_t t_all = (NJ - 1) * SOFT_START_STEP_MS;      // the last joint is powered here
   int prev = 0;
   bool steps_ok = true;
+  uint32_t t_on[NJ];
+  for (int j = 0; j < NJ; ++j) t_on[j] = UINT32_MAX;
   for (uint32_t t = 0; t < t_all; t += 5) {
     c.tick(idle_inputs(t), out);
     int n = 0;
-    for (int j = 0; j < NJ; ++j) n += out.pulse_us[j] != 0;
+    for (int j = 0; j < NJ; ++j) {
+      n += out.pulse_us[j] != 0;
+      if (out.pulse_us[j] && t_on[j] == UINT32_MAX) t_on[j] = t;
+    }
     if (n > prev + 1 || n != c.joints_on()) steps_ok = false;   // never two joints powered in the same step
     prev = n;
   }
@@ -325,8 +336,59 @@ static void test_soft_start() {
   size_t dn = 0;
   last_frame(c, MSG_LOG, drain, &dn);                        // drain what is queued
   c.tick(idle_inputs(t_all), out);
+  if (out.pulse_us[NJ - 1]) t_on[NJ - 1] = t_all;
   CHECK(c.joints_on() == NJ && out.pulse_us[NJ - 1] != 0);
   CHECK(log_seen(c, "soft start done"));
+  bool spacing_ok = true;                                    // joint j powers up exactly j steps after Enable
+  for (int j = 0; j < NJ; ++j) spacing_ok = spacing_ok && t_on[j] == j * SOFT_START_STEP_MS;
+  CHECK(spacing_ok);
+  // The two HPS-4518SG of a leg (hip roll, knee) never start slewing within 600 ms of each other (power_calc.md).
+  const char* hps[][2] = {{"l_hip_roll", "l_knee"}, {"r_hip_roll", "r_knee"}};
+  for (auto& p : hps) {
+    int a = joint_index(p[0]), b = joint_index(p[1]);
+    CHECK(a >= 0 && b > a && t_on[b] - t_on[a] >= 600);
+  }
+}
+
+// One over-current trip: every sample above the limit for the whole window, and nothing less, latches FAULT.
+static void check_trip(void (*set)(Inputs&, float), float limit, uint32_t window, uint16_t bit) {
+  Controller c;
+  Outputs out;
+  c.begin(0, false);
+  uint8_t on = 1;
+  send(c, MSG_ENABLE, &on, 1, 0);
+  send_traj(c, Q_STAND, 60000, true, 0);                     // keep RUN, no comm-loss HOLD
+  Inputs in = batt_inputs(0, 7.6f, 1.0f);
+  set(in, limit - 0.01f);                                    // just under, for 5 windows: no trip
+  run(c, in, 0, 5 * window, out);
+  CHECK(c.mode() == Mode::RUN && c.faults() == 0);
+  uint32_t t = 5 * window;
+  set(in, limit + 0.01f);                                    // just over, one sample short of the window
+  run(c, in, t, t + window - 5, out);
+  CHECK(c.mode() == Mode::RUN);
+  t += window - 5;
+  set(in, limit - 0.01f);                                    // one sample under restarts the window
+  run(c, in, t, t + 5, out);
+  t += 5;
+  set(in, limit + 0.01f);
+  run(c, in, t, t + window - 5, out);
+  CHECK(c.mode() == Mode::RUN);
+  run(c, in, t + window - 5, t + window, out);               // the whole window over: FAULT, outputs off
+  CHECK(c.mode() == Mode::FAULT && c.faults() == bit && !out.oe_legs && !out.oe_arms);
+  send(c, MSG_CLEARFAULT, nullptr, 0, t + window);           // still over: refused
+  CHECK(c.mode() == Mode::FAULT);
+  set(in, 0.5f);
+  run(c, in, t + window, t + window + 10, out);
+  send(c, MSG_CLEARFAULT, nullptr, 0, t + window + 10);
+  CHECK(c.mode() == Mode::IDLE && c.faults() == 0);
+}
+
+static void test_overcurrent_trips() {
+  check_trip([](Inputs& in, float a) { in.current_a[0] = a; }, I_TRIP_A, I_TRIP_MS, F_OVERCURRENT_L);
+  check_trip([](Inputs& in, float a) { in.current_a[1] = a; }, I_TRIP_A, I_TRIP_MS, F_OVERCURRENT_R);
+  check_trip([](Inputs& in, float a) { in.batt_a = a; }, I_BATT_TRIP_A, I_BATT_TRIP_MS, F_OVERCURRENT_BATT);
+  // Both R005 shunts read the trip and two stalled HPS-4518SG (13.9 A) unclipped: 32767 * 2.5 uV / 5 mOhm.
+  CHECK(ina226_current_a(32767, INA226_SHUNT_OHM) > 16.0f && ina226_current_a(32767, BATT_SHUNT_OHM) > 16.0f);
 }
 
 static void test_battery_empty() {
@@ -402,6 +464,7 @@ int main() {
   test_modes_and_comm_loss();
   test_faults();
   test_soft_start();
+  test_overcurrent_trips();
   test_link_messages();
   test_battery_empty();
   printf("%d checks, %d failed\n", checks, failures);

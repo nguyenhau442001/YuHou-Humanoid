@@ -209,9 +209,9 @@ error to the command, and stall or jam detection. It does not give torque or vel
     MCU cleanly, and Diag reports `reset_cause` = brownout instead of power-on, next to the battery log.
 
 **INA226 × 2.** One per leg branch (6 servos each), with rail voltage. The shunt must suit the branch:
-INA226 reads ±81.92 mV full scale, so a 0.1 Ω shunt saturates at 0.8 A. 10 mΩ gives 8.2 A full scale,
-2.5 µV LSB and 0.25 W at 5 A. The CJMCU-226 module sold in HCMC already carries a 10 mΩ shunt: check that
-the resistor reads **R010**, not R100, before buying, and ignore the 3.2 A rating on the shop page (it is
+INA226 reads ±81.92 mV full scale, so a 0.1 Ω shunt saturates at 0.8 A. 5 mΩ gives 16.4 A full scale, so two
+stalled HPS-4518SG (≈ 13.9 A) read unclipped, and 0.28 W at the 7.5 A trip. The CJMCU-226 module sold in HCMC
+carries a 10 mΩ shunt (R010): replace it with an R005 2512 part (2026-12-23), and ignore the 3.2 A rating on the shop page (it is
 copied from INA219 listings). The 2512 shunt is rated 1 W; mount the module away from the servo bundle.
 
 **Battery INA226 (0x40, I2C2).** A third module on the battery lead, after the main fuse and before the UBEC
@@ -219,8 +219,8 @@ and the buck, IN+ on the battery side. It sees everything the pack delivers, the
 the software fuel gauge in `software/core/power/battery.cpp`: coulomb counting on its current, corrected
 towards the IR-compensated rest voltage. State reports `batt_mv`, `batt_ma` and `soc_pct` (255 = not known
 yet). Against a simulated pack that differs from the model the error stays within 3.4 %; with only the VBAT
-divider it is about 10 %. This INA226 carries an R005 shunt (16.4 A range), so it reads every single fault;
-the branch INA226s keep R010 (8.19 A).
+divider it is about 10 %. This INA226 carries an R005 shunt (16.4 A range), so it reads every single fault,
+and trips all servos above 13 A for 200 ms; the branch INA226s also carry R005 now.
 
 **NTC × 2.** 10 kΩ NTC (MF52) glued to each hip-roll servo case with thermal epoxy. Shops do not state the
 B value, so calibrate each one against a thermometer at two temperatures. Case temperature lags the motor
@@ -230,7 +230,7 @@ winding, so set the limits conservatively and treat them as a trend, not a safe 
 
 - 2S LiPo 1100 mAh 30C (in the BOM), fuse, reverse protection. Capacity is re-checked against P0 current data.
 - Servo rail 6.0 V from three UBECs, one source per branch: 6 V 8 A per leg, 6 V 3 A for the arms and neck.
-  Walking draws 3.5 A peak for all servos in the twin; a leg at its 6 A firmware trip stays inside its UBEC.
+  Walking draws 3.5 A peak for all servos in the twin; a leg at its 7.5 A firmware trip stays inside its 8 A UBEC.
   Every part in the power path keeps at least 2 x margin at the walking peak x 1.5, the protection opens in
   layers (firmware trip, 7.5 A leg fuse, 15 A battery fuse, BMS) and the start-up is soft (one joint at a time). Numbers and checks in `hardware/electrical/tray/power_calc.md` (stall currents are design values
   until P0). Bulk capacitors at each leg.

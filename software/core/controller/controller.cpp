@@ -93,7 +93,7 @@ void Controller::on_frame(const Frame& f, uint32_t now_ms) {
         }
         clear_accepted_ = true;
         faults_ = 0;
-        t_oc_[0] = t_oc_[1] = t_ot_ = t_uv_ = t_batt_empty_ = t_batt_cut_ = 0;
+        t_oc_[0] = t_oc_[1] = t_oc_batt_ = t_ot_ = t_uv_ = t_batt_empty_ = t_batt_cut_ = 0;
         batt_stop_ = false;
         memset(t_jam_, 0, sizeof(t_jam_));
         pwm_errs_ = sensor_errs_ = 0;
@@ -128,6 +128,7 @@ const char* Controller::active_fault_condition() const {
   const Inputs& in = last_in_;
   if (!in.supervisor_healthy) return "control deadline";
   if (in.rail_valid && (in.current_a[0] > I_TRIP_A || in.current_a[1] > I_TRIP_A)) return "over-current";
+  if (in.batt_i_valid && in.batt_a > I_BATT_TRIP_A) return "battery over-current";
   for (int k = 0; k < NNTC; ++k) {
     if (!in.ntc_present[k]) continue;
     float t = ntc_celsius(in.ntc_adc[k], NTC_R0[k], NTC_BETA[k], NTC_R_FIXED);
@@ -154,6 +155,7 @@ void Controller::check_safety(const Inputs& in, uint32_t dt) {
   if (sensor_errs_ >= I2C_MAX_ERRORS) f |= F_I2C_SENSOR;
   if (debounce(in.rail_valid && in.current_a[0] > I_TRIP_A, t_oc_[0], dt, I_TRIP_MS)) f |= F_OVERCURRENT_L;
   if (debounce(in.rail_valid && in.current_a[1] > I_TRIP_A, t_oc_[1], dt, I_TRIP_MS)) f |= F_OVERCURRENT_R;
+  if (debounce(in.batt_i_valid && in.batt_a > I_BATT_TRIP_A, t_oc_batt_, dt, I_BATT_TRIP_MS)) f |= F_OVERCURRENT_BATT;
   bool hot = false;
   for (int k = 0; k < NNTC; ++k) {
     if (!in.ntc_present[k]) continue;

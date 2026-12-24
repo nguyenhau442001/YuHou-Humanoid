@@ -4,7 +4,7 @@ Q_MIN = [-0.7854, -0.3491, -1.3963, 0.0, -0.7854, -0.3491, -0.7854, -0.3491, -1.
 Q_MAX = [0.7854, 0.3491, 0.6981, 2.0944, 0.7854, 0.3491, 0.7854, 0.3491, 0.6981, 2.0944, 0.7854, 0.3491, 1.0472, 2.7925, 0.0, 1.0472, -0.1745, 0.0, 1.5708, 0.5585]
 Q_STAND = [0.0, 0.0, -0.228916, 0.457831, -0.228916, 0.0, 0.0, 0.0, -0.228916, 0.457831, -0.228916, 0.0, 0.0, 0.1745, 0.0, 0.0, -0.1745, 0.0, 0.0, 0.0]
 Q_CROUCH = [0.0, 0.0, -0.643501, 1.287002, -0.643501, 0.0, 0.0, 0.0, -0.643501, 1.287002, -0.643501, 0.0, 0.0, 0.1745, 0.0, 0.0, -0.1745, 0.0, 0.0, 0.0]
-PROTO_VERSION = 3
+PROTO_VERSION = 4
 Q_SCALE = 10000
 NJ = 20
 NLEG = 12
@@ -13,7 +13,7 @@ JOINTS = ['l_hip_yaw', 'l_hip_roll', 'l_hip_pitch', 'l_knee', 'l_ankle_pitch', '
 NTC_SITES = ['l_hip_roll', 'r_hip_roll']
 FSR_SITES = ['l_heel', 'l_toe', 'r_heel', 'r_toe']
 MODES = ['BOOT', 'IDLE', 'RUN', 'HOLD', 'CROUCH', 'FAULT', 'CALIB']
-FAULTS = ['OVERCURRENT_L', 'OVERCURRENT_R', 'OVERTEMP', 'UNDERVOLT', 'JOINT_JAM', 'I2C_PWM', 'I2C_SENSOR', 'WATCHDOG_RESET', 'CONTROL_DEADLINE', 'BATT_EMPTY']
+FAULTS = ['OVERCURRENT_L', 'OVERCURRENT_R', 'OVERTEMP', 'UNDERVOLT', 'JOINT_JAM', 'I2C_PWM', 'I2C_SENSOR', 'WATCHDOG_RESET', 'CONTROL_DEADLINE', 'BATT_EMPTY', 'OVERCURRENT_BATT']
 TASKS = ['supervisor', 'control', 'comm', 'diagnostics']
 
 # name -> (type id, struct format, [(field, count)])
@@ -30,4 +30,4 @@ MESSAGES = {
     'Diag': (131, '<IIIHHHHHHHH5H4HIIHHHBB4I4H', [('t_ms', 1), ('cycles', 1), ('missed_deadlines', 1), ('exec_us_max', 1), ('exec_us_p99', 1), ('exec_us_avg', 1), ('jitter_us_max', 1), ('jitter_us_p99', 1), ('sup_jitter_us_max', 1), ('wdt_gap_us_max', 1), ('latch_delay_us', 1), ('cpu_permille', 5), ('stack_free_words', 4), ('heap_free', 1), ('heap_min_free', 1), ('allocs_after_start', 1), ('rx_overruns', 1), ('tx_drops', 1), ('supervisor', 1), ('reset_cause', 1), ('fault_t_ms', 4), ('fault_bits', 4)]),
     'TrajPoint': (None, '<H20h', [('dt_ms', 1), ('q', 20)]),
 }
-TABLE_HASH = 0x898D9A81
+TABLE_HASH = 0x0F0C0818

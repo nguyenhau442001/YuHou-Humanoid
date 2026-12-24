@@ -63,7 +63,7 @@ flowchart LR
    - Khử hoàn toàn lực bẻ ngang (bending moment) tác dụng lên trục servo, triệt tiêu độ rơ (backlash) của nhông truyền động.
 
 3. **Giám sát nhiệt & ngắt bảo vệ phần cứng (A+ Monitoring):**
-   - Hoàn thiện module đo dòng 2 nhánh chân bằng **INA226 (R010 shunt, 8.2A full-scale)**.
+   - Hoàn thiện module đo dòng 2 nhánh chân bằng **INA226 (R005 shunt, 16.4A full-scale)**.
    - Dán 2 cảm biến nhiệt **NTC 10 kΩ (MF52)** bằng keo tản nhiệt vào vỏ nhôm servo `hip_roll`.
    - Cấu hình FreeRTOS trên STM32: Khi nhiệt độ vỏ servo vượt quá $60^\circ\text{C}$, tự động kích hoạt chế độ **CROUCH / SAFE_HOLD**, cắt lệnh PWM để bảo vệ motor.
 

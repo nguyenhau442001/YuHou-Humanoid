@@ -98,7 +98,7 @@ class Controller {
   uint32_t t_enable_ = 0;
   int calib_joint_ = -1;
   uint16_t calib_us_ = 0;
-  uint32_t t_oc_[2] = {}, t_ot_ = 0, t_uv_ = 0, t_jam_[NLEG] = {};
+  uint32_t t_oc_[2] = {}, t_oc_batt_ = 0, t_ot_ = 0, t_uv_ = 0, t_jam_[NLEG] = {};
   uint16_t pwm_errs_ = 0, sensor_errs_ = 0;
   uint32_t t_batt_empty_ = 0, t_batt_cut_ = 0;
   bool batt_stop_ = false;        // battery empty: crouching, outputs off once there

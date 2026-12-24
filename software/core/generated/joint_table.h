@@ -4,7 +4,7 @@
 
 namespace yuhou {
 
-constexpr uint32_t TABLE_HASH = 0x898D9A81u;  // reported in Info; the host checks it
+constexpr uint32_t TABLE_HASH = 0x0F0C0818u;  // reported in Info; the host checks it
 constexpr int NJ = 20;
 constexpr int NLEG = 12;
 constexpr int NNTC = 2;
