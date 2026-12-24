@@ -227,7 +227,7 @@ def shin(hybrid_parts=None):
     sh = SH.YuHouShell(leg=lg)
     _, items = A.weigh(sh.leg, sh.body, sh)
     weight = sum(g for _, _, g, _ in items)
-    stall = hw.MG92B_STALL_NMM if hasattr(hw, "MG92B_STALL_NMM") else 343.0
+    stall = hw.SERVOS[hw.JOINT_SERVO["knee"]].stall_kgcm * 98.0665   # N·mm: the knee servo drives the shin
     jk, ja = lg.joints["knee"], lg.joints["ankle_pitch"]
     variants = hybrid_parts or {"printed PLA (today)": [("shin", lg.parts["shin"], "PLA")]}
     out = {}

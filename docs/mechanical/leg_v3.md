@@ -51,16 +51,16 @@ Printed parts:
 
 | Part | Material | Volume (cm³) | Mass, solid (g) | Print orientation | Drawing |
 | --- | --- | --- | --- | --- | --- |
-| `foot` | PLA | 43.1 | 53.4 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
+| `foot` | PLA | 46.3 | 57.4 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
 | `sole` | TPU 95A | 38.5 | 46.6 | flat, 3 walls, 30 % gyroid | [drawing](drawings/sole.png) |
-| `ankle_block` | PLA | 33.6 | 41.7 | as the hip block: −y face down | [drawing](drawings/ankle_block.png) |
+| `ankle_block` | PLA | 34.2 | 42.4 | as the hip block: −y face down | [drawing](drawings/ankle_block.png) |
 | `shin` | PLA | 30.3 | 37.6 | lying on its −y side: all four plate holes print round | [drawing](drawings/shin.png) |
 | `thigh` | PLA | 45.9 | 56.9 | lying on its −y side (idler plate down): both bearing seats print as round holes | [drawing](drawings/thigh.png) |
 | `hip_block` | PLA | 31.8 | 39.4 | idler wall of the hip pitch pocket (−y face) down; no supports inside the pockets | [drawing](drawings/hip_block.png) |
 | `yaw_bracket` | PLA | 16.2 | 20.1 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
 | `thrust_ring` | PLA | 2.5 | 3.1 | top face down on the bed: the bearing seat prints as a round hole, the lip on top | [drawing](drawings/thrust_ring.png) |
 | `hip_mount` | PLA | 12.6 | 15.6 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
-| **Total** | | 254.4 | **314.3** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
+| **Total** | | 258.3 | **319.1** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
 
 Bought parts (servos: 3 × DS3218, 2 × HPS-4518SG and the hip-yaw MG92B, which sits in `hip_mount`):
 

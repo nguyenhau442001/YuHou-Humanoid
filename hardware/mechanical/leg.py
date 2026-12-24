@@ -69,6 +69,11 @@ SOLE_CHAMFER = 22.0 if V4 else 0.0
 FSR_POCKET = (18.8, 0.6)       # diameter, depth in the plate underside
 FSR_TAIL = (8.4, 0.6)          # channel width, depth
 FSR_PUCK = (10.0, 0.3)
+# foot gussets: the plate bent at the upright roots (FEA 2026-12-24, peak 31-56 MPa of 12). Four 3.2 mm ribs on the
+# uprights' outer faces at their side edges, run out to the sole edge: h at the upright, falling as (1 - s/L)^3 to
+# `end`, fillets where they meet the plate; the outboard pair splays toward the outer toe and heel corners
+FOOT_RIB = dict(t=3.2, h=20.0, end=1.5, fillet=2.0, splay=35.0)
+ROLL_SLAB = 1.0          # ankle block: roll pocket top wall 2 -> 3 mm (same FEA)
 SPINE = 3.6              # structural spine thickness
 HIP_Y = round(LP.HALF + 5.6, 2)   # leg centre lines at y = ±HIP_Y on the pelvis (v3 28.0): legs 11 mm apart
 YAW_MAX = 45.0
@@ -127,6 +132,28 @@ def sole_screws():
     y0, y1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
     ix, iy = (SOLE_CHAMFER + 3.0, 6.0) if SOLE_CHAMFER > 0 else (7.0, 7.0)
     return [(x0 + ix, y0 + iy), (x1 - ix, y0 + iy), (x0 + 7, y1 - 7), (x1 - 7, y1 - 7)]
+
+
+def foot_rib(p0, ang, z0):
+    """One foot gusset from p0 (x, y on an upright's outer face) along ang (deg from +x), to the sole edge."""
+    t, r, c = FOOT_RIB["t"], FOOT_RIB["fillet"], SOLE_CHAMFER
+    (x0, x1, y0, y1), outline = sole_outline((z0 - 1.0, z0 + FOOT_RIB["h"] + 1.0))
+    d = np.array([np.cos(np.radians(ang)), np.sin(np.radians(ang))])
+
+    def inside(p):
+        x = abs(p[0] - SOLE["x"])
+        return x < x1 - 0.5 - t / 2 and y0 + 0.5 + t / 2 < p[1] < y1 - 0.5 - t / 2 and x1 - c - y0 - x + p[1] > 0.7 + t
+    n = 0
+    while inside(np.asarray(p0) + 0.2 * (n + 1) * d):
+        n += 1
+    L, h, e = 0.2 * n, FOOT_RIB["h"], FOOT_RIB["end"]
+    top = [(u, z0 + e + (h - e) * (1 - u / L) ** 3) for u in np.linspace(L, 0.0, 25)]
+    rib = cq.Workplane("XZ", origin=(0, t / 2, 0)).polyline([(-0.5, z0 - 0.01), *top, (-0.5, z0 + h)]).close()
+    rib = rib.extrude(t).val().fuse(bx((-0.5, L), (-t / 2 - r, t / 2 + r), (z0 - 0.01, z0 + r)))
+    for sy in (-1, 1):                                   # concave fillets along both sides of the rib's foot
+        rib = rib.cut(cq.Solid.makeCylinder(r, L + 2, cq.Vector(-1, sy * (t / 2 + r), z0 + r), cq.Vector(*X)))
+    rib = rib.rotate(cq.Vector(0, 0, 0), cq.Vector(*Z), ang).moved(cq.Location(cq.Vector(p0[0], p0[1], 0)))
+    return rib.intersect(outline)
 
 
 def rotated(shape, axis_pt, axis, deg):
@@ -234,7 +261,10 @@ class Leg:
         jp, jr = self.joints["ankle_pitch"], self.joints["ankle_roll"]
         iw_y = min(p[1] for p in jp.a_range(LP.IW))    # web follows the ankle pitch pocket
         web = bx((-PW, round(PW * 0.53, 1)), (iw_y, iw_y + WEB_Y), (AR + PW - 0.1, A - PB0 + 0.1))
-        return fuse(jp.holder_add(), jr.holder_add(), web)
+        # roll pocket top wall + ROLL_SLAB, up to the shin's horn plate less a moving gap
+        bb, z = jr.holder_add().BoundingBox(), AR + PW + ROLL_SLAB
+        slab = bx((bb.xmin, bb.xmax), (-PB0, min(p[1] for p in jp.a_range(LP.HP)) - hw.GAP_MOVING), (z - 1.1, z))
+        return fuse(jp.holder_add(), jr.holder_add(), web, slab)
 
     # ------------------------------------------------------------ yaw bracket: U around the hip block
     def _yaw_bracket_body(self):
@@ -371,7 +401,10 @@ class Leg:
         (_, _, _, sy1), plate = sole_outline((st - SOLE_PLATE, st))
         front = bx((hp_x[1] - ARM, hp_x[1]), (-LP.HORN_R, LP.HORN_R), (st - 0.01, AR))
         back = bx((ip_x[0], ip_x[0] + ARM), (-LP.IDLER_R, LP.IDLER_R), (st - 0.01, AR))
-        body = fuse(plate, front, back, jr.horn_disc(), jr.idler_disc())
+        ribs = [foot_rib((x, sy * (half - FOOT_RIB["t"] / 2)), a0 + (out * FOOT_RIB["splay"] if sy > 0 else 0.0), st)
+                for x, out, a0, half in ((hp_x[1], 1, 0.0, LP.HORN_R), (ip_x[0], -1, 180.0, LP.IDLER_R))
+                for sy in (-1, 1)]
+        body = fuse(plate, front, back, jr.horn_disc(), jr.idler_disc(), *ribs)
         # sole: 4 × M2 inserts from below, at the corners
         spec = hw.HOLES["ins_m2"]
         for i, (px, py) in enumerate(sole_screws()):

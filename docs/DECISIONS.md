@@ -674,3 +674,14 @@ Template:
   (+46 g per leg). The rare yaw peak (landing on one toe while spinning at 1.5× speed) is left to the gait.
 - **Open:** race shoulders Ø27.0/Ø29.9 and 7 g are assumed (MEASURE); the sim still models a frictionless hinge.
 - **Files:** `leg.py`, `hardware.py`, `audit.py`, generators, URDF/MJCF, docs, BOM.
+
+## 2026-12-24 — Foot ribs and a 3 mm ankle-roll slab
+- **Chose:** four 3.2 mm gussets on the outer faces of the ankle-roll uprights (20 mm high, falling to 1.5 mm at
+  the sole edge, 2 mm fillets, the outboard pair splayed 35° to the toe and heel corners); the roll-servo pocket's
+  top wall 2 → 3 mm (`ROLL_SLAB`). +9.5 g (robot 1869 g). `fea.py` shin stall now from the real knee servo.
+- **Why:** FEA (CalculiX tet10, 3 × weight on the toe strip with ±0.3 × weight sideways; DS3218 ankle stall at
+  toe or heel) had the foot at SF 0.22–0.39 and 8.7 mm deflection, failing at the upright roots. Now foot SF
+  0.66–1.19, 3.1 mm; ankle block 0.38–0.72 → 0.51–0.93.
+- **Open:** SF ≥ 2 is not reached (9 variants tried); that needs a thicker plate, a carbon/aluminium insert or
+  cross ribs. The toe case loads the ankle 1.76× past the DS3218 stall, so it is conservative.
+- **Files:** `leg.py`, `fea.py`, URDF/MJCF, docs, foot and ankle-block drawings.

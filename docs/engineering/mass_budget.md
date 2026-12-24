@@ -9,7 +9,7 @@ Tables between `gen:` markers are written by `python docs/engineering/gen_docs.p
 them by hand; CI fails if they drift.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `c10301d59edd`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `e2ec3f91f572`
 <!-- /gen:stamp -->
 
 ## Current configuration
@@ -17,11 +17,11 @@ Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_des
 <!-- gen:summary -->
 | Quantity | Value |
 | --- | ---: |
-| Total | **1860 g** |
+| Total | **1869 g** |
 | Height (floor to the top of the head) | 570 mm |
-| CoM above the floor (straight legs) | 247 mm |
+| CoM above the floor (straight legs) | 245 mm |
 | CoM x / y from the middle of the hip points | 0.5 / -0.1 mm |
-| Whole-body inertia about CoM (roll, pitch, yaw) | 54.37 / 51.15 / 4.38 ×10⁻³ kg·m² |
+| Whole-body inertia about CoM (roll, pitch, yaw) | 54.89 / 51.67 / 4.41 ×10⁻³ kg·m² |
 | LIPM time constant √(z/g) | 158 ms |
 <!-- /gen:summary -->
 
@@ -37,8 +37,8 @@ Mass figures that still appear in older documents describe robots that will not 
 <!-- gen:groups -->
 | Group | g | Share |
 | --- | ---: | ---: |
-| Printed frame | 810.5 | 44% |
-| Servos (with horn and screw allowance) | 756.8 | 41% |
+| Printed frame | 820.1 | 44% |
+| Servos (with horn and screw allowance) | 756.8 | 40% |
 | Electronics and sensors | 95.5 | 5% |
 | TPU soles | 93.3 | 5% |
 | Battery 2S | 57.0 | 3% |
@@ -64,8 +64,8 @@ side mirrors left.
 | `l_hip_roll_link` | 165.9 | 1.8 / 6.7 / -19.2 | 108,308 / 94,696 / 42,333 |
 | `l_hip_pitch_link` | 119.0 | -2.8 / 1.0 / -91.7 | 136,817 / 117,343 / 34,730 |
 | `l_knee_link` | 37.6 | 6.5 / 5.2 / -56.9 | 67,427 / 49,497 / 24,293 |
-| `l_ankle_pitch_link` | 168.1 | 1.7 / 6.7 / -10.5 | 116,330 / 102,466 / 42,794 |
-| `l_ankle_roll_link` | 100.0 | 0.0 / 25.2 / -25.1 | 75,595 / 150,667 / 219,499 |
+| `l_ankle_pitch_link` | 168.9 | 1.7 / 6.7 / -10.5 | 116,468 / 102,600 / 42,981 |
+| `l_ankle_roll_link` | 104.1 | 0.0 / 24.5 / -24.9 | 77,821 / 157,586 / 228,157 |
 <!-- /gen:links -->
 
 ## Assumptions to check on the bench
