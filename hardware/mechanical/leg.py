@@ -56,16 +56,19 @@ TPU_SOLE = 3.0
 # standing robot tipped forward on a 10 deg downhill and under 8 N 60 ms pushes (foot length study, 2026-12-23).
 # SOLE_OUT 24 -> 39: in the twin a mid-step push toward the stance foot's outer edge, the weakest, holds 4.6 -> 6.1 N,
 # a side slope 17 -> 20 deg; the outer edge stays inside the elbows (y 106 vs 113) (shape sweep, 2026-12-23)
+# SOLE_IN 4: the inner edge 4 mm nearer the midline (inner ZMP margin of the dynamic gait about 10 -> 14 mm); the
+# feet stay 13.5 mm apart standing, 7.0 in the dynamic gait's turns, 5.6 between the twin's boxes (2026-12-24)
 SOLE_OUT = 39.0 if V4 else 0.0
-SOLE = (dict(length=140.0, width=PB0 + PB1 + 12.0 + SOLE_OUT, x=0.0, y=(PB1 - PB0 - 8.0 + SOLE_OUT) / 2) if V4
-        else dict(length=76.0, width=38.0, x=0.0, y=0.0))
+SOLE_IN = 4.0 if V4 else 0.0
+SOLE = (dict(length=140.0, width=PB0 + PB1 + 12.0 + SOLE_OUT + SOLE_IN, x=0.0,
+             y=(PB1 - PB0 - 8.0 + SOLE_OUT - SOLE_IN) / 2) if V4 else dict(length=76.0, width=38.0, x=0.0, y=0.0))
 # FSR 402 (Interlink datasheet, ASSUMED): disc Ø18.28, 0.46-0.55 thick, tail 56 long; toe and heel under the plate,
 # tails out along +y (outboard) to the leg harness; a TPU puck Ø10 x 0.3 on the sole presses the active area
 FSR_X = (SOLE["length"] / 2 - 16.0, -(SOLE["length"] / 2 - 16.0))
 # 45° chamfer on the inner toe and heel corners: with the 120 mm sole the two feet otherwise meet when one hip yaws
 # 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears; the 140 mm sole needs 22). The inner sole
-# screws move in past the cut.
-SOLE_CHAMFER = 22.0 if V4 else 0.0
+# screws move in past the cut. It grows with SOLE_IN so the cut stays on the same line.
+SOLE_CHAMFER = 22.0 + SOLE_IN if V4 else 0.0
 FSR_POCKET = (18.8, 0.6)       # diameter, depth in the plate underside
 FSR_TAIL = (8.4, 0.6)          # channel width, depth
 FSR_PUCK = (10.0, 0.3)

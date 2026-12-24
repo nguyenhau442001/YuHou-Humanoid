@@ -20,8 +20,8 @@ so a right-side roll or yaw limit is the mirror of the left one). Everything els
                     camera_link (+ camera_optical_frame) and tof_link where the camera mount holds them (sensors.py)
 
 Units: the CAD is in mm and g, the URDF in m and kg. Every link frame is parallel to the robot frame at the zero
-pose (x forward, y left, z up, REP-103), base_link at the middle of the two hip points H. Collision and visual
-geometry are the link's bounding boxes.
+pose (x forward, y left, z up, REP-103), base_link at the middle of the two hip points H. Collision geometry is
+the link's bounding box; a foot is two boxes that span the chamfered sole (sole_boxes).
 """
 import math
 import sys
@@ -49,6 +49,7 @@ MESHES = OUT.parent.parent / "meshes"                                 # visual m
 COLOURS = {**SK.COLOURS, "frame": (0.17, 0.29, 0.52, 1), "servo": (0.10, 0.10, 0.11, 1),
            "board": (0.13, 0.42, 0.24, 1), "battery": (0.95, 0.50, 0.15, 1), "sole": (0.22, 0.22, 0.22, 1)}
 MESH_TOL = (0.5, 0.6)                                                  # linear (mm), angular (rad) tessellation
+SOLE_LINKS = {"l_ankle_roll_link": 1, "r_ankle_roll_link": -1}         # collide as the chamfered sole
 
 # URDF link of every CAD link (robot.link_of names), and the URDF joints in chain order with their CAD joint
 LINK = {"torso": "base_link", "neck_link": "neck_yaw_link", "head_frame": "head_pitch_link"}
@@ -198,6 +199,21 @@ def _box(link, m):
     return lo, hi
 
 
+def sole_boxes(ln, m):
+    """A foot's collision boxes [(centre mm, size mm)], robot frame: the sole outside the chamfers' depth, and the
+    inner strip between the chamfers. Their floor contacts span exactly the chamfered sole (its hull), and the inner
+    corners are cut back as the printed feet's, so the feet pass each other in turns. Boxes rotated onto the chamfers
+    would fill the outline exactly but overlap the others, and their extra contacts spread the sole's force
+    unevenly (the dynamic gait's toe/heel-only share 7 -> 15 %); a mesh meets a plane in 3 points."""
+    lo, hi = _box(ln, m)
+    c, sy = LEG.SOLE_CHAMFER, SOLE_LINKS[ln]
+    x0, x1 = LEG.SOLE["x"] - LEG.SOLE["length"] / 2, LEG.SOLE["x"] + LEG.SOLE["length"] / 2
+    y0, y1 = LEG.SOLE["y"] - LEG.SOLE["width"] / 2, LEG.SOLE["y"] + LEG.SOLE["width"] / 2
+    out = [((x0 + x1) / 2, (y0 + c + y1) / 2, x1 - x0, y1 - y0 - c), ((x0 + x1) / 2, y0 + c / 2, x1 - x0 - 2 * c, c)]
+    return [(np.array([x, sy * (y + LEG.HIP_Y), (lo[2] + hi[2]) / 2]), np.array([sx, sw, hi[2] - lo[2]]))
+            for x, y, sx, sw in out]
+
+
 def colour_of(name):
     base = name.split(".")[-1]
     if base.startswith(("servo_", "spacer_", "horn_", "bearing_")):
@@ -268,8 +284,9 @@ def urdf_text(m):
             if vl == ln:
                 mesh = f"package://humanoid_description/meshes/{ln}__{vc}.stl"
                 L.append(f'    <visual><geometry><mesh filename="{mesh}"/></geometry><material name="{vc}"/></visual>')
-        L.append(f'    <collision><origin xyz="{f(c / 1000)}"/><geometry><box size="{f(size / 1000)}"/></geometry>'
-                 '</collision>')
+        for bc, bs in sole_boxes(ln, m) if ln in SOLE_LINKS else [(c + o, size)]:
+            L.append(f'    <collision><origin xyz="{f((bc - o) / 1000)}"/><geometry><box size="{f(bs / 1000)}"/>'
+                     '</geometry></collision>')
         L.append("  </link>")
     for jn, d in m["xj"].items():
         rel = (m["frame"][d["child"]] - m["frame"][d["parent"]]) / 1000

@@ -685,3 +685,15 @@ Template:
 - **Open:** SF ≥ 2 is not reached (9 variants tried); that needs a thicker plate, a carbon/aluminium insert or
   cross ribs. The toe case loads the ankle 1.76× past the DS3218 stall, so it is conservative.
 - **Files:** `leg.py`, `fea.py`, URDF/MJCF, docs, foot and ankle-block drawings.
+
+## 2026-12-24 — Inner sole edge +4 mm, gait-based two-leg check, two-box foot collision
+- **Chose:** `SOLE_IN` 4 mm (sole 95.4 → 99.4 mm, chamfer 22 → 26 mm on the same line, inner screws follow);
+  `check.py` two_legs uses `TWO_LEG_YAW` from the gaits plus margin (one leg −12°/+18°, both legs ±9°); the
+  twin's foot collides as two boxes spanning the chamfered sole instead of one bounding box. Robot 1875 g.
+- **Why:** the dynamic gait left ~10 mm of inner ZMP margin; now ~14 mm. Gaits keep ≥ 5.6 mm foot-to-foot (turning).
+- **Cost:** dyngait validate 1/63 → 2/63 falls (both full DR, seed 1); top open-loop forward speed 0.267 → 0.239
+  m/s; toe- or heel-only single support 7.2 → 9.8 %. Not yet split between the wider sole and the new boxes.
+- **Dropped:** the old two-leg yaw set (−15/+30° one leg, ±12° both), which no gait uses and which the wider feet
+  hit; a convex-mesh foot (3-point floor contact); chamfer boxes (toe/heel-only share 15 %).
+- **Open:** `software/ai/sim/foot_benchmark_yuhou.py` lengthens the first foot box, now only the outer one.
+- **Files:** `leg.py`, `check.py`, `gen_urdf.py`, URDF/MJCF, docs, foot and sole drawings.

@@ -26,6 +26,11 @@ RANGES = {"hip_yaw": (-45, 45), "hip_roll": (-20, 20), "hip_pitch": (-80, 40), "
           "ankle_pitch": (-45, 45),
           "ankle_roll": (-20, 20)}
 TOL = 0.05   # mm³
+# two_legs hip yaw (deg, + toe-out): one leg (toe-in, toe-out) with the other straight, and both together. The gaits
+# use one leg -10.4..+15 (yuhou_dyngait turning at 0.556 rad/s: ±10.4; the quasi demo gait: 15 toe-out) and both
+# together 7.5 (dyngait 7.2, quasi 7.5); margin 1.5 toe-in and both, 3 toe-out. With SOLE_IN 4 the feet then pass
+# 4.9 (toe-in), 1.2 (toe-out) and 0.4 mm (both) apart; the old ±12° both / 30° one-leg set met (2026-12-24).
+TWO_LEG_YAW = {"one": (-12, 18), "both": 9}
 
 
 def gait_poses(n):
@@ -104,14 +109,14 @@ def removed(parts):
 
 
 def two_legs(leg):
-    """Both legs on the pelvis at y = ±HIP_Y: one yaw from 15° toe-in to 30° toe-out with the other leg straight (the
-    gait turns one leg up to 15° toe-out), both yaws together up to ±12°, roll as in a weight shift (both legs tilt the
-    same way, ±17°). Beyond that (both feet yawed the same way more than 12°) the centred feet meet: the controller
-    must keep the legs apart."""
+    """Both legs on the pelvis at y = ±HIP_Y, in the hip yaw the gaits use plus a margin (TWO_LEG_YAW), roll as in a
+    weight shift (both legs tilt the same way, ±17°). Beyond that the centred feet meet: the controller must keep the
+    legs apart."""
     import cadquery as cq
     hits = []
     names = [n for n in list(leg.parts) + list(leg.servos()) if P.owner(leg, n) != "pelvis"]
-    yaws = [(y, 0) for y in (-15, 0, 30)] + [(0, y) for y in (-15, 30)] + [(12, 12), (-12, -12)]
+    one, both = TWO_LEG_YAW["one"], TWO_LEG_YAW["both"]
+    yaws = [(y, 0) for y in (one[0], 0, one[1])] + [(0, y) for y in one] + [(both, both), (-both, -both)]
     for yl, yr in yaws:
         for rl, rr in ((0, 0), (17, -17), (-17, 17)):
             left = P.posed(leg, {"hip_yaw": yl, "hip_roll": rl})
