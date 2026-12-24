@@ -13,6 +13,10 @@ Ten criteria, each scored 0-100, and their mean (composite):
        slope     SLOPE_DEG up and down
        payload   PAYLOAD_KG on the base
        sensor    one FSR pad dead (each in turn) and the slowest command latency
+--ramps adds real ramps (a heightfield, yuhou_rl_terrain; gravity stays vertical), the nominal robot walking straight at
+V_REF, % of episodes without a fall, reported apart ("ramps") so the composite stays comparable across runs:
+       up_5 down_5 up_8 down_8   flat pad, ramp up or down along x, then flat on the top (bottom)
+       cross_5 cross_8           a side slope fading in past the pad, rising to the left and right in turn
 
 Usage: python3 eval_yuhou_policy.py runs/s3_omni/policy_latest.onnx runs/s4_mlp512/policy_latest.onnx [--json f]
 """
@@ -35,6 +39,9 @@ CONTACT_N = 1.0         # N: a foot bears weight above this normal force (heel +
 SETTLE_S = 1.0          # s: tracking is scored after the first second of an episode
 SLIP_REF = 40.0         # mm/s: the slip that scores 0
 PUSH_N, ICE_MU, SLOPE_DEG, PAYLOAD_KG = (4.0, 7.0, 10.0), 0.3, 8.0, 0.25
+RAMPS = {"up_5": ("ramp", 5.0, 1.0), "down_5": ("ramp", 5.0, -1.0), "up_8": ("ramp", 8.0, 1.0),
+         "down_8": ("ramp", 8.0, -1.0), "cross_5": ("cross", 5.0, None), "cross_8": ("cross", 8.0, None)}
+RAMP_EPISODES = 4
 CRITERIA = ("fall", "vx", "vy", "wz", "slip", "push", "ice", "slope", "payload", "sensor")
 
 
@@ -94,8 +101,27 @@ SCENARIOS = {"push": (3 * 6, _push), "ice": (8, lambda env, k: env.set_friction(
              "sensor": (8, _sensor)}
 
 
-def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=500, scenario_episodes=None):
-    """The ten criteria for one policy. scenario_episodes: cap the episodes of criteria 6-10 (tests)."""
+def _ramp(kind, deg, sign):
+    """Setup of a RAMPS scenario: one ramp up (or down) along x with no way back, or a side slope."""
+    return lambda env, k: env.terrain.set(kind, deg, sign if sign is not None else (1.0 if k % 2 else -1.0),
+                                          top=10.0)
+
+
+def ramps(sess, kw, seed=0, steps=500, n=RAMP_EPISODES):
+    """% of episodes without a fall in each RAMPS scenario."""
+    out = {}
+    for name, spec in RAMPS.items():
+        np.random.seed(seed)
+        env = E.YuHouEnv(domain_rand=False, realism=True, terrain=True, **kw)
+        out[name] = round(100.0 * (1 - run(sess, env, n, steps, _ramp(*spec), np.array([io.V_REF, 0.0, 0.0]))[0] / n),
+                          1)
+    return out
+
+
+def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=500, scenario_episodes=None,
+             with_ramps=False):
+    """The ten criteria for one policy. scenario_episodes: cap the episodes of criteria 6-10 (tests). with_ramps:
+    add the RAMPS scenarios ("ramps", not in the composite)."""
     import onnxruntime as ort
     sess = ort.InferenceSession(str(onnx_path))
     meta = read_policy_meta(sess)
@@ -116,10 +142,12 @@ def evaluate(onnx_path, episodes=64, dr=1.0, perturb_prob=0.06, seed=0, steps=50
         env = E.YuHouEnv(domain_rand=False, realism=True, **kw)
         scores[name] = 100.0 * (1 - run(sess, env, n, steps, setup, np.array([io.V_REF, 0.0, 0.0]))[0] / n)
     scores = {c: round(scores[c], 1) for c in CRITERIA}
+    extra = {"ramps": ramps(sess, kw, seed, steps, min(RAMP_EPISODES, scenario_episodes or RAMP_EPISODES))} \
+        if with_ramps else {}
     return {"policy": str(onnx_path), "episodes": episodes, "dr": dr, "seed": seed,
             "composite": round(float(np.mean(list(scores.values()))), 1), "scores": scores,
             "fall_rate": round(falls / episodes, 3), "track_rms": [round(float(v), 3) for v in rms],
-            "slip_mm_s": round(slip_mm_s, 2)}
+            "slip_mm_s": round(slip_mm_s, 2), **extra}
 
 
 def main():
@@ -132,8 +160,9 @@ def main():
     ap.add_argument("--perturb-prob", type=float, default=0.06, help="push chance per control step (train default)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--json", help="also write the results to this file")
+    ap.add_argument("--ramps", action="store_true", help="also walk the RAMPS scenarios (real ramps)")
     args = ap.parse_args()
-    out = [evaluate(p, args.episodes, args.dr, args.perturb_prob, args.seed) for p in args.onnx]
+    out = [evaluate(p, args.episodes, args.dr, args.perturb_prob, args.seed, with_ramps=args.ramps) for p in args.onnx]
     for r in out:
         print(json.dumps(r))
     if args.json:

@@ -947,6 +947,7 @@ def train(args):
         reward_set=getattr(args, "reward", "full"),
         realism2=getattr(args, "realism2", False),
         ref_gait=args.gait,
+        **({"terrain": True} if getattr(args, "terrain", False) else {}),
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1293,6 +1294,8 @@ def parse_args():
                         help="Reference gait of --residual: quasi (yuhou_gait, 0.02 m/s) or dynamic (LIPM / ZMP, "
                              "software/ai/sim/dyngait, up to 0.24 m/s); sets V_REF, the clock and the command ranges, "
                              "written into the ONNX")
+    parser.add_argument("--terrain", action="store_true",
+                        help="Heightfield floor redrawn every episode: ramps, side slopes, bumps (yuhou_rl_terrain)")
     parser.add_argument("--residual", action="store_true", help="Enable residual reinforcement learning on biped gait")
     parser.add_argument("--straight-line", action="store_true",
                         help="Lock straight track (y=0, yaw=0) and upright spine")

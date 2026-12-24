@@ -149,10 +149,11 @@ class Reward:
         planned = abs((gait.Rx(self.action_map.ref_roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
         tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
         gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y
+        lift = abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1]))   # above the floor
         terms = {
             "lin_vel": full * np.exp(-(err[0] ** 2 + err[1] ** 2) / M["lin_sigma"] ** 2),
             "ang_vel": full * np.exp(-err[2] ** 2),
-            "foot_height": np.exp(-((abs(soles[0][2] - soles[1][2]) - planned) / (0.5 * gait.LIFT)) ** 2),
+            "foot_height": np.exp(-((lift - planned) / (0.5 * gait.LIFT)) ** 2),
             "posture": self._posture(),
             "feet": tilt + max(0.0, gait.HIP_Y - gap) / gait.HIP_Y,
             "alive": 1.0,

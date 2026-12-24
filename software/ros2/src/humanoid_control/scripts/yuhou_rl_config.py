@@ -86,3 +86,19 @@ RANDOMIZE = {
     "push_n": (1.0, 7.5),
     "push_steps": (2, 5),               # duration, control steps (upper bound excluded)
 }
+
+# Terrain (--terrain, yuhou_rl_terrain): the floor a heightfield redrawn every episode, kinds by probability. Ranges
+# run from [0] at difficulty 0 to [1] at 1 (difficulty = the robot's terrain level x the randomization level).
+TERRAIN = {
+    "kinds": {"flat": 0.15, "rough": 0.25, "ramp": 0.35, "cross": 0.25},
+    "slope_deg": (3.0, 10.0),           # ramp and cross slope
+    "bump_m": (0.002, 0.008),           # under the dynamic gait's 15 mm swing lift
+    "size_m": 8.0,                      # square field, the spawn at its centre
+    "cell_m": 0.10,                     # grid (legged_gym's horizontal scale); finer multiplies the foot contacts
+    "pad_m": 0.30,                      # flat spawn pad, half width
+    "ramp_m": 0.8,                      # ramp run, then a plateau top_m long, then the ramp back
+    "top_m": 0.4,
+    "twist_m": 0.3,                     # the cross slope fades in over this length past the pad
+    "level_step": 0.1,                  # curriculum: per episode survived (+) or fallen (-)
+    "random_level": 0.1,                # chance per episode of a random level instead
+}

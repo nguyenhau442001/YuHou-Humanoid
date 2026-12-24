@@ -82,6 +82,8 @@ class Randomize:
             self.model.body_mass[self.base_id] = self.orig_mass
             self.model.actuator_forcerange[self.all_act_ids] = self.orig_forcerange[self.all_act_ids]
             self.obstacle_active = self.obstacle_rand
+        if getattr(self, "terrain", None):
+            self.terrain.reset(self)
         return height_offset, tilt_angle
 
     def _disturb(self):

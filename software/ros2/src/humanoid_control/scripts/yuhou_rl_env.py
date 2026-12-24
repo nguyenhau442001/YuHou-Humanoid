@@ -41,6 +41,7 @@ import yuhou_rl_randomize as randomize  # noqa: E402
 from yuhou_rl_config import COMMAND, RANDOMIZE  # noqa: E402
 from yuhou_rl_randomize import slope_gravity  # noqa: E402
 import yuhou_rl_reward as reward  # noqa: E402
+import yuhou_rl_terrain  # noqa: E402
 
 LEG_JOINTS, ARM_JOINTS, NECK_JOINTS = io.LEG_JOINTS, io.ARM_JOINTS, io.NECK_JOINTS
 ALL_20_JOINTS = LEG_JOINTS + ARM_JOINTS + NECK_JOINTS
@@ -130,13 +131,18 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
-                 reward_set="full", realism2=False, ref_gait="quasi"):
+                 reward_set="full", realism2=False, ref_gait="quasi", terrain=False):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
         "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
-        ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait)."""
+        ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait). terrain: a heightfield floor
+        redrawn every episode (yuhou_rl_terrain; single-robot models only)."""
         self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
+        if terrain:
+            if self.shared:
+                raise ValueError("terrain needs one robot per model (--robots-per-env 1)")
+            model = yuhou_rl_terrain.build_model()
         if model is None:
             self.model, _ = build_yuhou_model()
         else:
@@ -180,6 +186,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         # Cache IDs
         m, P = self.model, prefix
         self._bind_model()
+        self.terrain = yuhou_rl_terrain.Terrain(self.model) if terrain else None
 
         self.real = None if not (domain_rand if realism is None else realism) else sim_realism.Realism(
             m, [P + j for j in gait.JOINTS], self.all_act_ids, sim_realism.urdf_velocity(gait.URDF, gait.JOINTS),
@@ -292,9 +299,14 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         d, b = self.data, self.base_id
         v = d.xmat[b].reshape(3, 3).T @ d.qvel[self.va:self.va + 3]
         mu = self.default_friction if self.floor_geom_id is None else self.model.geom_friction[self.floor_geom_id, 0]
-        return np.concatenate([v, [d.xpos[b][2], mu, self.model.body_mass[b] - self.orig_mass],
+        return np.concatenate([v, [d.xpos[b][2] - self.ground(d.xpos[b]), mu,
+                                   self.model.body_mass[b] - self.orig_mass],
                                d.xfrc_applied[b, :3] / 10.0, [self.dr_level], d.xpos[self.sole_ids, 2],
                                io.power_vec(*self.power.read(d.actuator_force[self.all_act_ids]), self.thermal.temps)])
+
+    def ground(self, p):
+        """Floor height (m) under world point p: the terrain's, else 0."""
+        return self.terrain.height(p[0], p[1]) if self.terrain else 0.0
 
     def _imu_pot(self):
         """IMU gravity, gyro and leg pot angles, obs_delay physics steps old (realism2), else current."""
@@ -396,7 +408,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
         obs = self._get_obs()
 
-        base_z = self.data.xpos[self.base_id][2]
+        base_z = self.data.xpos[self.base_id][2] - self.ground(self.data.xpos[self.base_id])
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         proj_gravity_z = (r_mat.T @ np.array([0.0, 0.0, -1.0]))[2]
 
