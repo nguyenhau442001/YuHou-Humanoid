@@ -4,6 +4,7 @@
 
     python3 software/ai/sim/dyngait/check_dyngait.py --envelope            # step time x step length grid
     python3 software/ai/sim/dyngait/check_dyngait.py --validate [--frames DIR]
+    python3 software/ai/sim/dyngait/check_dyngait.py --knee                # knee and pelvis height through a cycle
 
 Planned (no sim): torque per leg joint from the LIPM ground force through the ZMP (yuhou_gait.hold_torques under
 the tilted gravity g - a_CoM; the swing leg's own inertia left out) and joint speed, against the catalogue
@@ -67,6 +68,23 @@ def planned(params, command, dt=0.01):
             "dq": group_max(dq.max(0)), "U": group_max(u)}
 
 
+def knee_cycle(params, command, dt=0.005):
+    """Planned left knee (deg) over a steady cycle by phase (Perry's: loading response = first double support,
+    mid / terminal stance = single support, pre-swing = second double support, swing), and the pelvis height above
+    the floor (m: the lowest sole edge under the pelvis)."""
+    g = dg.DynGait(**params)
+    cmd, out, z = g.clip(command), {k: [] for k in ("loading", "single", "pre-swing", "swing")}, []
+    for t in np.arange(g.t_lead + 4 * g.T, g.t_lead + 6 * g.T, dt):
+        u = (t - g.t_lead) / g.T % 2                                   # left stance in [0, 1), swing after ds
+        q = g.targets(t, cmd, sag=False)
+        out["loading" if u < g.ds else "single" if u < 1 else "pre-swing" if u < 1 + g.ds else "swing"].append(
+            math.degrees(q["l_knee"]))
+        T = gait.MODEL.fk(q)
+        z.append(-min((T[f"{sd}_sole"][1] + T[f"{sd}_sole"][0] @ [e, 0, 0])[2] for sd in "lr"
+                      for e in (-dg.HALF_FOOT, dg.HALF_FOOT)))
+    return {k: (min(v), max(v)) for k, v in out.items()}, (min(z), max(z))
+
+
 def contact_slip(m, d, feet):
     """Per loaded foot: force-weighted tangential speed of its floor contacts (m/s)."""
     out, f6, v6 = [], np.zeros(6), np.zeros(6)
@@ -126,7 +144,7 @@ def rollout(params, command, seconds=8.0, dr="off", seed=0, frames=None):
             pose0 = (d.time, yaw)
         if ren is not None and i % 5 == 0:
             cam.lookat[:] = d.xpos[env.base_id]
-            cam.distance, cam.azimuth, cam.elevation = 0.9, 120.0, -12.0
+            cam.distance, cam.azimuth, cam.elevation = 0.9, 90.0, -5.0         # side view: the knees
             ren.update_scene(d, cam)
             frames.append(ren.render())
         if term:
@@ -188,9 +206,18 @@ def main():
     ap.add_argument("--envelope", action="store_true")
     ap.add_argument("--validate", action="store_true")
     ap.add_argument("--frames", help="folder for a frame strip and GIF of the validation walk")
+    ap.add_argument("--knee", action="store_true")
     ap.add_argument("--seeds", type=int, default=3, help="randomized runs per point")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 5))
     args = ap.parse_args()
+    if args.knee:
+        stand = gait.crouch_pose(1.0, sag=False)[0]
+        zs = -min(gait.MODEL.fk(stand)[f"{sd}_sole"][1][2] for sd in "lr")
+        print(f"stand pose: knee {math.degrees(stand['l_knee']):.1f} deg, pelvis {zs:.3f} m")
+        for c in [(dg.V_MAX, 0.0, 0.0), (0.5 * dg.V_MAX, 0.0, 0.0), (0.0, 0.0, 0.0)]:
+            k, z = knee_cycle({}, c)
+            print(f"cmd {c[0]:+.3f}: knee deg " + ", ".join(f"{n} {a:.1f}-{b:.1f}" for n, (a, b) in k.items())
+                  + f" | pelvis {z[0]:.3f}-{z[1]:.3f} m")
     if args.envelope:
         grid = [(T, L) for T in (0.3, 0.35, 0.4, 0.45, 0.5, 0.6) for L in (0.06, 0.08, 0.10, 0.12, 0.15)]
         jobs = [(dict(t_step=T, step_max=L), (L / T, 0.0, 0.0), 8.0, dr, s) for T, L in grid

@@ -52,13 +52,26 @@ def test_steady_walk_is_periodic_and_mirrored(cmd):
         assert max(abs(a[j] - c[j]) for j in io.LEG_JOINTS) < 2e-3
 
 
-def test_planned_knee_bent_and_under_no_load_speed():
+def test_planned_knee_near_straight_and_under_no_load_speed():
     cmd, dt = (dg.V_MAX, 0.0, 0.0), 0.01
-    q = np.array([dg.reference(t, cmd) for t in np.arange(STEADY, STEADY + 2 * T, dt)])
+    ts = np.arange(STEADY, STEADY + 2 * T, dt)
+    q = np.array([dg.reference(t, cmd) for t in ts])
     knee = q[:, [3, 9]]
-    assert knee.min() > 0.4                                          # never near straight (singular)
+    assert knee.min() > np.radians(12)                                # off the straight-leg singularity
+    single = [((t - G.t_lead) % T) > G.ds * T for t in ts]            # one foot loaded
+    stance = np.where(q[single][:, 3] < q[single][:, 9], q[single][:, 3], q[single][:, 9])
+    assert stance.max() < np.radians(20)                              # human-like stance knee (5-20 deg)
+    assert knee.max() > np.radians(40)                                # swing bends it
     w0 = sim_realism.urdf_velocity(dg.gait.URDF, io.LEG_JOINTS)        # catalogue no-load speed
-    assert np.all(np.abs(np.gradient(q, dt, axis=0)).max(0) < 0.85 * w0)
+    assert np.all(np.abs(np.gradient(q, dt, axis=0)).max(0) < 0.75 * w0)
+
+
+def test_swing_foot_clears_and_lands_at_rest():
+    cmd, dt = G.clip((dg.V_MAX, 0.0, 0.0)), 0.002
+    off, on = (3 + G.ds) * T, 4 * T                                   # left foot: lift-off, touch-down
+    fz = np.array([G.plan(cmd, s)[0]["l"][2] for s in np.arange(off, on + dt / 2, dt)])
+    assert fz.min() > -1e-3 and fz.max() > 0.012                     # m
+    assert max(fz[1], fz[-2]) / dt < 0.02                              # m/s at lift-off and touch-down
 
 
 def test_command_is_clipped_to_the_envelope():
