@@ -838,7 +838,12 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
     of it, within [1e-5, 1e-2], once per update on the update's mean KL (as the PPO paper adapts its KL penalty), not
     per minibatch as rsl_rl: over 32 minibatches the KL to the start grows from 0, so the lr climbed x1.5 a step from
     the floor, overshot and fell back, and the mean KL ran 0.015-0.28 at a 1e-5 end lr against 0.006-0.025 at a
-    constant 1e-4 (s15 iteration 1000, 2026-12-24). The mean KL and value loss are left on the policy for the log."""
+    constant 1e-4 (s15 iteration 1000, 2026-12-24); --max-lr lowers the 1e-2 ceiling. The mean KL and value loss are
+    left on the policy for the log.
+    --lcp > 0: Lipschitz-constrained policy (Chen et al. 2024, arXiv 2410.11825, eq. 7): adds --lcp times the gradient
+    penalty E[||d log pi(a|o) / d o||^2] on the minibatch's (normalized) observations. The std does not depend on o, so
+    this is ||J^T (a - mu) / std^2||^2, an unbiased estimate of sum_j ||d mu_j / d o||^2 / std_j^2: it penalizes the
+    actor mean's slope. The paper uses 0.002. The update's mean penalty is left on the policy for the log."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
@@ -849,12 +854,14 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
     batch_size = b_obs.shape[0]
     policy.train()
-    clip_fracs, sym_losses, kls, v_losses = [], [], [], []
+    clip_fracs, sym_losses, kls, v_losses, gps = [], [], [], [], []
+    lcp = getattr(args, "lcp", 0.0)
     for _ in range(args.ppo_epochs):
         indices = torch.randperm(batch_size, device=b_obs.device)
         for start_idx in range(0, batch_size, args.minibatch_size):
             mb_idx = indices[start_idx:start_idx + args.minibatch_size]
-            _, new_logp, entropy, new_val = policy.get_action_and_value(b_obs[mb_idx], b_act[mb_idx])
+            mb_obs = b_obs[mb_idx].requires_grad_(True) if lcp > 0.0 else b_obs[mb_idx]
+            _, new_logp, entropy, new_val = policy.get_action_and_value(mb_obs, b_act[mb_idx])
             ratio = (new_logp - b_logp[mb_idx]).exp()
             with torch.no_grad():
                 clip_fracs.append(((ratio - 1.0).abs() > args.clip_coef).float().mean())
@@ -865,6 +872,11 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
             v_loss = 0.5 * ((new_val - b_ret[mb_idx]) ** 2).mean()
             v_losses.append(v_loss.detach())
             loss = pg_loss - args.ent_coef * entropy.mean() + args.vf_coef * v_loss
+            if lcp > 0.0:
+                grad = torch.autograd.grad(new_logp.sum(), mb_obs, create_graph=True)[0]
+                gp = grad.pow(2).sum(dim=-1).mean()
+                gps.append(gp.detach())
+                loss = loss + lcp * gp
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
@@ -883,10 +895,13 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         scheduler.step()
     if sym_losses:
         policy.sym_loss = torch.stack(sym_losses).mean().item()     # the update's mean mirror loss, for the log
+    if gps:
+        policy.gp_loss = torch.stack(gps).mean().item()             # the update's mean LCP gradient penalty
     policy.approx_kl, policy.v_loss = torch.stack(kls).mean().item(), torch.stack(v_losses).mean().item()
     kl, lr, target = policy.approx_kl, optimizer.param_groups[0]["lr"], getattr(args, "desired_kl", 0.0)
     if target > 0.0:
-        lr = max(1e-5, lr / 1.5) if kl > 2.0 * target else min(1e-2, lr * 1.5) if kl < 0.5 * target else lr
+        top = getattr(args, "max_lr", 1e-2)
+        lr = max(1e-5, lr / 1.5) if kl > 2.0 * target else min(top, lr * 1.5) if kl < 0.5 * target else lr
         for g in optimizer.param_groups:
             g["lr"] = lr
     return torch.stack(clip_fracs).tolist()     # one sync at the end, not one per minibatch
@@ -1213,7 +1228,9 @@ def train(args):
                   f"Avg Reward: {avg_rew:6.2f} | "
                   f"SPS: {sps:6.0f} | "
                   f"Clip Frac: {np.mean(clip_fracs):.3f} | "
-                  + (f"Mirror loss: {policy.sym_loss:.2e} | " if hasattr(policy, "sym_loss") else "") +
+                  + (f"Mirror loss: {policy.sym_loss:.2e} | " if hasattr(policy, "sym_loss") else "")
+                  + (f"LCP GP: {policy.gp_loss:.2e} | " if hasattr(policy, "gp_loss") else "")
+                  + f"lr: {optimizer.param_groups[0]['lr']:.1e} | " +
                   f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
@@ -1347,6 +1364,9 @@ def parse_args():
     parser.add_argument("--constant-lr", action="store_true", help="Keep the learning rate (no cosine decay)")
     parser.add_argument("--desired-kl", type=float, default=0.0,
                         help="> 0: adaptive lr toward this KL per update (rsl_rl; recommended 0.01), --lr the start")
+    parser.add_argument("--max-lr", type=float, default=1e-2, help="Ceiling of the --desired-kl adaptive lr")
+    parser.add_argument("--lcp", type=float, default=0.0,
+                        help="> 0: Lipschitz-constrained policy gradient penalty weight (Chen et al. 2024 use 0.002)")
     return parser.parse_args()
 
 

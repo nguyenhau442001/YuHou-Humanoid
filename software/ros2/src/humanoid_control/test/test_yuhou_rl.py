@@ -327,6 +327,39 @@ def test_ppo_update_adaptive_kl_schedule():
     assert lrs == pytest.approx([1e-2 / 1.5, 1e-6 * 1.5, 1e-2, 1e-5])
 
 
+def test_ppo_update_lcp_flattens_the_actor():
+    """--lcp: the gradient penalty (Chen et al. 2024) lowers the actor mean's slope d mu / d obs against plain PPO on
+    the same batch and seed, and logs the penalty; --lcp 0 leaves the update bit-identical and logs nothing."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+    import copy
+
+    torch.manual_seed(0)
+    net = MLPActorCritic(obs_dim=64, act_dim=12)
+    with torch.no_grad():
+        net.actor_mean[-2].weight.mul_(100.0)     # a steep actor, as after training
+    obs = torch.randn(256, 64)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    batch = (obs, act, logp, torch.randn(256), torch.randn(256))
+    slope = lambda n: torch.autograd.functional.jacobian(lambda o: n(o).sum(0), obs).pow(2).sum().item()  # noqa: E731
+    nets = []
+    for lcp in (None, 0.0, 0.1):
+        n = copy.deepcopy(net)
+        args = argparse.Namespace(ppo_epochs=4, minibatch_size=64, clip_coef=0.2, ent_coef=0.0, vf_coef=0.5,
+                                  max_grad_norm=0.5, **({} if lcp is None else {"lcp": lcp}))
+        torch.manual_seed(1)
+        ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-3), None, batch, args)
+        nets.append(n)
+    vec = torch.nn.utils.parameters_to_vector
+    assert torch.equal(vec(nets[0].parameters()), vec(nets[1].parameters())) and not hasattr(nets[1], "gp_loss")
+    assert nets[2].gp_loss > 0.0 and slope(nets[2]) < 0.8 * slope(nets[1])
+
+
 def test_ppo_update_distills_toward_the_teacher():
     """A sixth batch entry, the teacher's actions, pulls the actor mean toward them (--teacher-onnx)."""
     torch = pytest.importorskip("torch")
