@@ -33,6 +33,7 @@ REWARD_STYLE = {
 CONTACT_N = 1.0                 # N: a foot bears weight above this normal force (heel + toe pads)
 
 # Reward, minimal set (--reward minimal; after Seo et al. 2025): replaces both groups above, FALL stays.
+# lin_vel and ang_vel pay 0 until one whole gait cycle (2 T_STEP) has passed since the reset.
 REWARD_MINIMAL = {
     "lin_vel": 2.0,             # exp(-|(vx, vy) over the last gait cycle - command|^2 / (lin_sigma V_REF)^2)
     "ang_vel": 1.0,             # exp(-(wz over the last gait cycle - command)^2 / W_REF^2)

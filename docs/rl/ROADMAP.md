@@ -162,3 +162,10 @@ Each task is one commit (< ~100 lines where possible), tagged `<type>/<slug>`, o
   M·μ(o)) per minibatch, target held fixed. The batch augmentation it replaces gave mirrored actions log-probs in
   the tail (46 % of mirrors > 3σ, 10.5 nats below real samples), clip fraction 0.35 and a NaN at iter ~486 (s13).
   A/B: realism2 alone stays at s12's clip fraction; s13b gen 0 gate 1 = 28 falls (reference gait 36, same twin).
+
+- 2026-12-24 — Minimal reward: lin_vel and ang_vel pay only once the tracking window holds a whole gait cycle
+  (5.4 s), as gate 1's cycle_mean does. The partly filled window scored distance over the full 5.4 s, so a 20 mm
+  lead gained at 0.5–3 s was worth +13 to +31 discounted; now +0.6 to +8. s13b's gen 0 → gen 1 regression (28 → 51
+  gate-1 falls) was a hip-flexion drift (+0.03 → +0.07 rad) that tips the robot at a fixed gait phase 6–8 s in,
+  invisible behind γ = 0.99's ~2 s horizon. Mechanics: reference gait 81 → 36 → 8 falls over the three twins;
+  s13c gen 0 (realism2 + mirror-loss symmetry, HPS twin) 0/1000, tracking side/turn still 0.37–0.43 V_REF.

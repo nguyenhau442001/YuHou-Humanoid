@@ -131,7 +131,9 @@ class Reward:
         return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
     def _minimal_reward(self, action):
-        """REWARD_MINIMAL: 8 terms (+ FALL), after Seo et al. 2025."""
+        """REWARD_MINIMAL: 8 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
+        whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
+        paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         if self.step_count <= 1:      # tracking: mean (vx, vy, wz) over the last gait cycle (gate 1's measure)
             self.trail = deque(maxlen=round(2 * gait.T_STEP / self.control_dt) + 1)
@@ -140,6 +142,7 @@ class Reward:
         d, c, s = p1 - p0, np.cos(y1), np.sin(y1)
         v = np.array([c * d[0] + s * d[1], c * d[1] - s * d[0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi])
         err = (v / (2 * gait.T_STEP) - self.command) / SPEED
+        full = float(len(self.trail) == self.trail.maxlen)
         pitch_err, roll_err = self._tilt_error(r_mat)
         soles = [self.data.xpos[s] for s in self.sole_ids]
         T = gait.MODEL.fk(dict(zip(gait.JOINTS, self.action_map.ref)))   # the reference's planned sole gap
@@ -147,8 +150,8 @@ class Reward:
         tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
         gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y
         terms = {
-            "lin_vel": np.exp(-(err[0] ** 2 + err[1] ** 2) / M["lin_sigma"] ** 2),
-            "ang_vel": np.exp(-err[2] ** 2),
+            "lin_vel": full * np.exp(-(err[0] ** 2 + err[1] ** 2) / M["lin_sigma"] ** 2),
+            "ang_vel": full * np.exp(-err[2] ** 2),
             "foot_height": np.exp(-((abs(soles[0][2] - soles[1][2]) - planned) / (0.5 * gait.LIFT)) ** 2),
             "posture": self._posture(),
             "feet": tilt + max(0.0, gait.HIP_Y - gap) / gait.HIP_Y,

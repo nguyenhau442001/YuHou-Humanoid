@@ -527,8 +527,9 @@ def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeyp
 
 
 def test_minimal_reward_set(check_prerequisites):
-    """--reward minimal: 8 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle;
-    the action rate sees the previous action. The default stays the full set."""
+    """--reward minimal: 8 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
+    and pays nothing before one whole cycle (a lunge then is unpaid); the action rate sees the previous action.
+    The default stays the full set."""
     import yuhou_policy_io as io
     from yuhou_rl_config import FALL, REWARD_MINIMAL as M
     assert env_mod.YuHouEnv().reward_set == "full"
@@ -539,12 +540,19 @@ def test_minimal_reward_set(check_prerequisites):
     r = env.step(a)[1]
     assert len(env.reward_terms) <= 8 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
     assert env.reward_terms["action_rate"] == pytest.approx(np.sum(a ** 2))
-    assert env.reward_terms["lin_vel"] == pytest.approx(np.exp(-1.0 / M["lin_sigma"] ** 2), abs=0.01)   # standing
     cycle = 2 * env_mod.gait.T_STEP
-    env.trail.clear()                                       # walked 1 V_REF straight ahead for one cycle
-    env.trail.append((env.data.xpos[env.base_id][:2] - [io.V_REF * cycle, 0.0], 0.0))
+    start = env.data.xpos[env.base_id][:2] - [io.V_REF * cycle, 0.0]
+    env.trail.clear()                                       # a cycle's travel inside the first cycle: unpaid
+    env.trail.append((start, 0.0))
+    env._compute_reward(a)
+    assert env.reward_terms["lin_vel"] == 0.0 and env.reward_terms["ang_vel"] == 0.0
+    env.trail.clear()                                       # walked 1 V_REF straight ahead for one whole cycle
+    env.trail.extend([(start, 0.0)] * (env.trail.maxlen - 1))
     env._compute_reward(a)
     assert env.reward_terms["lin_vel"] > 0.99 and env.reward_terms["feet"] < 0.01
+    env.trail.extend([(env.trail[-1][0], 0.0)] * env.trail.maxlen)   # stood a whole cycle under 1 V_REF
+    env._compute_reward(a)
+    assert env.reward_terms["lin_vel"] == pytest.approx(np.exp(-1.0 / M["lin_sigma"] ** 2), abs=0.01)
     assert env._compute_reward(a, terminated=True) == FALL
 
 
