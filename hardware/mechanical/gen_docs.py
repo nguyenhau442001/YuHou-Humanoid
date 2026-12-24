@@ -46,9 +46,10 @@ PRINT = {
     "foot": ("PLA", "sole plate down; uprights vertical"),
     "sole": ("TPU 95A", "flat, 3 walls, 30 % gyroid"),
     "hip_mount": ("PLA", "top flange down on the bed: the yaw pocket opens upward, no supports"),
-    "thrust_ring": ("PLA", "thrust face down on the bed (smooth face against the yaw bracket)"),
+    "thrust_ring": ("PLA", "top face down on the bed: the bearing seat prints as a round hole, the lip on top"),
 }
-LEG_HOLE_KINDS = ["ins_m2", "ins_m3", "clr_m2", "clr_m3", "pilot_st2", "bearing", "access"]   # body kinds: body.py
+LEG_HOLE_KINDS = ["ins_m2", "ins_m3", "clr_m2", "clr_m3", "pilot_st2", "bearing", "bearing_yaw",
+                  "access"]   # body kinds: body.py
 ORDER = ["foot", "sole", "ankle_block", "shin", "thigh", "hip_block", "yaw_bracket", "thrust_ring", "hip_mount"]
 
 
@@ -207,6 +208,8 @@ def markdown(leg, holes_by_part):
             cnt[re.search(r"M3x\d+", f)[0] + "B"] += 1
         elif f.startswith("ST2x3"):
             cnt["ST2x3"] += 1
+        elif f.startswith("6705ZZ"):
+            cnt["6705ZZ"] += 1
     a("Bought parts (servos: " + ", ".join(f"{n} × {t}" for t, n in sorted(servos.items()))
       + f" and the hip-yaw {hw.JOINT_SERVO['hip_yaw']}, which sits in `hip_mount`):")
     a("")
@@ -292,10 +295,11 @@ def markdown(leg, holes_by_part):
 MODULE = """## The leg is a module
 
 `hip_mount` carries the hip-yaw servo and bolts to the pelvis floor with 4 × M2×6 from inside the pelvis into
-its heat-set inserts. The `thrust_ring` under it carries the robot's weight on the yaw bracket's top face, so the
-yaw servo's spline only turns the leg and never holds the robot up. To take a whole leg off: open the pelvis,
-unplug the six leads at their extensions, undo the 4 screws. The other leg, the torso and the electronics are not
-touched.
+its heat-set inserts. The `thrust_ring` under it holds a 6705ZZ bearing whose inner race sits on the yaw
+bracket's hub: the robot's weight, the swinging leg's pull and every side load and bending moment go through the
+bearing, so the yaw servo's spline only turns the leg and never holds the robot up. To take a whole leg off: open
+the pelvis, unplug the six leads at their extensions, undo the 4 screws. The other leg, the torso and the
+electronics are not touched.
 
 ![leg module](images/step_10_hip_yaw.jpg)
 
@@ -339,9 +343,10 @@ centre of every servo.
 10. **Hip roll.** Same with `yaw_bracket` on the hip-roll servo (block level).
 
     ![hip roll](images/step_09_hip_roll.jpg)
-11. **Hip yaw.** Push the yaw bracket's top plate onto the hip-yaw servo in `hip_mount` (leg pointing straight
-    ahead), horn centre screw from below, then the `thrust_ring` from below with 2 × M2×6 into the mount. The
-    bracket must turn freely with 0.2 mm between its top face and the ring; a drop of lithium grease on the face.
+11. **Hip yaw.** Drop the 6705ZZ into the `thrust_ring` seat from the top (onto the lip), screw the ring under
+    `hip_mount` with 2 × M2×6 from below. A drop of CA on the yaw bracket's hub, then push the bracket up: the hub
+    into the bearing's inner race and the top plate onto the hip-yaw servo's spline at once (leg pointing straight
+    ahead), horn centre screw from below. The bracket must turn freely, 0.5 mm under the ring.
 12. **Caps.** Press the navy caps into the horn and idler recesses.
 13. **Cables.** See the cable route below; tie each lead in the slots, leave the slack loops.
 14. **Onto the pelvis.** Set the module under the pelvis floor and drive 4 × M2×6 from inside the pelvis (an M2×8

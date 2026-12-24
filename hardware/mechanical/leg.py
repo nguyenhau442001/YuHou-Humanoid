@@ -72,7 +72,11 @@ FSR_PUCK = (10.0, 0.3)
 SPINE = 3.6              # structural spine thickness
 HIP_Y = round(LP.HALF + 5.6, 2)   # leg centre lines at y = ±HIP_Y on the pelvis (v3 28.0): legs 11 mm apart
 YAW_MAX = 45.0
-RING_R = (13.0, 21.0)    # yaw thrust ring: carries the robot's weight past the yaw servo
+RING_R = 21.0            # yaw thrust ring outer radius: carries the robot's weight past the yaw servo
+YB = hw.YAW_BEARING      # 6705ZZ in thrust_ring round the yaw horn: the bracket hangs on it, not on the spline
+RING_SCREW = (-4.0, 18.8)   # thrust_ring to hip_mount, ±y: outside the bearing seat, in the skirts
+SKIRT_Y = (9.0, 22.0)       # hip_mount and thrust_ring skirts, |y|
+RING_GAP, LIP_T = 0.5, 0.8   # ring above the bracket's top face; seat lip under the outer race, in a groove
 # idler gap wide enough to take the driven link off the spline; the servo side moves out, the idler stays
 WIDE = dict(gap=J.LEG_GAP, keep_idler=True, servo=LEG_SERVO)
 ARM = 4.0                # side-plate arm thickness
@@ -240,10 +244,16 @@ class Leg:
         ip_x = sorted(p[0] for p in jr.a_range(jr.IP))           # idler plate (back) x range
         top_t = J.HP[1] - J.HP[0]
         top = fuse(bx((ip_x[0], hp_x[1]), (-9.0, 9.0), (zb, zb + top_t)),
-                   cq.Solid.makeCylinder(RING_R[1], top_t, cq.Vector(0, 0, zb)))     # thrust face for the ring
+                   cq.Solid.makeCylinder(RING_R, top_t, cq.Vector(0, 0, zb)))     # thrust face for the ring
         front = bx((hp_x[1] - ARM, hp_x[1]), (-LP.HORN_R, LP.HORN_R), (HIP_ROLL_UP, zb + top_t))
         back = bx((ip_x[0], ip_x[0] + ARM), (-LP.IDLER_R, LP.IDLER_R), (HIP_ROLL_UP, zb + top_t))
-        return fuse(top, front, back, jy.horn_disc(), jr.horn_disc(), jr.idler_disc())
+        zt = zb + top_t                                          # hub: inner race on Ø d, land under it
+        hub = fuse(cq.Solid.makeCylinder(YB["d"] / 2, self.yaw_case_top() - 0.5 - zt, cq.Vector(0, 0, zt)),
+                   cq.Solid.makeCylinder(YB["d1"] / 2, RING_GAP, cq.Vector(0, 0, zt)))
+        hub = hub.cut(cq.Solid.makeCylinder(hw.HORN.disc_d / 2 + 0.4, 20, cq.Vector(0, 0, zt - 1)))   # recess + 0.2
+        groove = cq.Solid.makeCylinder(YB["D1"] / 2 + 1.7, 1.0 + LIP_T, cq.Vector(0, 0, zt + RING_GAP - LIP_T - 0.5))
+        groove = groove.cut(cq.Solid.makeCylinder(YB["D1"] / 2 - 0.6, 5, cq.Vector(0, 0, zt - 3)))
+        return fuse(top, front, back, jy.horn_disc(), jr.horn_disc(), jr.idler_disc(), hub).cut(groove)
 
     # ------------------------------------------------------------ thigh: hip-pitch plates, back spine, knee pocket
     def _thigh_body(self):
@@ -401,8 +411,7 @@ class Leg:
         ct = self.yaw_case_top()
         top = ct - J.IW[0]                              # idler wall of the yaw pocket is the top face
         flange = bx((-24.0, 14.0), (-13.0, 13.0), (top - 3.0, top))
-        skirts = [bx((-9.0, 1.0), (sy * 9.0, sy * 18.0) if sy > 0 else (-18.0, -9.0), (ct - 0.1, top))
-                  for sy in (1, -1)]
+        skirts = [bx((-9.0, 1.0), tuple(sorted(sy * v for v in SKIRT_Y)), (ct - 0.1, top)) for sy in (1, -1)]
         body = fuse(jy.holder_add(), flange, *skirts)
         spec = hw.HOLES["ins_m2"]
         for i, (px, py) in enumerate([(-20.0, -10.0), (-20.0, 10.0), (10.0, -10.0), (10.0, 10.0)]):
@@ -411,7 +420,7 @@ class Leg:
                                            "INS-M2 + M2x6 from the pelvis floor (leg module)", (px, py, round(top, 3)),
                                            (0, 0, -1), spec.d, spec.depth, "pelvis"))
         for i, sy in enumerate((-1, 1)):
-            px, py = -4.0, sy * 14.5
+            px, py = RING_SCREW[0], sy * RING_SCREW[1]
             body = body.cut(cq.Solid.makeCylinder(spec.d / 2, spec.depth, cq.Vector(px, py, ct - 0.1)))
             self.extra_holes.append(J.Hole("hip_mount", f"ring.ins{i + 1}", "ins_m2", "INS-M2 + M2x6 (thrust ring)",
                                            (px, py, round(ct - 0.1, 3)), (0, 0, 1), spec.d, spec.depth, "thrust_ring"))
@@ -420,18 +429,24 @@ class Leg:
         return body
 
     def _thrust_ring(self):
+        """Holds the yaw bearing's outer race: seat from the top, lip under it, the hip mount's face over it."""
         ct = self.yaw_case_top()
-        z0 = self.yaw_bottom + (J.HP[1] - J.HP[0]) + 0.2       # 0.2 above the bracket's top face
-        r = cq.Solid.makeCylinder(RING_R[1], ct - 0.1 - z0, cq.Vector(0, 0, z0))
-        r = r.cut(cq.Solid.makeCylinder(RING_R[0], 40, cq.Vector(0, 0, z0 - 1)))
+        z0 = self.yaw_bottom + (J.HP[1] - J.HP[0]) + RING_GAP   # above the bracket's top face
+        zt, seat = ct - 0.1, hw.HOLES["bearing_yaw"]
+        r = fuse(cq.Solid.makeCylinder(RING_R, zt - z0, cq.Vector(0, 0, z0)),
+                 cq.Solid.makeCylinder(YB["D1"] / 2 + 1.2, LIP_T + 0.1, cq.Vector(0, 0, z0 - LIP_T)))
+        r = r.cut(cq.Solid.makeCylinder(YB["D1"] / 2, 40, cq.Vector(0, 0, z0 - 2)))
         for sy in (-1, 1):
-            r = r.fuse(bx((-9.0, 1.0), (9.0, 18.0) if sy > 0 else (-18.0, -9.0), (z0, ct - 0.1)))
+            r = r.fuse(bx((-9.0, 1.0), tuple(sorted(sy * v for v in SKIRT_Y)), (z0, zt)))
+        r = r.cut(cq.Solid.makeCylinder(seat.d / 2, 40, cq.Vector(0, 0, zt - YB["B"])))
+        self.extra_holes.append(J.Hole("thrust_ring", "ring.bearing", "bearing_yaw", "6705ZZ (hip yaw), from the top",
+                                       (0, 0, round(zt, 3)), (0, 0, -1), seat.d, YB["B"], "thrust_ring"))
         for i, sy in enumerate((-1, 1)):
-            px, py = -4.0, sy * 14.5
+            px, py = RING_SCREW[0], sy * RING_SCREW[1]
             r = r.cut(cq.Solid.makeCylinder(1.15, 30, cq.Vector(px, py, z0 - 1)))
-            r = r.cut(cq.Solid.makeCylinder(2.1, 2.2 + 1, cq.Vector(px, py, z0 - 1)))
+            r = r.cut(cq.Solid.makeCylinder(2.1, zt - z0 - 2.1 + 1, cq.Vector(px, py, z0 - 1)))   # 2.1 under head
             self.extra_holes.append(J.Hole("thrust_ring", f"ring.screw{i + 1}", "clr_m2",
-                                           "M2x6 from below, head sunk 2.2 (into hip_mount)", (px, py, round(z0, 3)),
+                                           "M2x6 from below, head sunk 1.9 (into hip_mount)", (px, py, round(z0, 3)),
                                            (0, 0, 1), 2.3, 0, "thrust_ring"))
         return r.clean()
 
@@ -525,6 +540,9 @@ class Leg:
                 out[f"cap_{n}_{'horn' if i == 0 else 'idler'}"] = c
             if j.idler:
                 out[f"spacer_{n}"] = j.spacer_solid()
+        z0 = self.yaw_case_top() - 0.1 - YB["B"]               # the yaw bearing, as a plain ring
+        out["bearing_hip_yaw"] = cq.Solid.makeCylinder(YB["D"] / 2, YB["B"], cq.Vector(0, 0, z0)).cut(
+            cq.Solid.makeCylinder(YB["d"] / 2, YB["B"], cq.Vector(0, 0, z0)))
         return out
 
     def sensors(self, side="l"):

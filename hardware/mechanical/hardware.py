@@ -135,6 +135,8 @@ FASTENERS = {
     # MR63ZZ: OD 6 (0/−0.008), width 2.5 (0/−0.12). In every joint it is the floating bearing: the outer ring
     # slides in its seat (slip fit), the joint is located along its axis by the horn on the spline.
     "MR63ZZ": Fastener("MR63ZZ", "Ball bearing 3×6×2.5, shielded", "bạc đạn MR63ZZ 3×6×2.5"),
+    "6705ZZ": Fastener("6705ZZ", "Thin-section ball bearing 25×32×4, shielded (hip yaw, in thrust_ring)",
+                       "bạc đạn mỏng 6705ZZ 25×32×4"),
     "W3": Fastener("W3", "M3 steel shim washer 3.2×5×0.5 under the idler screw head (flat: bridges the recessed "
                    "shield)", "long đền thép mỏng M3 3.2×5×0.5"),
     "M3x10B": Fastener("M3x10B", "M3×10 button head, ISO 7380 (leg idler pivot)", "ốc đầu dù M3×10 inox"),
@@ -174,6 +176,8 @@ HOLES = {
     "bearing": HoleSpec(6.05, 2.5, note="MR63ZZ seat, SLIP fit (floating bearing): Ø6.00 pin goes in by hand, "
                         "Ø6.10 does not; set XY hole compensation from T0, never ream free-hand"),
     "access": HoleSpec(5.2, 0, note="hex key and screwdriver access to the horn screw"),
+    "bearing_yaw": HoleSpec(32.05, 4.0, note="6705ZZ seat in thrust_ring, slip fit, lip under the outer race; the "
+                            "yaw bracket hub is Ø25.0: press the inner race on with a drop of CA"),
     "ins_m2_thru": HoleSpec(3.2, 0, note="heat-set insert M2 through a 3 mm plate: press flush with the marked face"),
     "ins_m3_thru": HoleSpec(4.0, 0, note="heat-set insert M3 through the plate: press flush with the top face"),
     "cb_m2": HoleSpec(2.3, 0, cb_d=4.4, cb_h=2.2, note="M2 clearance, counterbore for the socket head (flush)"),
@@ -184,6 +188,12 @@ HOLES = {
     "ntc": HoleSpec(3.6, 0, note="NTC 10k epoxy bead (Ø3, ASSUMED) through the pocket wall onto the servo case"),
     "fsr": HoleSpec(18.8, 0.6, note="FSR 402 pocket (Ø18.28 x 0.46-0.55, Interlink datasheet, ASSUMED) + tail channel"),
 }
+
+# Hip-yaw bearing (2026-12-24): the leg's thrust, pull, side load and bending (stance p99 22 N, 0.9 N.m in the
+# twin) go through it into thrust_ring, so the MG92B spline only turns the leg. Its bore clears the horn recess
+# (Ø20.4) with a 2 mm hub. 6705ZZ: d 25, D 32, B 4 (ISO 15 / JIS B 1513 series 67, every maker); race shoulders d1,
+# D1 and the mass are typical values, ASSUMED: MEASURE the bought one.
+YAW_BEARING = dict(d=25.0, D=32.0, B=4.0, d1=27.0, D1=29.9, g=7.0)
 
 # ---------------------------------------------------------------- print and fit rules
 CLEAR_SERVO = 0.2     # case to pocket wall, each side

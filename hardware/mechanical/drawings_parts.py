@@ -829,6 +829,8 @@ def _bought(key):
         return "CAP", "Nắp che trục (navy)", "in PLA"
     if base.startswith("spacer_"):
         return "TUBE4", "Ống đồng Ø4 × 0.45", "mua, cắt"
+    if base.startswith("bearing_"):
+        return "6705ZZ", hw.FASTENERS["6705ZZ"].shop, "mua"
     if base.startswith("so40"):
         return "SO40", hw.FASTENERS["SO40"].desc if "SO40" in hw.FASTENERS else "Trụ M3 40 mm", "mua"
     if base.startswith("so35"):

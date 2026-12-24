@@ -25,7 +25,7 @@ LOOK = {"yaw_bracket": "white", "hip_block": "navy", "thigh": "white", "shin": "
 def look(name):
     if name in LOOK:
         return LOOK[name]
-    return {"servo": "servo", "horn": "horn", "cap": "cap", "spacer": "horn"}[name.split("_", 1)[0]]
+    return {"servo": "servo", "horn": "horn", "cap": "cap", "spacer": "horn", "bearing": "horn"}[name.split("_", 1)[0]]
 
 
 POSES = {

@@ -335,7 +335,7 @@ def fits(leg, body, sh):
     eng = {
         "servo ear, M2x6 into INS-M2": 6.0 - hw.MG92B.tab_t,
         "leg module, M2x6 through the pelvis counterbore": 6.0 - (B.T0 - hw.HOLES["cb_m2"].cb_h),
-        "thrust ring, M2x6 (head sunk 2.2)": 6.0 - (leg.parts["thrust_ring"].BoundingBox().zlen - 2.2),
+        "thrust ring, M2x6 (2.1 of ring under the head)": 6.0 - 2.1,
         "sole, M2x4 (head sunk 2.0 in 3.0 TPU)": 4.0 - (LEG.TPU_SOLE - 2.0),
         "sled, M2x5 through its counterbore": 5.0 - (B.SLED_T - 2.2),
         "flange, M2x6 (shoulder and neck mounts)": 6.0 - B.FLANGE_T,
@@ -460,6 +460,8 @@ def weigh(leg, body, sh, q=None):
             g = SERVO_G[SERVO_OF.get(base[6:], "MG92B")] + (3.0 if ".leg." in n else 1.5)   # + hardware allowance
         elif base.startswith("spacer_"):
             g = BRASS * s.Volume()                                          # brass tube on the idler inner race
+        elif base.startswith("bearing_"):
+            g = hw.YAW_BEARING["g"]                                         # catalogue mass, not the plain ring
         elif base == "battery":
             g = B.el.BOARDS["BATT"].mass
         elif base.startswith("board_"):

@@ -200,7 +200,7 @@ def _box(link, m):
 
 def colour_of(name):
     base = name.split(".")[-1]
-    if base.startswith(("servo_", "spacer_", "horn_")):
+    if base.startswith(("servo_", "spacer_", "horn_", "bearing_")):
         return "servo"
     if base.startswith("board_"):
         return "board"
@@ -315,7 +315,7 @@ def group_of(name, sh):
         return "Printed shell"
     if base == "sole":
         return "TPU soles"
-    if base.startswith("spacer_") or base.startswith("shin_plate"):
+    if base.startswith(("spacer_", "bearing_", "shin_plate")):
         return "Metal parts"
     return "Printed frame"
 

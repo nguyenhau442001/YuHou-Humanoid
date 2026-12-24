@@ -78,6 +78,7 @@ FAST_VI = {
     "M3x10B": "ốc đầu dù M3×10 inox (trục idler chân)", "TUBE4": "ống đồng Ø4 dày 0.45 (cắt 1.3 / 5.1 mm)",
     "ST2x3": "vít tự ren đầu tròn 2×3 (bắt horn)", "INS-M2": "tán cấy nhiệt M2, dài 3, gai Ø3.6 (lỗ Ø3.2)",
     "INS-M3": "tán cấy nhiệt M3, dài 3, gai Ø4.6 (lỗ Ø4.0)", "MR63ZZ": "bạc đạn MR63ZZ 3×6×2.5",
+    "6705ZZ": "bạc đạn mỏng 6705ZZ 25×32×4 (hip yaw)",
     "W3": "long đền thép mỏng M3 3.2×5×0.5", "SO40": "trụ nhựa M3 đực-cái 40 mm (+6 ren)",
     "SO35": "trụ nhựa M3 đực-cái 35 mm (+6 ren)", "TIE": "dây rút 2.5×100 mm", "STRAP": "dây dán pin velcro 20 mm",
     "FOAM": "băng keo xốp 2 mặt 1 mm",
@@ -205,6 +206,8 @@ def count_leg(leg):
             cnt["M3x10B" if "M3x10" in f else "M3x6B"] += 1
         elif f.startswith("ST2x3"):
             cnt["ST2x3"] += 1
+        elif f.startswith("6705ZZ"):
+            cnt["6705ZZ"] += 1
     return cnt                                 # sole and thrust-ring screws: counted with their inserts
 
 
@@ -325,9 +328,10 @@ def main():
         "hip_block": "Khối hông (L6) mang hip roll và hip pitch. Đùi lên trục hip pitch (chân thẳng).",
         "yaw_bracket": "Giá yaw (L7) lên trục hip roll (khối hông nằm ngang): horn + vít giữa, idler: ống đồng "
                        f"{tube}, W3 + {scr} đầu dù.",
-        "thrust_ring": "Servo hip yaw MG92B vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Ép mặt trên giá yaw vào "
-                       "trục (chân hướng thẳng ra trước), vít giữa horn từ dưới. Lắp vòng chặn tải (L8) từ dưới: "
-                       "2 × M2×6 vào đế gắn chân. Giá yaw phải xoay nhẹ, khe 0.2 mm với vòng; 1 giọt mỡ lithium.",
+        "thrust_ring": "Servo hip yaw MG92B vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Thả bạc đạn 6705ZZ vào "
+                       "ổ của vòng chặn tải (L8) từ trên (nằm trên gờ), bắt vòng dưới đế: 2 × M2×6 từ dưới. 1 giọt "
+                       "keo CA lên cổ giá yaw, đẩy giá lên: cổ vào vòng trong bạc đạn, mặt trên vào trục servo cùng "
+                       "lúc (chân hướng thẳng ra trước), vít giữa horn từ dưới. Giá yaw xoay nhẹ, cách vòng 0.5 mm.",
     }
     for i, grp in enumerate(order):
         new = lp(*grp)
@@ -555,7 +559,8 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
            ("Đĩa horn trong hốc", "Ø20.0", "Ø20.4", "lỏng 0.2", "horn nằm phẳng đáy hốc"),
            ("Khe giữa 2 chi tiết chuyển động", "—", f"≥ {hw.GAP_MOVING}", "khe hở", "quay hết hành trình không cọ"),
            ("Đĩa horn ↔ tháp servo", "—", "0.6", "khe hở", ""),
-           ("Giá yaw ↔ vòng chặn tải", "—", "0.2", "khe hở + mỡ", "xoay nhẹ, không rơ dọc"),
+           ("Ổ bạc đạn 6705ZZ (vòng chặn tải)", "OD 32.00", "Ø32.05 sâu 4", "trượt", "thả vào bằng tay, nằm phẳng gờ"),
+           ("Cổ giá yaw ↔ vòng trong 6705ZZ", "ID 25.00", "Ø25.0", "ép + keo CA", "giá yaw xoay nhẹ, không rơ"),
            ("Trụ nhựa M3 lục giác", "5.5 AF", "—", "—", "vặn tay vừa chặt (≤ 0.4 N·m)")]
     for r_ in tol:
         a("| " + " | ".join(r_) + " |")
@@ -582,8 +587,8 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     a("")
     a("| Mã | Tổng | Trong 2 chân | Trong thân + tay + đầu | Hỏi cửa hàng |")
     a("| --- | ---: | ---: | ---: | --- |")
-    for code in ("M2x4", "M2x5", "M2x6", "M3x6", "M3x6B", "M3x10B", "ST2x3", "INS-M2", "INS-M3", "MR63ZZ", "W3",
-                 "TUBE4", "SO40", "SO35", "TIE", "STRAP", "FOAM"):
+    for code in ("M2x4", "M2x5", "M2x6", "M3x6", "M3x6B", "M3x10B", "ST2x3", "INS-M2", "INS-M3", "MR63ZZ", "6705ZZ",
+                 "W3", "TUBE4", "SO40", "SO35", "TIE", "STRAP", "FOAM"):
         t, l_, b_ = tot[code], 2 * cl.get(code, 0), cb.get(code, 0)
         a(f"| {code} | {t:g} | {l_:g} | {b_:g} | {FAST_VI[code]} |")
     a("")

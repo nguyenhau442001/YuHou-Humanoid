@@ -35,7 +35,7 @@ import hardware  # noqa: E402
 
 G = 9.81
 BOM_APLUS = HERE / "bom_aplus.csv"
-BASE_BOM_VND = 10_904_000     # design/sketch_shell_a/BOM.dc.html v0.9 total (HPS-4518SG knee/roll, before A+)
+BASE_BOM_VND = 10_968_000     # design/sketch_shell_a/BOM.dc.html v0.9 total (HPS-4518SG, 6705ZZ hip yaw, before A+)
 SOURCES = [CAD_MASS, gait.URDF, LOADS, SCRIPTS / "yuhou_gait.py", HW, BOM_APLUS]
 LEG = ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_pitch", "ankle_roll")
 PEAK_FLAG, RMS_FLAG, TIME_FLAG = 0.80, 0.60, 0.10

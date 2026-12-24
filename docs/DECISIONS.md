@@ -662,3 +662,15 @@ Template:
 - **Open:** UBEC continuous margin vs the trip is 1.07×; upgrade to a 15 A regulator if P0 measures > 5.5 A for
   200 ms. RL current figures predate the HPS. Firmware `config.h` values pending (firmware agent).
 - **Files:** `hardware/electrical/tray/power_calc.py`/`.md`, `modules.csv`, tray and electrical READMEs.
+
+## 2026-12-24 — Hip yaw: 6705ZZ bearing in the thrust ring
+- **Chose:** a 6705ZZ (25×32×4) in the existing `thrust_ring`, inner race on a new Ø25 hub on the `yaw_bracket`;
+  ring screws move to y ±18.8, `hip_mount`/ring skirts widen |y| 18 → 22 mm. No axis moves. +18.1 g, BOM +64k VND.
+- **Why:** in the twin the hip-yaw joint carries p99 0.86–0.92 N·m bending (2.6× the MG92B stall torque), 11 N pull
+  and 4.9 N side load; before, the PLA ring took only compression and the rest went through the servo spline. The
+  bearing takes all of it; the servo sees yaw torque only (est. real peak 1.5–1.66 → ~1.0 of stall).
+- **Found:** the gates' "peak 1.00 (l_hip_yaw)" names the first of tied joints; knees and ankle pitch saturate most.
+- **Dropped:** a 2:1 gear stage (moves the servo 17 mm, changes tables and action scale); a DS3218-class hip yaw
+  (+46 g per leg). The rare yaw peak (landing on one toe while spinning at 1.5× speed) is left to the gait.
+- **Open:** race shoulders Ø27.0/Ø29.9 and 7 g are assumed (MEASURE); the sim still models a frictionless hinge.
+- **Files:** `leg.py`, `hardware.py`, `audit.py`, generators, URDF/MJCF, docs, BOM.

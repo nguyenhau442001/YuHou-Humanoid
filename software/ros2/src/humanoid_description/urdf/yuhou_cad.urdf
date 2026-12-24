@@ -15,7 +15,7 @@
   <material name="battery"><color rgba="0.95 0.5 0.15 1"/></material>
   <material name="sole"><color rgba="0.22 0.22 0.22 1"/></material>
   <link name="base_link">
-    <inertial><origin xyz="-0.00176 -0.00052 0.13012" rpy="0 0 0"/><mass value="0.45818"/><inertia ixx="1.1290e-03" iyy="9.0269e-04" izz="5.3521e-04" ixy="-5.1534e-06" ixz="-2.6008e-06" iyz="7.1761e-06"/></inertial>
+    <inertial><origin xyz="-0.00180 -0.00052 0.13002" rpy="0 0 0"/><mass value="0.46002"/><inertia ixx="1.1319e-03" iyy="9.0143e-04" izz="5.3869e-04" ixy="-5.1443e-06" ixz="-3.6374e-06" iyz="7.1996e-06"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__cyan.stl"/></geometry><material name="cyan"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__grey.stl"/></geometry><material name="grey"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__navy.stl"/></geometry><material name="navy"/></visual>
@@ -26,14 +26,14 @@
     <collision><origin xyz="0.00000 -0.00000 0.13383"/><geometry><box size="0.08000 0.13760 0.15810"/></geometry></collision>
   </link>
   <link name="l_hip_yaw_link">
-    <inertial><origin xyz="0.00520 0.00000 0.01978" rpy="0 0 0"/><mass value="0.01875"/><inertia ixx="3.9926e-06" iyy="9.9564e-06" izz="9.2561e-06" ixy="-8.1053e-23" ixz="8.6902e-07" iyz="1.1220e-21"/></inertial>
+    <inertial><origin xyz="0.00373 0.00000 0.02340" rpy="0 0 0"/><mass value="0.02688"/><inertia ixx="5.7614e-06" iyy="1.2044e-05" izz="1.1168e-05" ixy="2.4202e-22" ixz="1.2569e-06" iyz="-2.1692e-21"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/l_hip_yaw_link__white.stl"/></geometry><material name="white"/></visual>
-    <collision><origin xyz="0.00190 0.00000 0.00779"/><geometry><box size="0.05850 0.04200 0.04458"/></geometry></collision>
+    <collision><origin xyz="0.00190 0.00000 0.01004"/><geometry><box size="0.05850 0.04200 0.04908"/></geometry></collision>
   </link>
   <link name="r_hip_yaw_link">
-    <inertial><origin xyz="0.00520 0.00000 0.01978" rpy="0 0 0"/><mass value="0.01875"/><inertia ixx="3.9926e-06" iyy="9.9564e-06" izz="9.2561e-06" ixy="8.1053e-23" ixz="8.6902e-07" iyz="-1.1220e-21"/></inertial>
+    <inertial><origin xyz="0.00373 0.00000 0.02340" rpy="0 0 0"/><mass value="0.02688"/><inertia ixx="5.7614e-06" iyy="1.2044e-05" izz="1.1168e-05" ixy="-2.4202e-22" ixz="1.2569e-06" iyz="2.1692e-21"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/r_hip_yaw_link__white.stl"/></geometry><material name="white"/></visual>
-    <collision><origin xyz="0.00190 0.00000 0.00779"/><geometry><box size="0.05850 0.04200 0.04458"/></geometry></collision>
+    <collision><origin xyz="0.00190 0.00000 0.01004"/><geometry><box size="0.05850 0.04200 0.04908"/></geometry></collision>
   </link>
   <link name="l_shoulder_pitch_link">
     <inertial><origin xyz="-0.00334 -0.00245 -0.01649" rpy="0 0 0"/><mass value="0.01938"/><inertia ixx="2.8301e-06" iyy="3.0573e-06" izz="2.1081e-06" ixy="7.2242e-08" ixz="-1.4631e-07" iyz="6.6117e-07"/></inertial>

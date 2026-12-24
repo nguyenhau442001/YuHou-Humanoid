@@ -57,15 +57,16 @@ Printed parts:
 | `shin` | PLA | 30.3 | 37.6 | lying on its −y side: all four plate holes print round | [drawing](drawings/shin.png) |
 | `thigh` | PLA | 45.9 | 56.9 | lying on its −y side (idler plate down): both bearing seats print as round holes | [drawing](drawings/thigh.png) |
 | `hip_block` | PLA | 31.8 | 39.4 | idler wall of the hip pitch pocket (−y face) down; no supports inside the pockets | [drawing](drawings/hip_block.png) |
-| `yaw_bracket` | PLA | 15.7 | 19.5 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
-| `thrust_ring` | PLA | 3.9 | 4.8 | thrust face down on the bed (smooth face against the yaw bracket) | [drawing](drawings/thrust_ring.png) |
-| `hip_mount` | PLA | 10.5 | 13.0 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
-| **Total** | | 253.2 | **312.8** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
+| `yaw_bracket` | PLA | 16.2 | 20.1 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
+| `thrust_ring` | PLA | 2.5 | 3.1 | top face down on the bed: the bearing seat prints as a round hole, the lip on top | [drawing](drawings/thrust_ring.png) |
+| `hip_mount` | PLA | 12.6 | 15.6 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
+| **Total** | | 254.4 | **314.3** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
 
 Bought parts (servos: 3 × DS3218, 2 × HPS-4518SG and the hip-yaw MG92B, which sits in `hip_mount`):
 
 | Code | Qty | Part | Ask the shop for |
 | --- | --- | --- | --- |
+| 6705ZZ | 1 | Thin-section ball bearing 25×32×4, shielded (hip yaw, in thrust_ring) | bạc đạn mỏng 6705ZZ 25×32×4 |
 | INS-M2 | 12 | M2 brass heat-set insert, L3.0, knurl Ø3.6, for a Ø3.2 hole (CNC Kitchen TC-M2x3.0 or equal) | tán cấy nhiệt M2 dài 3, gai Ø3.6, lỗ Ø3.2 |
 | INS-M3 | 25 | M3 brass heat-set insert, L3.0, knurl Ø4.6, for a Ø4.0 hole (CNC Kitchen M3 short or equal) | tán cấy nhiệt M3 dài 3, gai Ø4.6, lỗ Ø4.0 |
 | M2x4 | 4 | M2×4 socket head cap screw, ISO 4762, stainless | ốc lục giác M2×4 inox |
@@ -200,8 +201,9 @@ is for checking a print and for pressing the inserts in the right place.
 
 | # | Hole | Ø | Depth | Position (x, y, z) | Direction | For |
 | --- | --- | --- | --- | --- | --- | --- |
-| H1 | `ring.screw1` | 2.30 | through | (-4.0, -14.5, -15.6) | +z | M2x6 from below, head sunk 2.2 (into hip_mount) |
-| H2 | `ring.screw2` | 2.30 | through | (-4.0, +14.5, -15.6) | +z | M2x6 from below, head sunk 2.2 (into hip_mount) |
+| H1 | `ring.bearing` | 32.05 | 4.0 | (+0.0, +0.0, -11.3) | −z | 6705ZZ (hip yaw), from the top |
+| H2 | `ring.screw1` | 2.30 | through | (-4.0, -18.8, -15.3) | +z | M2x6 from below, head sunk 1.9 (into hip_mount) |
+| H3 | `ring.screw2` | 2.30 | through | (-4.0, +18.8, -15.3) | +z | M2x6 from below, head sunk 1.9 (into hip_mount) |
 
 ### `hip_mount` · origin: hip yaw axis, mid stack
 
@@ -215,10 +217,10 @@ is for checking a print and for pressing the inserts in the right place.
 | H4 | `pelvis.ins2` | 3.20 | 4.0 | (-20.0, +10.0, +15.3) | −z | INS-M2 + M2x6 from the pelvis floor (leg module) |
 | H5 | `pelvis.ins3` | 3.20 | 4.0 | (+10.0, -10.0, +15.3) | −z | INS-M2 + M2x6 from the pelvis floor (leg module) |
 | H6 | `pelvis.ins4` | 3.20 | 4.0 | (+10.0, +10.0, +15.3) | −z | INS-M2 + M2x6 from the pelvis floor (leg module) |
-| H7 | `ring.ins1` | 3.20 | 4.0 | (-4.0, -14.5, -11.3) | +z | INS-M2 + M2x6 (thrust ring) |
-| H8 | `ring.ins2` | 3.20 | 4.0 | (-4.0, +14.5, -11.3) | +z | INS-M2 + M2x6 (thrust ring) |
+| H7 | `ring.ins1` | 3.20 | 4.0 | (-4.0, -18.8, -11.3) | +z | INS-M2 + M2x6 (thrust ring) |
+| H8 | `ring.ins2` | 3.20 | 4.0 | (-4.0, +18.8, -11.3) | +z | INS-M2 + M2x6 (thrust ring) |
 
-Hole rules: `ins_m2` Ø3.2 (heat-set insert M2: press with a soldering iron at 220 °C); `ins_m3` Ø4.0 (heat-set insert M3: press with a soldering iron at 220 °C); `clr_m2` Ø2.3 (M2 clearance); `clr_m3` Ø3.3 (M3 clearance); `pilot_st2` Ø1.6 (pilot for 2 mm self-tapping screw through the horn); `bearing` Ø6.05 (MR63ZZ seat, SLIP fit (floating bearing): Ø6.00 pin goes in by hand, Ø6.10 does not; set XY hole compensation from T0, never ream free-hand); `access` Ø5.2 (hex key and screwdriver access to the horn screw).
+Hole rules: `ins_m2` Ø3.2 (heat-set insert M2: press with a soldering iron at 220 °C); `ins_m3` Ø4.0 (heat-set insert M3: press with a soldering iron at 220 °C); `clr_m2` Ø2.3 (M2 clearance); `clr_m3` Ø3.3 (M3 clearance); `pilot_st2` Ø1.6 (pilot for 2 mm self-tapping screw through the horn); `bearing` Ø6.05 (MR63ZZ seat, SLIP fit (floating bearing): Ø6.00 pin goes in by hand, Ø6.10 does not; set XY hole compensation from T0, never ream free-hand); `bearing_yaw` Ø32.05 (6705ZZ seat in thrust_ring, slip fit, lip under the outer race; the yaw bracket hub is Ø25.0: press the inner race on with a drop of CA); `access` Ø5.2 (hex key and screwdriver access to the horn screw).
 
 ## Assembly, one leg
 
@@ -258,9 +260,10 @@ centre of every servo.
 10. **Hip roll.** Same with `yaw_bracket` on the hip-roll servo (block level).
 
     ![hip roll](images/step_09_hip_roll.jpg)
-11. **Hip yaw.** Push the yaw bracket's top plate onto the hip-yaw servo in `hip_mount` (leg pointing straight
-    ahead), horn centre screw from below, then the `thrust_ring` from below with 2 × M2×6 into the mount. The
-    bracket must turn freely with 0.2 mm between its top face and the ring; a drop of lithium grease on the face.
+11. **Hip yaw.** Drop the 6705ZZ into the `thrust_ring` seat from the top (onto the lip), screw the ring under
+    `hip_mount` with 2 × M2×6 from below. A drop of CA on the yaw bracket's hub, then push the bracket up: the hub
+    into the bearing's inner race and the top plate onto the hip-yaw servo's spline at once (leg pointing straight
+    ahead), horn centre screw from below. The bracket must turn freely, 0.5 mm under the ring.
 12. **Caps.** Press the navy caps into the horn and idler recesses.
 13. **Cables.** See the cable route below; tie each lead in the slots, leave the slack loops.
 14. **Onto the pelvis.** Set the module under the pelvis floor and drive 4 × M2×6 from inside the pelvis (an M2×8
@@ -270,10 +273,11 @@ centre of every servo.
 ## The leg is a module
 
 `hip_mount` carries the hip-yaw servo and bolts to the pelvis floor with 4 × M2×6 from inside the pelvis into
-its heat-set inserts. The `thrust_ring` under it carries the robot's weight on the yaw bracket's top face, so the
-yaw servo's spline only turns the leg and never holds the robot up. To take a whole leg off: open the pelvis,
-unplug the six leads at their extensions, undo the 4 screws. The other leg, the torso and the electronics are not
-touched.
+its heat-set inserts. The `thrust_ring` under it holds a 6705ZZ bearing whose inner race sits on the yaw
+bracket's hub: the robot's weight, the swinging leg's pull and every side load and bending moment go through the
+bearing, so the yaw servo's spline only turns the leg and never holds the robot up. To take a whole leg off: open
+the pelvis, unplug the six leads at their extensions, undo the 4 screws. The other leg, the torso and the
+electronics are not touched.
 
 ![leg module](images/step_10_hip_yaw.jpg)
 
