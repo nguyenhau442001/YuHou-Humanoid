@@ -84,6 +84,7 @@ class Model:
             todo += [d["child"] for d in self.joints.values() if d["parent"] == ln]
         self.total = sum(self.mass.values())
         self.distal = {ln: self._subtree(ln) for ln in self.order}
+        self._chains = {}
 
     def _subtree(self, link):
         out = [link]
@@ -91,16 +92,29 @@ class Model:
             out += [d["child"] for d in self.joints.values() if d["parent"] == ln]
         return set(out)
 
-    def fk(self, q):
-        """{link: (R, p)} in the base_link frame for joint angles q (dict, rad)."""
+    def fk(self, q, links=None):
+        """{link: (R, p)} in the base_link frame for joint angles q (dict, rad); links: only these and their
+        parents (the same numbers, fewer products)."""
         T = {"base_link": (np.eye(3), np.zeros(3))}
-        for ln in self.order[1:]:
+        for ln in self.order[1:] if links is None else self._chain(links):
             name = self.by_child[ln]
             j = self.joints[name]
             Rp, pp = T[j["parent"]]
             R = Rp if j["axis"] is None else Rp @ _rot(j["axis"], q.get(name, 0.0))
             T[ln] = (R, pp + Rp @ j["xyz"])
         return T
+
+    def _chain(self, links):
+        """Links on the paths from base_link to links, parents first (cached)."""
+        key = tuple(links)
+        if key not in self._chains:
+            need = set()
+            for ln in links:
+                while ln != "base_link":
+                    need.add(ln)
+                    ln = self.joints[self.by_child[ln]]["parent"]
+            self._chains[key] = [ln for ln in self.order[1:] if ln in need]
+        return self._chains[key]
 
     def com_of(self, T):
         return sum(self.mass[ln] * (T[ln][1] + T[ln][0] @ self.com[ln]) for ln in T) / self.total

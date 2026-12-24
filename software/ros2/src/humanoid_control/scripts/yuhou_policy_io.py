@@ -270,18 +270,22 @@ def reference_modes():
 
 
 def reference_rows(mode, steps, dt):
-    """The reference at steps x dt (rounded like reference()): leg commands (steps, 12) and pelvis roll (steps,)."""
+    """The reference at steps x dt (rounded like reference()): leg commands (steps, 12), pelvis roll (steps,) and arm
+    commands (steps, 6; quasi: None)."""
     rows = [_reference(round(float(i * dt), 6), mode) for i in range(steps)]
-    return np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
+    arm = None if rows[0][2] is None else np.array([r[2] for r in rows])
+    return np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), arm
 
 
-def preload_reference(modes, dt, base, roll):
-    """Fill the cache from a table of reference_rows for each mode."""
-    for mode, b, r in zip(modes, base, roll):
+def preload_reference(modes, dt, base, roll, arm=None):
+    """Fill the cache from a table of reference_rows for each mode (arm: the dynamic gait's, else None)."""
+    for k, (mode, b, r) in enumerate(zip(modes, base, roll)):
         for i in range(len(b)):
-            row = b[i].copy()
-            row.flags.writeable = False
-            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]), None)
+            row, a = b[i].copy(), None if arm is None else arm[k, i].copy()
+            for x in (row, a):
+                if x is not None:
+                    x.flags.writeable = False
+            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]), a)
 
 
 def reference(t, command, straight_line=False):
@@ -291,7 +295,7 @@ def reference(t, command, straight_line=False):
 
 def pelvis_roll(q):
     """Pelvis roll (rad) that puts the soles of leg pose q flat: the gait's planned lean toward the loaded foot."""
-    R = gait.MODEL.fk(q)["l_sole"][0]
+    R = gait.MODEL.fk(q, ("l_sole",))["l_sole"][0]
     return -math.atan2(R[2, 1], R[2, 2])
 
 

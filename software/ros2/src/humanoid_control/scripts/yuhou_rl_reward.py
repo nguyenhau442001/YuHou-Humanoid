@@ -12,6 +12,7 @@ from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_MINIMAL as M, R
     REWARD_TASK as T, RUN_VX
 import yuhou_policy_io as io
 
+SOLES = ("l_sole", "r_sole")
 STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
 
 
@@ -144,7 +145,7 @@ class Reward:
         full = float(len(self.trail) == self.trail.maxlen)
         pitch_err, roll_err = self._tilt_error(r_mat)
         soles = [self.data.xpos[s] for s in self.sole_ids]
-        T = gait.MODEL.fk(dict(zip(gait.JOINTS, self.action_map.ref)))   # the reference's planned sole gap
+        T = gait.MODEL.fk(dict(zip(gait.JOINTS, self.action_map.ref)), SOLES)   # the reference's planned sole gap
         planned = abs((gait.Rx(self.action_map.ref_roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
         tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
         gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y

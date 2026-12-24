@@ -70,6 +70,21 @@ def _sample_command(level):
     return np.zeros(3)
 
 
+def dynamic_modes(n=100):
+    """Every reference mode (io._gait_mode) sample_command can select under the dynamic gait: each of its command
+    patterns over its range at every command level, on an n-point grid finer than io.DYN_GRID."""
+    R, k0 = io.CMD_RANGE, COMMAND["scale_start"]
+
+    def span(lo, hi, unit):     # union over the levels k0..1 of [lo, hi] x k x unit
+        return np.linspace(min(lo, lo * k0), max(hi, hi * k0), n) * unit
+    V, W = io.V_REF, io.W_REF
+    cmds = [(x, 0.0, 0.0) for x in span(*R["fwd"], V)] + [(0.0, 0.0, 0.0)]
+    for s in (-1.0, 1.0):
+        cmds += [(x, 0.0, s * w) for x in span(*R["walk_vx"], V) for w in span(0.2, 0.45, W)]
+        cmds += [(0.0, 0.0, s * w) for w in span(0.6, 1.0, W)] + [(0.0, s * y, 0.0) for y in span(*R["side"], V)]
+    return sorted({io._gait_mode(c) for c in cmds})
+
+
 PRIV_DIM = 16
 PRIV_NAMES = ["base_vx", "base_vy", "base_vz", "base_height", "floor_mu", "payload", "push_x", "push_y", "push_z",
               "dr_level", "l_sole_z", "r_sole_z", "bus_v", "load_a", "l_hip_roll_temp", "r_hip_roll_temp"]
@@ -469,31 +484,40 @@ class VectorYuHouEnv:
         self.pool.shutdown(wait=True)
 
 
-def reference_table(steps, dt):
-    """Path of the reference gait tabulated for every command mode over an episode, built (in parallel) the first
-    time: workers preload it instead of each spending ~90 s of CPU on the gait's FK/IK. Keyed on the gait,
-    policy I/O and URDF contents, so a changed gait builds a new table."""
+def reference_table(steps, dt, workers=None):
+    """Path of the reference gait tabulated for every command mode over an episode, built (in parallel, workers
+    processes) the first time: workers preload it instead of each spending minutes of CPU on the gait's FK/IK
+    (quasi ~90 s; dynamic ~3 min, 1.2 ms a sample). Keyed on the gait, policy I/O and URDF contents (and the
+    dynamic gait's, the command ranges), so a changed gait builds a new table."""
     import hashlib
     from concurrent.futures import ProcessPoolExecutor
+    dyn = io.GAIT == "dynamic"
     h = hashlib.sha1()
-    for f in (Path(gait.__file__), Path(io.__file__), Path(gait.URDF)):
+    for f in (Path(gait.__file__), Path(io.__file__), Path(gait.URDF)) + ((Path(io._DG.__file__), HERE /
+                                                                          "yuhou_rl_config.py") if dyn else ()):
         h.update(f.read_bytes())
     h.update(f"{steps} {dt}".encode())
-    path = REPO / "software" / "ai" / "runs" / "cache" / f"reference_{h.hexdigest()[:12]}.npz"
+    path = REPO / "software" / "ai" / "runs" / "cache" / f"reference_{'dyn_' * dyn}{h.hexdigest()[:12]}.npz"
     if not path.exists():
-        modes = io.reference_modes()
-        with ProcessPoolExecutor() as pool:
+        modes = dynamic_modes() if dyn else io.reference_modes()
+        with ProcessPoolExecutor(workers, initializer=io.set_gait, initargs=(io.GAIT,)) as pool:
             rows = list(pool.map(io.reference_rows, modes, [steps] * len(modes), [dt] * len(modes)))
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(path, modes=np.array([str(m) for m in modes]), base=np.stack([r[0] for r in rows]),
-                 roll=np.stack([r[1] for r in rows]), dt=dt)
+        tmp = path.with_suffix(".tmp.npz")
+        np.savez(tmp, modes=np.array([m[1:] for m in modes]) if dyn else np.array([str(m) for m in modes]),
+                 base=np.stack([r[0] for r in rows]), roll=np.stack([r[1] for r in rows]), dt=dt,
+                 **({"arm": np.stack([r[2] for r in rows])} if dyn else {}))
+        tmp.rename(path)
     return path
 
 
 def _load_reference_table(path):
     t = np.load(path)
-    modes = [m if m.startswith("turn") else float(m) for m in t["modes"]]
-    io.preload_reference(modes, float(t["dt"]), t["base"], t["roll"])
+    if "arm" in t:      # dynamic: (vx, vy, wz) grid points
+        modes = [("dyn",) + tuple(float(x) for x in m) for m in t["modes"]]
+    else:
+        modes = [m if m.startswith("turn") else float(m) for m in t["modes"]]
+    io.preload_reference(modes, float(t["dt"]), t["base"], t["roll"], t["arm"] if "arm" in t else None)
 
 
 def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
@@ -561,8 +585,8 @@ class SubprocVectorYuHouEnv:
         ctx = mp.get_context("spawn")
         num_workers = min(num_workers, num_envs)
         probe = YuHouEnv(**{k: v for k, v in kwargs.items() if k != "model"})
-        table = reference_table(probe.max_episode_steps, probe.control_dt) if probe.use_residual and \
-            io.GAIT == "quasi" else None      # the dynamic gait's commands are continuous: cached as they come
+        table = reference_table(probe.max_episode_steps, probe.control_dt, num_workers) if probe.use_residual \
+            else None
         self.split = np.array_split(np.arange(num_envs), num_workers)
         self.conns, self.procs = [], []
         for w, idx in enumerate(self.split):

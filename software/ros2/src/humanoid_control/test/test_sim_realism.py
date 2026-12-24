@@ -197,3 +197,10 @@ def test_realism2_frame_hold_obs_delay_and_per_joint_torque():
         obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
         assert np.all(np.isfinite(obs)) and not term
     assert np.array_equal(env._imu_pot()[2], env.past[-env.obs_delay][2])
+
+
+def test_fast_index_and_clip_match_numpy():
+    assert sr.as_index([7, 8, 9]) == slice(7, 10) and np.array_equal(sr.as_index([3, 1]), [3, 1])
+    x = np.random.default_rng(0).normal(0, 2, 1000)
+    assert np.array_equal(sr.clip(x, -1.0, 0.5), np.clip(x, -1.0, 0.5))
+    assert np.array_equal(sr.play(x, x[::-1], 0.3), np.clip(x, x[::-1] - 0.15, x[::-1] + 0.15))

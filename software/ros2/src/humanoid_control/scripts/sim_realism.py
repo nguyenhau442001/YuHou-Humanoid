@@ -19,6 +19,7 @@ gain and offset per pad and episode, drift, noise, hysteresis, a 0.2 N activatio
 dead for the episode or dropping out for a sample (reads 0). Accelerometer z noise; ToF gain, noise and dropouts.
 Randomization per episode: link mass and inertia, CoM offset, servo gain, friction, damping, backlash, latency.
 """
+import math
 import re
 from collections import deque
 
@@ -62,14 +63,28 @@ def urdf_velocity(urdf_path, joints):
     return np.array([v[j] for j in joints])
 
 
+def as_index(idx):
+    """idx as a slice when it is a contiguous ascending run (a view, several times faster than fancy indexing in
+    the 1 kHz substep), else as an array."""
+    idx = np.asarray(idx)
+    if len(idx) and np.array_equal(idx, np.arange(idx[0], idx[0] + len(idx))):
+        return slice(int(idx[0]), int(idx[0]) + len(idx))
+    return idx
+
+
+def clip(x, lo, hi):
+    """np.clip without its dispatch overhead (same result for finite numbers)."""
+    return np.minimum(np.maximum(x, lo), hi)
+
+
 def force_limits(stall, w0, v):
     """Torque window (lo, hi) of a servo turning at v: the motoring side shrinks with speed, braking stays."""
-    return -stall * np.clip(1 + v / w0, 0, 1), stall * np.clip(1 - v / w0, 0, 1)
+    return -stall * clip(1 + v / w0, 0, 1), stall * clip(1 - v / w0, 0, 1)
 
 
 def play(prev, cmd, width):
     """Backlash play operator: the output target moves only when the command pushes it past half the play."""
-    return np.clip(prev, cmd - width / 2, cmd + width / 2)
+    return clip(prev, cmd - width / 2, cmd + width / 2)
 
 
 class Realism:
@@ -83,6 +98,7 @@ class Realism:
         self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
         self.qadr = np.array([model.jnt_qposadr[model.joint(j).id] for j in joints])
+        self.ix = tuple(as_index(i) for i in (self.act, self.dof, self.qadr))     # for substep
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         model.dof_frictionloss[self.dof] = FRICTION * self.stall
         fields = ("body_mass", "body_inertia", "body_ipos", "dof_frictionloss", "dof_damping")
@@ -150,14 +166,15 @@ class Realism:
                 self.reg = cmd
             else:
                 self.target = play(self.target, cmd, self.backlash)
-        k = np.floor((data.time - self.phase) / self.frame) if self.frame else None
+        k = math.floor((data.time - self.phase) / self.frame) if self.frame else None
         if k != self.frame_k:
             self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
-        q = data.qpos[self.qadr]
+        act, dof, qadr = self.ix
+        q = data.qpos[qadr]
         err = self.target - q
-        data.ctrl[self.act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)
-        lo, hi = force_limits(self.stall, self.w0, data.qvel[self.dof])
-        model.actuator_forcerange[self.act, 0], model.actuator_forcerange[self.act, 1] = lo, hi
+        data.ctrl[act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)
+        lo, hi = force_limits(self.stall, self.w0, data.qvel[dof])
+        model.actuator_forcerange[act, 0], model.actuator_forcerange[act, 1] = lo, hi
 
     def sense(self, gravity, gyro, q, dt):
         """Measured gravity vector, gyro and pot angles and velocities from the true ones."""

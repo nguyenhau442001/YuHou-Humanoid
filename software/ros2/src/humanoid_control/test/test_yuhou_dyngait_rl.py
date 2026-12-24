@@ -107,3 +107,28 @@ def test_mirror_is_the_gait_half_a_cycle_later(dynamic, cmd):
     x[0, names.index("cmd_vel_yaw_rate")] = io.W_REF                 # turning in place: still half a cycle later
     x[0, names.index("gait_phase_sin")] = 0.5
     assert not m.turning(x).any() and m.obs(x)[0, names.index("gait_phase_sin")] == -0.5
+
+
+def test_table_covers_every_sampled_command_and_preloads_the_same_rows(dynamic):
+    """reference_table's dynamic modes hold every mode sample_command picks at any command level, and a preloaded
+    row is the reference computed directly, legs, pelvis roll and arms."""
+    E = pytest.importorskip("yuhou_rl_env")
+    modes = set(E.dynamic_modes())
+    np.random.seed(1)
+    assert all(io._gait_mode(E.sample_command(lv)) in modes for lv in np.linspace(0, 1, 6) for _ in range(500))
+    mode, steps = ("dyn", 0.12, 0.0, -0.2), 30
+    base, roll, arm = io.reference_rows(mode, steps, io.CONTROL_DT)
+    direct = [io._reference(round(k * io.CONTROL_DT, 6), mode) for k in range(steps)]
+    io._REF.clear()
+    io.preload_reference([mode], io.CONTROL_DT, base[None], roll[None], arm[None])
+    for k, (b, r, a) in enumerate(direct):
+        hit = io._REF[(round(k * io.CONTROL_DT, 6), mode)]
+        assert np.array_equal(hit[0], b) and hit[1] == r and np.array_equal(hit[2], a)
+
+
+def test_fk_of_a_chain_is_the_full_fk():
+    q = {j: 0.1 * (i % 5 - 2) for i, j in enumerate(gait.JOINTS)}
+    full, part = gait.MODEL.fk(q), gait.MODEL.fk(q, ("l_sole", "r_sole"))
+    assert "head_pitch_link" not in part and len(part) < len(full)
+    for ln, (R, p) in part.items():
+        assert np.array_equal(R, full[ln][0]) and np.array_equal(p, full[ln][1])
