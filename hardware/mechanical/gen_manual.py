@@ -22,6 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+import audit as A  # noqa: E402
 import body as B  # noqa: E402
 import electronics as el  # noqa: E402
 import hardware as hw  # noqa: E402
@@ -612,17 +613,32 @@ def write(body, leg, steps, holes_by, tot, cb, cl, shell_screws, S, floor, top):
     a("")
     a("### 4.4 Printed Parts")
     a("")
+    vi_col = {"white": "trắng", "navy": "navy", "orange": "cam"}
+    fil = Counter()
     a("| Mã | File | Tên | SL | Vật liệu | Khối lượng đặc (g) | Hướng in | Bản vẽ |")
     a("| --- | --- | --- | ---: | --- | ---: | --- | --- |")
     for part, (code, vi, _, note) in BODY_PARTS.items():
         n = 2 if part in SIDED else 1
         g = body.parts[part].Volume() / 1000 * PLA
         f = f"`L_{part}` + `R_{part}`" if part in SIDED else f"`L_{part}`"
-        a(f"| {code} | {f} | {vi} | {n} | PLA | {g:.1f} | {note} | [bản vẽ](v4/drawings/{part}.png) |")
+        fil[A.print_colour(part)] += n * g
+        a(f"| {code} | {f} | {vi} | {n} | PLA {vi_col[A.print_colour(part)]} | {g:.1f} | {note} | "
+          f"[bản vẽ](v4/drawings/{part}.png) |")
     for part, (code, vi) in LEG_PARTS.items():
         g = leg.parts[part].Volume() / 1000 * (TPU if part == "sole" else PLA)
-        a(f"| {code} | `L_{part}` + `R_{part}` | {vi} | 2 | {'TPU 95A' if part == 'sole' else 'PLA'} | {g:.1f} | "
-          f"xem leg_v3.md | [bản vẽ](drawings/{part}.png) |")
+        mat = "TPU 95A đen" if part == "sole" else f"PLA {vi_col[A.print_colour(part)]}"
+        fil[A.print_colour(part)] += 2 * g
+        a(f"| {code} | `L_{part}` + `R_{part}` | {vi} | 2 | {mat} | {g:.1f} | xem leg_v3.md | "
+          f"[bản vẽ](drawings/{part}.png) |")
+    caps = [c for k, c in leg.caps().items() if k.startswith("cap_")] * 2 + \
+        [c for j in body.joints.values() for c in j.caps() for _ in range(2 if j.driven in SIDED else 1)]
+    fil["orange"] += sum(c.Volume() for c in caps) / 1000 * PLA
+    a(f"| CAP | (in theo Ø trong bản vẽ khớp) | Nắp che trục horn và idler | {len(caps)} | PLA cam | "
+      f"{sum(c.Volume() for c in caps) / 1000 * PLA:.1f} (tổng) | phẳng, 100 % | — |")
+    a("")
+    pla = ", ".join(f"PLA {vi_col[k]} {fil[k]:.0f} g" for k in ("white", "navy", "orange"))
+    a(f"Nhựa (khối lượng đặc, cả robot): {pla}, TPU 95A đen {fil['black']:.0f} g. Màu: khối mang servo (L3, L6, "
+      "A2, N2) navy, nắp khớp cam, còn lại trắng.")
     a("")
     a("Cài đặt in đề xuất: lớp 0.2, 4 viền cho chi tiết khớp (A2–A4, N2–N3, L1–L9), 2 viền + 15 % gyroid cho 3 "
       "tầng và đế mạch, 40 % infill cho chi tiết khớp. Khối lượng in thực tế ≈ 60–70 % cột \"đặc\".")

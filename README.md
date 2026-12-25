@@ -22,7 +22,7 @@ YuHou at a glance (generated from the CAD by `docs/engineering/gen_docs.py`):
 <!-- gen:readme_spec -->
 | Height | Mass | DoF | Compute | Sensors | BOM |
 | --- | --- | --- | --- | --- | --- |
-| 570 mm | 1875 g | 20 (legs 2×6, arms 2×3, neck 2) | Radxa Zero 3W (Cortex-A55 + NPU) · STM32F411 (Cortex-M4) | IMU, camera, ToF, 2 mics, 4 foot FSRs | ≈ 11.20M VND |
+| 570 mm | 1871 g | 20 (legs 2×6, arms 2×3, neck 2) | Radxa Zero 3W (Cortex-A55 + NPU) · STM32F411 (Cortex-M4) | IMU, camera, ToF, 2 mics, 4 foot FSRs | ≈ 11.20M VND |
 <!-- /gen:readme_spec -->
 
 ## Quick start

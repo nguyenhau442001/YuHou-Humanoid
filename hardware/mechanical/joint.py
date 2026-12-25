@@ -6,7 +6,7 @@
                   plug, so a servo goes in and out with the plug on.
     driven link   two plates on the joint axis: the horn plate on the shaft side (the servo's round horn sits in a
                   recess, 2 self-tapping screws), and the idler plate on the other side with an MR63ZZ bearing on
-                  an M3 button-head screw that threads into the holder. Both plates take a press-fit navy cap.
+                  an M3 button-head screw that threads into the holder. Both plates take a press-fit orange cap.
 
 Local frame of a joint: origin on the joint axis in the plane of the servo case top, a = shaft direction,
 b = from the shaft toward the far end of the case, w = a × b. Every stack position below is along a, in mm.
@@ -51,7 +51,7 @@ class Pocket:
         self.HALF = (self.HP[1] - self.IP[0]) / 2
         self.HORN_R = max(12.0, horn.disc_d / 2 + 2.0)            # horn plate disc: ≥ 1.8 mm rim round the recess
         self.WINDOW = (max(s.cable_w, hw.PLUG[0]) + 0.6, s.cable_z[1] - s.cable_z[0] + 1.0)
-        self.CAP_R = 5.0                                          # navy cap over the horn centre screw
+        self.CAP_R = 5.0                                          # orange cap over the horn centre screw
         self.IDLER_R = 7.5
 
 
@@ -66,6 +66,9 @@ LEG_GAP = 4.6                                       # leg joints: ≥ 3.9 horn t
 WASHER = 0.5
 BUTTON_H = 1.65                                     # ISO 7380 M3 head
 CAP_T = 1.0
+# pocket box edges (form refinement 2026-12-24): R = WALL keeps the wall at a corner WALL; an edge on the print bed
+# gets a 45° chamfer instead (a fillet there overhangs), one flush on a fused flange, web or slab stays sharp
+POCKET_R, POCKET_CH = hw.WALL, 1.17   # 1.17 keeps the full 2.0 mm wall across the bed corner (2.0 left 1.41)
 
 # the 9 g pocket (MG92B): module-level names kept for the parts built around it
 S = hw.MG92B
@@ -137,6 +140,26 @@ def box(b, w, a):
 
 def cyl(r, a0, a1, b=0.0, w=0.0):
     return cq.Solid.makeCylinder(r, a1 - a0, cq.Vector(b, w, a0), cq.Vector(0, 0, 1))
+
+
+def _edge_cut(rng, k, faces, kind, r):
+    """Material off one edge of the box over rng (local (lo, hi) per axis): the edge runs along axis k where the two
+    faces (axis, side) meet; kind 'r' rounds it r, 'ch' cuts a POCKET_CH 45° chamfer."""
+    (i, si), (j, sj) = faces
+    o = np.zeros(3)
+    o[i], o[j] = 2 * si - 1, 2 * sj - 1                     # outward
+    e = np.zeros(3)                                          # the edge's start, 1 mm before the box
+    e[i], e[j], e[k] = rng[i][si], rng[j][sj], rng[k][0] - 1.0
+    ax = cq.Vector(*np.eye(3)[k])
+    L = rng[k][1] - rng[k][0] + 2.0
+    if kind == "ch":
+        c = POCKET_CH
+        pts = [e - c * o * np.eye(3)[i], e - c * o * np.eye(3)[j], e + o]
+        return cq.Solid.extrudeLinear(cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*p) for p in pts], True)),
+                                      ax * L)
+    lo, hi = np.minimum(e - r * o, e + o), np.maximum(e - r * o, e + o)
+    lo[k], hi[k] = rng[k][0] - 1.0, rng[k][1] + 1.0
+    return box(*zip(lo, hi)).cut(cq.Solid.makeCylinder(r, L, cq.Vector(*(e - r * o)), ax))
 
 
 @dataclass
@@ -242,11 +265,25 @@ class Joint:
         return self.place(h)
 
     # ---------------------------------------------------------- holder: the pocket
-    def holder_add(self):
+    def holder_add(self, bed=(), seat=(), r=POCKET_R):
+        """Pocket box, its 4 edges along the shaft and the 4 round the idler wall face rounded r; an edge on a face
+        whose world normal is in `bed` gets a POCKET_CH chamfer, one on a face in `seat` stays sharp. Ear bosses
+        after."""
         P = self.P
         top = P.TAB_A[0]
-        s = box((P.CB0 - C - hw.WALL, P.CB + C + hw.WALL), (-P.S.width / 2 - C - hw.WALL, P.S.width / 2 + C + hw.WALL),
-                (P.IW[0], top))
+        rng = ((P.CB0 - C - hw.WALL, P.CB + C + hw.WALL), (-P.S.width / 2 - C - hw.WALL, P.S.width / 2 + C + hw.WALL),
+               (P.IW[0], top))
+        s = box(*rng)
+        if r:
+            def kind(faces):           # faces: (local axis, side 0 lo / 1 hi) on both sides of the edge
+                n = [self.wdir(np.eye(3)[ax] * (2 * sd - 1)) for ax, sd in faces]
+                hit = lambda dirs: any(np.allclose(v, d) for v in n for d in dirs)     # noqa: E731
+                return None if hit(seat) else "ch" if hit(bed) else "r"
+            edges = [(2, ((0, i), (1, j))) for i in (0, 1) for j in (0, 1)] + \
+                [(k, ((1 - k, i), (2, 0))) for k in (0, 1) for i in (0, 1)]     # along a; round the idler face
+            for k, faces in edges:
+                if kind(faces):
+                    s = s.cut(_edge_cut(rng, k, faces, kind(faces), r))
         for hb, ww in P.EAR_HOLES:
             s = s.fuse(cyl(P.EAR_BOSS_R, P.IW[0], top, hb, ww))
         return self.place(s)
@@ -300,7 +337,7 @@ class Joint:
         s = cyl(h.disc_d / 2 + 0.2, P.HP[0] - 1, P.HORN_TOP)                      # horn disc recess (from inside)
         s = s.fuse(cyl(h.hub_d / 2 + 0.4, P.HP[0] - 1, P.HORN_TOP))
         s = s.fuse(cyl(hw.HOLES["access"].d / 2, P.HP[0] - 1, P.HP[1] + 1))       # horn screw access
-        s = s.fuse(cyl(P.CAP_R + 0.05, P.HP[1] - CAP_T, P.HP[1] + 1))               # navy cap recess
+        s = s.fuse(cyl(P.CAP_R + 0.05, P.HP[1] - CAP_T, P.HP[1] + 1))               # orange cap recess
         self._hole(part, "access", "access", "horn centre screw (comes with the servo)", (0, 0, P.HP[1]), (0, 0, -1),
                    hw.HOLES["access"].d, 0)
         # the horn is screwed to the plate from the servo side (screw heads between horn and case top), blind holes

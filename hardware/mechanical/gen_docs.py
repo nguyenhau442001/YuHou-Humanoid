@@ -20,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+import audit as A  # noqa: E402
 import hardware as hw  # noqa: E402
 import joint as J  # noqa: E402
 import leg as L  # noqa: E402
@@ -187,7 +188,7 @@ def markdown(leg, holes_by_part):
         mat, ori = PRINT[n]
         g = vol[n] * dens[mat]
         tot += g
-        a(f"| `{n}` | {mat} | {vol[n]:.1f} | {g:.1f} | {ori} | [drawing](drawings/{n}.png) |")
+        a(f"| `{n}` | {mat} {A.print_colour(n)} | {vol[n]:.1f} | {g:.1f} | {ori} | [drawing](drawings/{n}.png) |")
     a(f"| **Total** | | {sum(vol.values()):.1f} | **{tot:.1f}** | upper bound: printed at 4 walls, 40 % infill"
       " they come out about 30 % lighter | |")
     a("")
@@ -347,7 +348,7 @@ centre of every servo.
     `hip_mount` with 2 × M2×6 from below. A drop of CA on the yaw bracket's hub, then push the bracket up: the hub
     into the bearing's inner race and the top plate onto the hip-yaw servo's spline at once (leg pointing straight
     ahead), horn centre screw from below. The bracket must turn freely, 0.5 mm under the ring.
-12. **Caps.** Press the navy caps into the horn and idler recesses.
+12. **Caps.** Press the orange caps into the horn and idler recesses.
 13. **Cables.** See the cable route below; tie each lead in the slots, leave the slack loops.
 14. **Onto the pelvis.** Set the module under the pelvis floor and drive 4 × M2×6 from inside the pelvis (an M2×8
     bottoms out in the 4 mm insert hole before it clamps).
@@ -368,7 +369,7 @@ Only the servo's own joint is opened; nothing else in the leg is touched.
 | Hip yaw | the leg from `yaw_bracket`, then `yaw_bracket` (horn screw from below), then `thrust_ring` \
 (2 screws) | ears from below in `hip_mount`, slide out downward |
 
-Lifting a link off a joint: pull both navy caps (thumbnail in the notch), undo the horn centre screw through the
+Lifting a link off a joint: pull both orange caps (thumbnail in the notch), undo the horn centre screw through the
 access hole (Phillips #0), undo the M3 button head on the idler side (2.0 mm key), pull the link off the spline.
 Unplug the servo at its extension lead, undo the two M2 ear screws (1.5 mm key), slide the servo out along its
 shaft. Fit the new servo centred, then reverse. About 5 minutes and 6 screws per joint.

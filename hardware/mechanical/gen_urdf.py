@@ -44,9 +44,9 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "software" / "ros2" / "src" / "humanoid_description" / "urdf" / "yuhou_cad.urdf"
 MASS_OUT = REPO / "docs" / "engineering" / "cad_mass.json"          # mass budget of the same weighing (docs input)
 MESHES = OUT.parent.parent / "meshes"                                 # visual meshes, one STL per link and colour
-# visual colours: the Design C skin (skin.py) and, for a link without skin, its CAD parts; collisions stay the link
-# bounding boxes
-COLOURS = {**SK.COLOURS, "frame": (0.17, 0.29, 0.52, 1), "servo": (0.10, 0.10, 0.11, 1),
+# visual colours: the Design C skin (skin.py) and, for a link without skin, its CAD parts in their filament colours
+# (audit.print_colour); collisions stay the link bounding boxes
+COLOURS = {**SK.COLOURS, "servo": (0.10, 0.10, 0.11, 1),
            "board": (0.13, 0.42, 0.24, 1), "battery": (0.95, 0.50, 0.15, 1), "sole": (0.22, 0.22, 0.22, 1)}
 MESH_TOL = (0.5, 0.6)                                                  # linear (mm), angular (rad) tessellation
 SOLE_LINKS = {"l_ankle_roll_link": 1, "r_ankle_roll_link": -1}         # collide as the chamfered sole
@@ -220,7 +220,7 @@ def colour_of(name):
         return "servo"
     if base.startswith("board_"):
         return "board"
-    return {"battery": "battery", "sole": "sole"}.get(base, "frame")
+    return {"battery": "battery", "sole": "sole"}.get(base) or A.print_colour(name)   # printed: filament colour
 
 
 def visual_parts(m):

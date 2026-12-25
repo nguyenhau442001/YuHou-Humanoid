@@ -40,6 +40,7 @@ Z2 = Z1T + SO_B
 Z2T = Z2 + TD
 DX = (-40.0, 40.0)     # deck outline, all three decks (89 -> 80 deep: slimmer belly, UBEC and buck stand upright)
 DY = (-54.0, 54.0)
+DECK_R = 5.0           # deck plan corners (form refinement 2026-12-24): 2.0 / 2.35 of wall round the standoffs
 SO_XY = [(-36.0, 49.0), (-36.0, -49.0), (36.0, 49.0), (36.0, -49.0)]     # outside the PCA sleds (|x| <= 32)
 PELVIS_SHELL_INSERTS = [(26.0, 48.0), (26.0, -48.0), (-30.0, 48.0), (-30.0, -48.0), (-37.5, 12.0), (-37.5, -12.0)]
 DECK2_SHELL_INSERTS = [(26.0, 51.0), (26.0, -51.0), (-32.0, 51.0), (-32.0, -51.0), (-37.5, 25.0), (-37.5, -25.0)]
@@ -164,7 +165,7 @@ class Body:
         p = "pelvis_plate"
         b = el.BOARDS["BATT"]
         bx0, bx1 = self.BATT_C[0] - b.size[0] / 2 - 1.0, self.BATT_C[0] + b.size[0] / 2 + 1.0
-        s = bx(DX, DY, (Z0, Z0T))
+        s = LEG.rbx(DX, DY, (Z0, Z0T), DECK_R, "Z")
         walls = [bx((bx0 - 2.0, bx0), (-12.0, 12.0), (Z0T, Z0T + 8.0)),
                  bx((bx1, bx1 + 2.0), (-12.0, 12.0), (Z0T, Z0T + 8.0))]
         for sy in (1, -1):
@@ -225,7 +226,7 @@ class Body:
 
     def _deck(self, p, z):
         zt = z + TD
-        s = bx(DX, DY, (z, zt))
+        s = LEG.rbx(DX, DY, (z, zt), DECK_R, "Z")
         for i, (x, y) in enumerate(SO_XY):
             s = s.cut(cyl(1.65, (x, y, z - 1), (x, y, zt + 1)))
             what = "SO35 male thread down into SO40" if p == "deck_1" else "M3x6 from the top into SO35"
@@ -372,7 +373,7 @@ class Body:
     def _shoulder_mount(self):
         j = self.joints["shoulder_pitch"]
         f = bx((-28.0, 19.0), (34.0, 54.0), (Z2T, Z2T + FLANGE_T))
-        s = fuse(j.holder_add(), f)
+        s = fuse(j.holder_add(seat=[NZ]), f)
         for k, (x, y) in enumerate(self.SH_FLANGE_HOLES):
             s = s.cut(cyl(1.15, (x, y, Z2T - 1), (x, y, Z2T + FLANGE_T + 1)))
             self._hole("shoulder_mount", f"flange{k + 1}", "clr_m2", "M2x6 into deck_2 (head on the flange)",
@@ -382,15 +383,16 @@ class Body:
     def _shoulder_link(self):
         jp, jr = self.joints["shoulder_pitch"], self.joints["shoulder_roll"]
         y0 = SH_CT_Y + J.HP[0]
-        web = bx((-12.0, 2.7), (y0, ROLL_Y - 8.3), (ROLL_Z + 2.0, SH_Z - 4.0))
-        return fuse(jp.horn_disc(), jr.holder_add(), web)
+        web = LEG.rbx((-12.0, 2.7), (y0, ROLL_Y - 8.3), (ROLL_Z + 2.0, SH_Z - 4.0), LEG.ARM_R, "Y")
+        return fuse(jp.horn_disc(), jr.holder_add(seat=[NY]), web)
 
     def _upper_arm(self):
         jr, je = self.joints["shoulder_roll"], self.joints["elbow"]
         hp = sorted(p[0] for p in jr.a_range(J.HP))
-        bar = bx((hp[0], hp[1]), (ROLL_Y - 3.5, ROLL_Y + 10.0), (ELB_Z - 18.0, ROLL_Z))
-        web = bx((8.3 - 0.01, hp[0] + 0.01), (ROLL_Y - 3.5, ROLL_Y + 10.0), (ELB_Z - 18.0, ELB_Z + 7.0))
-        return fuse(jr.horn_disc(), je.holder_add(), bar, web)
+        y, r = (ROLL_Y - 3.5, ROLL_Y + 10.0), LEG.ARM_R
+        bar = LEG.rbx((hp[0], hp[1]), y, (ELB_Z - 18.0, ROLL_Z), r, "X")
+        web = LEG.rbx((8.3 - 0.01, hp[0] + 0.01), y, (ELB_Z - 18.0, ELB_Z + 7.0), r, "X")
+        return fuse(jr.horn_disc(), je.holder_add(seat=[X]), bar, web)
 
     def _forearm(self):
         # U bracket: horn plate inside, idler plate outside, bridged ELB_BRIDGE_R below the axis; the bridge face
@@ -403,7 +405,7 @@ class Body:
         zb = ELB_Z - ELB_BRIDGE_R
         sides = [bx((-6.0, 6.0), yy, (zb - 6.0, ELB_Z)) for yy in (y, yi)]
         bridge = bx((-6.0, 6.0), (y[0], yi[1]), (zb - 6.0, zb))
-        bar = bx((-6.0, 6.0), (yc - 6.75, yc + 6.75), (hz - 42.0, zb))
+        bar = LEG.rbx((-6.0, 6.0), (yc - 6.75, yc + 6.75), (hz - 42.0, zb), 3.0, "Z")      # R3 like the mitten
         mitten = cq.Workplane().box(18.0, 10.0, 30.0).edges().fillet(3.0).val() \
             .moved(cq.Location(cq.Vector(0.0, yc, hz - 55.0)))
         thumb = cyl(3.5, (9.0, yc, hz - 50.0), (12.0, yc, hz - 50.0))
@@ -417,7 +419,7 @@ class Body:
     def _neck_mount(self):
         j = self.joints["neck_yaw"]
         f = bx((-30.0, 6.0), (-16.0, 16.0), (Z2T, Z2T + FLANGE_T))
-        s = fuse(j.holder_add(), f)
+        s = fuse(j.holder_add(seat=[NZ]), f)
         for k, (x, y) in enumerate(self.NECK_FLANGE_HOLES):
             s = s.cut(cyl(1.15, (x, y, Z2T - 1), (x, y, Z2T + FLANGE_T + 1)))
             self._hole("neck_mount", f"flange{k + 1}", "clr_m2", "M2x6 into deck_2 (head on the flange)",
@@ -426,7 +428,7 @@ class Body:
 
     def _neck_link(self):
         jy, jp = self.joints["neck_yaw"], self.joints["head_pitch"]
-        return fuse(jy.horn_disc(), jp.holder_add())
+        return fuse(jy.horn_disc(), jp.holder_add(seat=[NZ]))
 
     HEAD_X = (-27.0, 27.0)
     HEAD_Y = (-24.0, 24.0)

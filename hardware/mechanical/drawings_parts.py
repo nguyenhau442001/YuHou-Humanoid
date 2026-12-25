@@ -826,7 +826,7 @@ def _bought(key):
     if base.startswith("horn_"):
         return "HORN", "Horn tròn (kèm servo)", "mua, kèm servo"
     if base.startswith("cap_"):
-        return "CAP", "Nắp che trục (navy)", "in PLA"
+        return "CAP", "Nắp che trục (cam)", "in PLA cam"
     if base.startswith("spacer_"):
         return "TUBE4", "Ống đồng Ø4 × 0.45", "mua, cắt"
     if base.startswith("bearing_"):
@@ -887,7 +887,7 @@ def spec_l0():
              "4. Phía idler mỗi khớp: MR63ZZ vào ổ, ống đồng + W3 + M3×10 đầu dù vào tán M3 (gối tự do).",
              "5. Đế TPU: FSR 402 vào hốc mũi và gót, đuôi ra mép +Y; 4 × M2×4 từ dưới.",
              "6. NTC: hạt vào lỗ thành trên ổ hip roll, dán Kapton lên vỏ servo.",
-             "7. Nắp navy ép vào hốc ngoài mỗi khớp; dây servo + FSR bó dọc chân lên tấm hông.",
+             "7. Nắp cam ép vào hốc ngoài mỗi khớp; dây servo + FSR bó dọc chân lên tấm hông.",
              "Tháo một servo: nắp, ốc idler, vít tâm horn, kéo link dọc trục (không banh khung)."]
     return dict(code="L0", ser="L", title="L0 Chân trái (bản vẽ lắp)", items=items, solids=solids, explode="z",
                 fast=fast, steps=steps, checks=[("số servo trên chân = 6", n_servo == 6, f"{n_servo} servo")],

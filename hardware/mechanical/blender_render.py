@@ -5,7 +5,7 @@ import sys
 import bpy  # noqa: I001
 from mathutils import Vector
 
-COL = {"white": "#F3F5F8", "navy": "#2A3D5E", "servo": "#3D7BE0", "horn": "#E9EDF2", "cap": "#22324E",
+COL = {"white": "#F3F5F8", "navy": "#2A3D5E", "servo": "#3D7BE0", "horn": "#E9EDF2", "orange": "#F2784D",
        "sole": "#1E3557", "new": "#F2711C"}
 
 

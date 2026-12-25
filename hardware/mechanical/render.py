@@ -12,20 +12,19 @@ from pathlib import Path
 
 import cadquery as cq
 
+import audit as A
 import leg as L
 import pose as P
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "renders"
 
-LOOK = {"yaw_bracket": "white", "hip_block": "navy", "thigh": "white", "shin": "white", "ankle_block": "navy",
-        "foot": "white", "sole": "sole", "hip_mount": "navy", "thrust_ring": "white"}
-
 
 def look(name):
-    if name in LOOK:
-        return LOOK[name]
-    return {"servo": "servo", "horn": "horn", "cap": "cap", "spacer": "horn", "bearing": "horn"}[name.split("_", 1)[0]]
+    kind = name.split("_", 1)[0]
+    if name == "sole" or kind in ("servo", "horn", "spacer", "bearing"):
+        return {"spacer": "horn", "bearing": "horn"}.get(kind, kind)
+    return A.print_colour(name)                   # printed parts and caps: white, navy or orange filament
 
 
 POSES = {

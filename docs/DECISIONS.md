@@ -697,3 +697,14 @@ Template:
   hit; a convex-mesh foot (3-point floor contact); chamfer boxes (toe/heel-only share 15 %).
 - **Open:** `software/ai/sim/foot_benchmark_yuhou.py` lengthens the first foot box, now only the outer one.
 - **Files:** `leg.py`, `check.py`, `gen_urdf.py`, URDF/MJCF, docs, foot and sole drawings.
+
+## 2026-12-25 — Styling refine P1–P6: rounded boxes, decks and pockets, navy print colour
+- **Chose:** refine the existing parts only (owner: "tinh chỉnh, không đẻ ra cái mới"): leg boxes rounded (`ARM_R` 4 mm),
+  deck corners `DECK_R` 5 mm, arm parts rounded, servo pocket rims rounded `POCKET_R` = wall with the bed edges
+  chamfered `POCKET_CH` 1.17 mm, print colour navy in renders and manual. Robot 1875 → 1871 g.
+- **Why:** softer, consistent silhouette without new parts; 1.17 mm keeps the full 2.0 mm wall across the bed corner
+  (the 2 mm chamfer of the brief left 1.41 mm).
+- **Dropped:** Light Armour shells (rejected by the owner, 2026-12-24); P7 left for later.
+- **Checks:** `check.py` all OK (39/39 screws reachable, legs clear), pytest 127 passed.
+- **Files:** `joint.py`, `leg.py`, `body.py`, `audit.py`, `gen_urdf.py`, `gen_manual.py`, `gen_docs.py`, `render.py`,
+  `blender_render.py`, `drawings_parts.py`, URDF/MJCF, docs, drawings, manual steps.

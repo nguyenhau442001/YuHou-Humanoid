@@ -88,6 +88,7 @@ RING_GAP, LIP_T = 0.5, 0.8   # ring above the bracket's top face; seat lip under
 # idler gap wide enough to take the driven link off the spline; the servo side moves out, the idler stays
 WIDE = dict(gap=J.LEG_GAP, keep_idler=True, servo=LEG_SERVO)
 ARM = 4.0                # side-plate arm thickness
+ARM_R = 4.0              # side-view corners of the thigh plates and yaw bracket arms (form refinement 2026-12-24)
 # closed shin (default): the side outline below, printed as 4 mm webs on the outer faces.
 # hybrid shin (frame B, only if the printed one fails test T4): two cut metal side plates on the outer faces, a
 # printed PETG core (the four joint discs,
@@ -113,6 +114,12 @@ AR = A - ANKLE_ROLL_DOWN
 def bx(x, y, z):
     sz = [hi - lo for lo, hi in (x, y, z)]
     return cq.Solid.makeBox(*sz, cq.Vector(x[0], y[0], z[0]))
+
+
+def rbx(x, y, z, r, edges):
+    """bx with its four edges parallel to `edges` ('X', 'Y' or 'Z') rounded r, at most 0.49 of the smaller side."""
+    side = min(hi - lo for (lo, hi), ax in zip((x, y, z), "XYZ") if ax != edges)
+    return cq.Workplane().add(bx(x, y, z)).edges(f"|{edges}").fillet(min(r, 0.49 * side)).val()
 
 
 def sole_outline(z):
@@ -190,7 +197,7 @@ def pelvis_floor():
     if not _PELVIS_FLOOR:
         leg = Leg.__new__(Leg)
         leg.joints = _leg_joints()
-        yaw_bottom = Leg._swept_top(leg._hip_block_body(), (0, 0, HIP_ROLL_UP), X, HIP_ROLL_MAX) + hw.GAP_MOVING
+        yaw_bottom = Leg._swept_top(leg._hip_block_body(0.0), (0, 0, HIP_ROLL_UP), X, HIP_ROLL_MAX) + hw.GAP_MOVING
         case_top = yaw_bottom + J.HP[1]          # yaw pocket case top: the yaw horn plate sits on the yaw plate
         _PELVIS_FLOOR.append(round(case_top - J.IW[0], 3))
     return _PELVIS_FLOOR[0]
@@ -202,13 +209,15 @@ class Leg:
         self.joints = _leg_joints()
         self.parts = {}
         self.extra_holes = []
+        # joint layout from the blocks with sharp pocket edges: the rounding never moves an axis
+        self.yaw_bottom = self._swept_top(self._hip_block_body(0.0), (0, 0, HIP_ROLL_UP), X, HIP_ROLL_MAX) + \
+            hw.GAP_MOVING
         hb = self._hip_block_body()
-        self.yaw_bottom = self._swept_top(hb, (0, 0, HIP_ROLL_UP), X, HIP_ROLL_MAX) + hw.GAP_MOVING
         # yaw: the bracket's top plate is the yaw horn plate, its outer (cap) face looking down at the hip block
         oz = self.yaw_bottom + J.HP[1] - J.CENTER
         self.joints["hip_yaw"] = J.Joint("hip_yaw", "hip_mount", "yaw_bracket", (0, 0, oz), NZ, NX, idler=False)
+        self.sole_top = self._swept_bottom(self._ankle_block_body(0.0), (0, 0, AR), X, ANKLE_ROLL_MAX) - hw.GAP_MOVING
         ab = self._ankle_block_body()
-        self.sole_top = self._swept_bottom(ab, (0, 0, AR), X, ANKLE_ROLL_MAX) - hw.GAP_MOVING
         self.floor = self.sole_top - SOLE_PLATE - TPU_SOLE
         # NTC bead on the hip-roll servo case (obs[57..58]): hole through the upper pocket wall
         hb = hb.cut(self.joints["hip_roll"].ntc_cut("hip_block", side=-1))
@@ -253,21 +262,24 @@ class Leg:
         return sorted(out, key=lambda h: (h.part, h.id))
 
     # ------------------------------------------------------------ hip block: hip roll pocket over hip pitch pocket
-    def _hip_block_body(self):
+    def _hip_block_body(self, r=J.POCKET_R):
         jr, jp = self.joints["hip_roll"], self.joints["hip_pitch"]
         iw_y = min(p[1] for p in jp.a_range(LP.IW))    # web follows the hip pitch pocket
         web = bx((-PW, round(PW * 0.53, 1)), (iw_y, iw_y + WEB_Y), (PB0 - 0.1, HIP_ROLL_UP - PW + 0.1))
-        return fuse(jr.holder_add(), jp.holder_add(), web)
+        # pocket edges: the web side of each pocket stays sharp; the roll pocket's top (+z) face is the print bed
+        # of test print T1, chamfered
+        return fuse(jr.holder_add(bed=[Z], seat=[NZ], r=r), jp.holder_add(seat=[Z], r=r), web)
 
     # ------------------------------------------------------------ ankle block: ankle pitch over ankle roll pocket
-    def _ankle_block_body(self):
+    def _ankle_block_body(self, r=J.POCKET_R):
         jp, jr = self.joints["ankle_pitch"], self.joints["ankle_roll"]
         iw_y = min(p[1] for p in jp.a_range(LP.IW))    # web follows the ankle pitch pocket
         web = bx((-PW, round(PW * 0.53, 1)), (iw_y, iw_y + WEB_Y), (AR + PW - 0.1, A - PB0 + 0.1))
         # roll pocket top wall + ROLL_SLAB, up to the shin's horn plate less a moving gap
-        bb, z = jr.holder_add().BoundingBox(), AR + PW + ROLL_SLAB
+        bb, z = jr.holder_add(r=0.0).BoundingBox(), AR + PW + ROLL_SLAB
         slab = bx((bb.xmin, bb.xmax), (-PB0, min(p[1] for p in jp.a_range(LP.HP)) - hw.GAP_MOVING), (z - 1.1, z))
-        return fuse(jp.holder_add(), jr.holder_add(), web, slab)
+        # pocket edges round, but the web side and the roll pocket's top wall (slab, idler wall ends) stay as built
+        return fuse(jp.holder_add(seat=[NZ], r=r), jr.holder_add(seat=[Z, NX], r=r), web, slab)
 
     # ------------------------------------------------------------ yaw bracket: U around the hip block
     def _yaw_bracket_body(self):
@@ -278,8 +290,9 @@ class Leg:
         top_t = J.HP[1] - J.HP[0]
         top = fuse(bx((ip_x[0], hp_x[1]), (-9.0, 9.0), (zb, zb + top_t)),
                    cq.Solid.makeCylinder(RING_R, top_t, cq.Vector(0, 0, zb)))     # thrust face for the ring
-        front = bx((hp_x[1] - ARM, hp_x[1]), (-LP.HORN_R, LP.HORN_R), (HIP_ROLL_UP, zb + top_t))
-        back = bx((ip_x[0], ip_x[0] + ARM), (-LP.IDLER_R, LP.IDLER_R), (HIP_ROLL_UP, zb + top_t))
+        # arms: corners seen from the front ARM_R; only the front arm's top corners stand out past the top plate
+        front = rbx((hp_x[1] - ARM, hp_x[1]), (-LP.HORN_R, LP.HORN_R), (HIP_ROLL_UP, zb + top_t), ARM_R, "X")
+        back = rbx((ip_x[0], ip_x[0] + ARM), (-LP.IDLER_R, LP.IDLER_R), (HIP_ROLL_UP, zb + top_t), ARM_R, "X")
         zt = zb + top_t                                          # hub: inner race on Ø d, land under it
         hub = fuse(cq.Solid.makeCylinder(YB["d"] / 2, self.yaw_case_top() - 0.5 - zt, cq.Vector(0, 0, zt)),
                    cq.Solid.makeCylinder(YB["d1"] / 2, RING_GAP, cq.Vector(0, 0, zt)))
@@ -296,15 +309,16 @@ class Leg:
         spine_x = (-LP.HORN_R - SPINE / 2, -LP.HORN_R + SPINE / 2)
         z_top = -round(np.hypot(PB1, PW) + 3.7, 1)            # spine stays outside the hip block's reach from H
         # the knee servo slides in along -y: nothing on the +y side over the pocket (x -8.3..8.3, z up to K+23)
-        horn_arm = fuse(bx((spine_x[0], 0.0), (hp_y[1] - ARM, hp_y[1]), (-LP.HORN_R, 0.0)),
-                        bx((spine_x[0], spine_x[1]), (hp_y[1] - ARM, hp_y[1]), (K + LP.HORN_R + 2, 0.0)))
-        ir = LP.IDLER_R
-        idler_arm = fuse(bx((-ir - 1.5, ir + 1.5), (ip_y[0], ip_y[0] + ARM), (K + ir + 2.5, 0.0)),
-                         bx((spine_x[0], 0), (ip_y[0], ip_y[0] + ARM), (K + LP.IDLER_R + 2.5, 0.0)))
+        # side plates: corners seen from the side ARM_R (the 3.6 strip R1.76), the inside corners as fused
+        hy, iy, ir, r = (hp_y[1] - ARM, hp_y[1]), (ip_y[0], ip_y[0] + ARM), LP.IDLER_R, ARM_R
+        horn_arm = fuse(rbx((spine_x[0], 0.0), hy, (-LP.HORN_R, 0.0), r, "Y"),
+                        rbx(spine_x, hy, (K + LP.HORN_R + 2, 0.0), r, "Y"))
+        idler_arm = fuse(rbx((-ir - 1.5, ir + 1.5), iy, (K + ir + 2.5, 0.0), r, "Y"),
+                         rbx((spine_x[0], 0), iy, (K + ir + 2.5, 0.0), r, "Y"))
         spine = bx(spine_x, (ip_y[0], hp_y[1]), (K + LP.HORN_R + 2, z_top))
         iw_y = min(p[1] for p in jk.a_range(LP.IW))    # knee pocket wall: the link follows the pocket
-        pocket_link = bx((spine_x[0], -PW + 2.3), (iw_y, iw_y + WEB_Y), (K - PB0, K + PB1))
-        return fuse(jp.horn_disc(), jp.idler_disc(), horn_arm, idler_arm, spine, jk.holder_add(), pocket_link)
+        pocket_link = rbx((spine_x[0], -PW + 2.3), (iw_y, iw_y + WEB_Y), (K - PB0, K + PB1), ARM_R, "X")
+        return fuse(jp.horn_disc(), jp.idler_disc(), horn_arm, idler_arm, spine, jk.holder_add(seat=[NX]), pocket_link)
 
     # ------------------------------------------------------------ shin: knee and ankle plates, front spine (shin bone)
     def _shin_body(self):
@@ -448,7 +462,7 @@ class Leg:
         top = ct - J.IW[0]                              # idler wall of the yaw pocket is the top face
         flange = bx((-24.0, 14.0), (-13.0, 13.0), (top - 3.0, top))
         skirts = [bx((-9.0, 1.0), tuple(sorted(sy * v for v in SKIRT_Y)), (ct - 0.1, top)) for sy in (1, -1)]
-        body = fuse(jy.holder_add(), flange, *skirts)
+        body = fuse(jy.holder_add(seat=[Z]), flange, *skirts)
         spec = hw.HOLES["ins_m2"]
         for i, (px, py) in enumerate([(-20.0, -10.0), (-20.0, 10.0), (10.0, -10.0), (10.0, 10.0)]):
             body = body.cut(cq.Solid.makeCylinder(spec.d / 2, spec.depth, cq.Vector(px, py, top - spec.depth)))

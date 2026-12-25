@@ -427,6 +427,15 @@ RECIPE = {"leg": (1.6, 0.40, PLA), "arm": (1.2, 0.25, PLA), "deck": (1.2, 0.20, 
 ARM_PARTS = ("shoulder_mount", "shoulder_link", "upper_arm", "forearm", "neck_mount", "neck_link", "head_frame",
              "cam_mount")
 SIDED = ("shoulder_mount", "shoulder_link", "upper_arm", "forearm", "sled_pca", "sled_ina")
+# print colours (form refinement P1, 2026-12-24): the servo-carrying joint blocks navy PLA, every horn and idler cap
+# orange PLA, every other printed part white PLA; the TPU soles black
+NAVY = ("hip_block", "ankle_block", "shoulder_link", "neck_link")
+
+
+def print_colour(name):
+    """Filament colour of a printed part or a cap, by its name or its robot.assemble component name."""
+    base = name.split(".")[-1]
+    return "orange" if base.startswith("cap_") else "black" if base == "sole" else "navy" if base in NAVY else "white"
 
 
 def printed_g(s, recipe):

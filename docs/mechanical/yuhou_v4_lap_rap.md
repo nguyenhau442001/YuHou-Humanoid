@@ -8,17 +8,17 @@ Sinh tự động bởi `mechanical/gen_manual.py` từ `leg.py` + `body.py` —
 
 | Đại lượng | Giá trị |
 | --- | --- |
-| Chiều cao (sàn → đỉnh giá camera, chưa vỏ) | 400.7 |
-| Điểm hông H trên sàn | 137.33 |
-| Mặt dưới tấm hông P0 (= đỉnh đế gắn chân) trên H | 73.03 |
-| Mặt trên P0 / tầng 1 / tầng 2 trên H | 77.53 / 120.53 / 158.53 |
-| Tầng (cả 3 tầng) x × y | 89 × 108 (x -49…+40) |
+| Chiều cao (sàn → đỉnh giá camera, chưa vỏ) | 570.1 |
+| Điểm hông H trên sàn | 290.18 |
+| Mặt dưới tấm hông P0 (= đỉnh đế gắn chân) trên H | 89.58 |
+| Mặt trên P0 / tầng 1 / tầng 2 trên H | 94.08 / 137.08 / 175.08 |
+| Tầng (cả 3 tầng) x × y | 80 × 108 (x -40…+40) |
 | Trụ đứng: lưới 4 trụ | x −44 / +35, y ±49 |
-| Trục vai (pitch) trên H | 169.83 (y ±60.5 = mặt đầu servo) |
-| Trục roll vai / khuỷu trên H | 155.83 / 120.33 |
-| Trục cổ (yaw) x / trục gật đầu trên H | -3.0 / 207.53 |
-| Bề rộng qua 2 khuỷu (ngoài ổ servo) | 204.4 |
-| Chân: L1, L2, khoảng cách 2 chân | 48, 48, y ±28 |
+| Trục vai (pitch) trên H | 186.38 (y ±60.5 = mặt đầu servo) |
+| Trục roll vai / khuỷu trên H | 172.38 / 116.88 |
+| Trục cổ (yaw) x / trục gật đầu trên H | -3.0 / 224.08 |
+| Bề rộng qua 2 khuỷu (ngoài tấm idler) | 226.2 |
+| Chân: L1, L2, khoảng cách 2 chân | 115, 115, y ±33 |
 
 So với bản 303 mm cũ: robot cao hơn khoảng 100 mm vì (1) chân v3 đặt mọi trục servo đúng trục khớp và tách trục roll khỏi trục pitch 20 mm, (2) thân thành 3 tầng để mỗi mạch có chỗ riêng và tháo được độc lập. Phải chạy lại mô hình URDF/khối lượng/mô-men trước khi mua servo (xem mục 11).
 
@@ -49,7 +49,8 @@ In FDM, đầu 0.4, PLA. Kích thước lỗ trong file in đã cộng sẵn dun
 | Đĩa horn trong hốc | Ø20.0 | Ø20.4 | lỏng 0.2 | horn nằm phẳng đáy hốc |
 | Khe giữa 2 chi tiết chuyển động | — | ≥ 1.0 | khe hở | quay hết hành trình không cọ |
 | Đĩa horn ↔ tháp servo | — | 0.6 | khe hở |  |
-| Giá yaw ↔ vòng chặn tải | — | 0.2 | khe hở + mỡ | xoay nhẹ, không rơ dọc |
+| Ổ bạc đạn 6705ZZ (vòng chặn tải) | OD 32.00 | Ø32.05 sâu 4 | trượt | thả vào bằng tay, nằm phẳng gờ |
+| Cổ giá yaw ↔ vòng trong 6705ZZ | ID 25.00 | Ø25.0 | ép + keo CA | giá yaw xoay nhẹ, không rơ |
 | Trụ nhựa M3 lục giác | 5.5 AF | — | — | vặn tay vừa chặt (≤ 0.4 N·m) |
 
 Độ sâu ốc (đã kiểm cho từng loại): ốc M2×6 qua tai servo dày 2.5 → ăn 3.5 vào lỗ tán sâu 4.0; qua đế board/mặt bích dày 3 → ăn 3.0 (tán dài 3); qua đế sled dày 4 khoét 2.2 → ăn 4.2 (tầng 1, 2 dày 3: mũi ốc lòi 1.2 mm dưới tầng, không chạm gì); qua PCB 1.6 vào trụ board → ăn 4.4 vào lỗ sâu 5.0; qua lỗ khoét P0 vào đế gắn chân → ăn 3.7 vào lỗ sâu 4.0. M3×6 qua tầng 2 dày 3 → ăn 3.0 vào trụ.
@@ -72,19 +73,20 @@ SG90 hẹp hơn MG92B 0.4 mm: nếu servo lắc trong ổ, dán 1 lớp băng ke
 | --- | ---: | ---: | ---: | --- |
 | M2x4 | 8 | 8 | 0 | ốc lục giác chìm M2×4 inox (đế TPU) |
 | M2x5 | 16 | 0 | 16 | ốc lục giác chìm M2×5 inox (đế mạch) |
-| M2x6 | 90 | 28 | 62 | ốc lục giác chìm M2×6 inox |
+| M2x6 | 70 | 8 | 62 | ốc lục giác chìm M2×6 inox |
 | M3x6 | 4 | 0 | 4 | ốc lục giác chìm M3×6 inox |
 | M3x6B | 1 | 0 | 1 | ốc đầu dù M3×6 inox (trục idler đầu) |
-| M3x10B | 10 | 10 | 0 | ốc đầu dù M3×10 inox (trục idler chân) |
+| M3x10B | 12 | 10 | 2 | ốc đầu dù M3×10 inox (trục idler chân) |
 | ST2x3 | 40 | 24 | 16 | vít tự ren đầu tròn 2×3 (bắt horn) |
-| INS-M2 | 130 | 44 | 86 | tán cấy nhiệt M2, dài 3, gai Ø3.6 (lỗ Ø3.2) |
-| INS-M3 | 15 | 10 | 5 | tán cấy nhiệt M3, dài 3, gai Ø4.6 (lỗ Ø4.0) |
-| MR63ZZ | 11 | 10 | 1 | bạc đạn MR63ZZ 3×6×2.5 |
-| W3 | 11 | 10 | 1 | long đền thép mỏng M3 3.2×5×0.5 |
-| TUBE4 | 11 | 10 | 1 | ống đồng Ø4 dày 0.45 (cắt 1.3 / 5.1 mm) |
+| INS-M2 | 110 | 24 | 86 | tán cấy nhiệt M2, dài 3, gai Ø3.6 (lỗ Ø3.2) |
+| INS-M3 | 57 | 50 | 7 | tán cấy nhiệt M3, dài 3, gai Ø4.6 (lỗ Ø4.0) |
+| MR63ZZ | 13 | 10 | 3 | bạc đạn MR63ZZ 3×6×2.5 |
+| 6705ZZ | 2 | 2 | 0 | bạc đạn mỏng 6705ZZ 25×32×4 (hip yaw) |
+| W3 | 13 | 10 | 3 | long đền thép mỏng M3 3.2×5×0.5 |
+| TUBE4 | 13 | 10 | 3 | ống đồng Ø4 dày 0.45 (cắt 1.3 / 5.1 mm) |
 | SO40 | 4 | 0 | 4 | trụ nhựa M3 đực-cái 40 mm (+6 ren) |
 | SO35 | 4 | 0 | 4 | trụ nhựa M3 đực-cái 35 mm (+6 ren) |
-| TIE | 8 | 0 | 8 | dây rút 2.5×100 mm |
+| TIE | 6 | 0 | 6 | dây rút 2.5×100 mm |
 | STRAP | 1 | 0 | 1 | dây dán pin velcro 20 mm |
 | FOAM | 1 | 0 | 1 | băng keo xốp 2 mặt 1 mm |
 
@@ -99,7 +101,7 @@ Cộng thêm cho vỏ (Design C, bắt sau): 16 × M2×6 vào các tán vỏ đ�
 | PERF | A+ monitoring board: 7 × 5 cm perfboard carrying the STM32F411 Black Pill in female headers, LMV358 × 6, CD74HC4067, MPU6050 | 70.0 × 50.0 | 4 × Ø2.2, 63.00 × 43.00 | 21.0 | S2 | P1: PERF |
 | UBEC | Hobbywing UBEC 8A (2-5S), 6 V 8 A cont. / 15 A burst (heat-shrunk, no holes) | 62.0 × 27.5 | không — dây rút + băng keo xốp | 10.0 | S4 | P1: UBEC |
 | BUCK | 5 V buck for the Radxa (Mini560 class) | 22.0 × 17.0 | không — dây rút + băng keo xốp | 5.0 | S5 | P1: BUCK |
-| INA | INA226 module CJMCU-226, R010 shunt | 21.0 × 16.0 | không — dây rút + băng keo xốp | 5.0 | S6 ×2 | P1: INA_L, INA_R |
+| INA | INA226 module CJMCU-226, R010 shunt | 21.0 × 16.0 | không — dây rút + băng keo xốp | 5.0 | S6 ×2 | P2: INA_L, INA_R |
 | BATT | 2S LiPo 7.4 V (about 1000 mAh) | 56.0 × 30.0 | không — dây rút + băng keo xốp | 19.0 | — | P0 hốc pin (velcro) |
 | CAM | Raspberry Pi Camera V2 (IMX219) | 25.0 × 24.0 | 4 × Ø2.2, 21.00 × 12.50 | 6.0 | — | N4 (4 trụ) |
 | TOF | VL53L0X module (GY-VL53L0XV2) | 25.0 × 10.7 | 2 × Ø2.2, cách 19.0 | 3.0 | — | N4 (2 trụ) |
@@ -109,33 +111,36 @@ Cộng thêm cho vỏ (Design C, bắt sau): 16 × M2×6 vào các tán vỏ đ�
 
 | Mã | File | Tên | SL | Vật liệu | Khối lượng đặc (g) | Hướng in | Bản vẽ |
 | --- | --- | --- | ---: | --- | ---: | --- | --- |
-| P0 | `L_pelvis_plate` | Pelvis Plate (Deck 0) | 1 | PLA | 52.5 | mặt dưới úp xuống bàn; tường pin hướng lên | [bản vẽ](v4/drawings/pelvis_plate.png) |
-| P1 | `L_deck_1` | Deck 1 | 1 | PLA | 35.0 | phẳng, 2 viền, 15 % infill | [bản vẽ](v4/drawings/deck_1.png) |
-| P2 | `L_deck_2` | Deck 2 | 1 | PLA | 34.7 | phẳng, 2 viền, 15 % infill | [bản vẽ](v4/drawings/deck_2.png) |
-| S1 | `L_sled_pca` + `R_sled_pca` | PCA9685 Sled (L/R) | 2 | PLA | 9.6 | đế phẳng xuống bàn, trụ hướng lên | [bản vẽ](v4/drawings/sled_pca.png) |
-| S2 | `L_sled_perf` | A+ Board Sled (Black Pill) | 1 | PLA | 19.0 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_perf.png) |
-| S3 | `L_sled_radxa` | Radxa Zero 3W Sled | 1 | PLA | 10.4 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_radxa.png) |
-| S4 | `L_sled_ubec` | UBEC Sled | 1 | PLA | 9.2 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_ubec.png) |
-| S5 | `L_sled_buck` | 5 V Buck Sled | 1 | PLA | 2.6 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_buck.png) |
-| S6 | `L_sled_ina` + `R_sled_ina` | INA226 Sled (L/R) | 2 | PLA | 2.1 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_ina.png) |
-| A1 | `L_shoulder_mount` + `R_shoulder_mount` | Shoulder Mount (L/R) | 2 | PLA | 9.2 | mặt bích xuống bàn, ổ servo mở lên trên | [bản vẽ](v4/drawings/shoulder_mount.png) |
-| A2 | `L_shoulder_link` + `R_shoulder_link` | Shoulder Link (L/R) | 2 | PLA | 8.9 | nằm mặt đĩa horn xuống bàn, có support trong ổ | [bản vẽ](v4/drawings/shoulder_link.png) |
-| A3 | `L_upper_arm` + `R_upper_arm` | Upper Arm (L/R) | 2 | PLA | 14.9 | nằm nghiêng mặt đĩa horn xuống bàn | [bản vẽ](v4/drawings/upper_arm.png) |
-| A4 | `L_forearm` + `R_forearm` | Forearm and Mitten (L/R) | 2 | PLA | 11.1 | nằm mặt đĩa horn xuống bàn | [bản vẽ](v4/drawings/forearm.png) |
-| N1 | `L_neck_mount` | Neck Mount | 1 | PLA | 10.0 | mặt bích xuống bàn | [bản vẽ](v4/drawings/neck_mount.png) |
-| N2 | `L_neck_link` | Neck Link | 1 | PLA | 7.6 | đĩa horn cổ xuống bàn | [bản vẽ](v4/drawings/neck_link.png) |
-| N3 | `L_head_frame` | Head Frame | 1 | PLA | 15.6 | mặt sàn đầu úp xuống bàn, support chỉ từ bàn (không support trong hốc horn) | [bản vẽ](v4/drawings/head_frame.png) |
-| N3i | `L_head_idler` | Head Idler Bracket | 1 | PLA | 2.5 | mặt đế (pad) úp xuống bàn, ổ bạc đạn nằm ngang, support chỉ từ bàn | [bản vẽ](v4/drawings/head_idler.png) |
-| N4 | `L_cam_mount` | Camera + ToF Mount (15° Tilt) | 1 | PLA | 7.0 | đế xuống bàn | [bản vẽ](v4/drawings/cam_mount.png) |
-| L1 | `L_foot` + `R_foot` | Foot | 2 | PLA | 14.5 | xem leg_v3.md | [bản vẽ](drawings/foot.png) |
-| L2 | `L_sole` + `R_sole` | TPU Sole | 2 | TPU 95A | 10.4 | xem leg_v3.md | [bản vẽ](drawings/sole.png) |
-| L3 | `L_ankle_block` + `R_ankle_block` | Ankle Block | 2 | PLA | 12.1 | xem leg_v3.md | [bản vẽ](drawings/ankle_block.png) |
-| L4 | `L_shin` + `R_shin` | Shin | 2 | PLA | 12.3 | xem leg_v3.md | [bản vẽ](drawings/shin.png) |
-| L5 | `L_thigh` + `R_thigh` | Thigh | 2 | PLA | 18.1 | xem leg_v3.md | [bản vẽ](drawings/thigh.png) |
-| L6 | `L_hip_block` + `R_hip_block` | Hip Block | 2 | PLA | 12.1 | xem leg_v3.md | [bản vẽ](drawings/hip_block.png) |
-| L7 | `L_yaw_bracket` + `R_yaw_bracket` | Yaw Bracket | 2 | PLA | 15.4 | xem leg_v3.md | [bản vẽ](drawings/yaw_bracket.png) |
-| L8 | `L_thrust_ring` + `R_thrust_ring` | Thrust Ring | 2 | PLA | 4.8 | xem leg_v3.md | [bản vẽ](drawings/thrust_ring.png) |
-| L9 | `L_hip_mount` + `R_hip_mount` | Hip Mount | 2 | PLA | 13.0 | xem leg_v3.md | [bản vẽ](drawings/hip_mount.png) |
+| P0 | `L_pelvis_plate` | Pelvis Plate (Deck 0) | 1 | PLA trắng | 47.0 | mặt dưới úp xuống bàn; tường pin hướng lên | [bản vẽ](v4/drawings/pelvis_plate.png) |
+| P1 | `L_deck_1` | Deck 1 | 1 | PLA trắng | 31.6 | phẳng, 2 viền, 15 % infill | [bản vẽ](v4/drawings/deck_1.png) |
+| P2 | `L_deck_2` | Deck 2 | 1 | PLA trắng | 31.0 | phẳng, 2 viền, 15 % infill | [bản vẽ](v4/drawings/deck_2.png) |
+| S1 | `L_sled_pca` + `R_sled_pca` | PCA9685 Sled (L/R) | 2 | PLA trắng | 9.6 | đế phẳng xuống bàn, trụ hướng lên | [bản vẽ](v4/drawings/sled_pca.png) |
+| S2 | `L_sled_perf` | A+ Board Sled (Black Pill) | 1 | PLA trắng | 19.0 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_perf.png) |
+| S3 | `L_sled_radxa` | Radxa Zero 3W Sled | 1 | PLA trắng | 10.4 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_radxa.png) |
+| S4 | `L_sled_ubec` | UBEC Sled | 1 | PLA trắng | 9.7 | đế phẳng xuống bàn, tường đứng lên | [bản vẽ](v4/drawings/sled_ubec.png) |
+| S5 | `L_sled_buck` | 5 V Buck Sled | 1 | PLA trắng | 2.6 | đế phẳng xuống bàn, tường đứng lên | [bản vẽ](v4/drawings/sled_buck.png) |
+| S6 | `L_sled_ina` + `R_sled_ina` | INA226 Sled (L/R) | 2 | PLA trắng | 2.1 | đế phẳng xuống bàn | [bản vẽ](v4/drawings/sled_ina.png) |
+| A1 | `L_shoulder_mount` + `R_shoulder_mount` | Shoulder Mount (L/R) | 2 | PLA trắng | 9.1 | mặt bích xuống bàn, ổ servo mở lên trên | [bản vẽ](v4/drawings/shoulder_mount.png) |
+| A2 | `L_shoulder_link` + `R_shoulder_link` | Shoulder Link (L/R) | 2 | PLA navy | 8.6 | nằm mặt đĩa horn xuống bàn, có support trong ổ | [bản vẽ](v4/drawings/shoulder_link.png) |
+| A3 | `L_upper_arm` + `R_upper_arm` | Upper Arm (L/R) | 2 | PLA trắng | 16.8 | nằm nghiêng mặt đĩa horn xuống bàn | [bản vẽ](v4/drawings/upper_arm.png) |
+| A4 | `L_forearm` + `R_forearm` | Forearm and Mitten (L/R) | 2 | PLA trắng | 21.1 | nằm mặt đĩa horn xuống bàn | [bản vẽ](v4/drawings/forearm.png) |
+| N1 | `L_neck_mount` | Neck Mount | 1 | PLA trắng | 9.9 | mặt bích xuống bàn | [bản vẽ](v4/drawings/neck_mount.png) |
+| N2 | `L_neck_link` | Neck Link | 1 | PLA navy | 7.5 | đĩa horn cổ xuống bàn | [bản vẽ](v4/drawings/neck_link.png) |
+| N3 | `L_head_frame` | Head Frame | 1 | PLA trắng | 15.6 | mặt sàn đầu úp xuống bàn, support chỉ từ bàn (không support trong hốc horn) | [bản vẽ](v4/drawings/head_frame.png) |
+| N3i | `L_head_idler` | Head Idler Bracket | 1 | PLA trắng | 2.5 | mặt đế (pad) úp xuống bàn, ổ bạc đạn nằm ngang, support chỉ từ bàn | [bản vẽ](v4/drawings/head_idler.png) |
+| N4 | `L_cam_mount` | Camera + ToF Mount (15° Tilt) | 1 | PLA trắng | 7.0 | đế xuống bàn | [bản vẽ](v4/drawings/cam_mount.png) |
+| L1 | `L_foot` + `R_foot` | Foot | 2 | PLA trắng | 58.8 | xem leg_v3.md | [bản vẽ](drawings/foot.png) |
+| L2 | `L_sole` + `R_sole` | TPU Sole | 2 | TPU 95A đen | 48.0 | xem leg_v3.md | [bản vẽ](drawings/sole.png) |
+| L3 | `L_ankle_block` + `R_ankle_block` | Ankle Block | 2 | PLA navy | 42.2 | xem leg_v3.md | [bản vẽ](drawings/ankle_block.png) |
+| L4 | `L_shin` + `R_shin` | Shin | 2 | PLA trắng | 37.6 | xem leg_v3.md | [bản vẽ](drawings/shin.png) |
+| L5 | `L_thigh` + `R_thigh` | Thigh | 2 | PLA trắng | 56.6 | xem leg_v3.md | [bản vẽ](drawings/thigh.png) |
+| L6 | `L_hip_block` + `R_hip_block` | Hip Block | 2 | PLA navy | 39.2 | xem leg_v3.md | [bản vẽ](drawings/hip_block.png) |
+| L7 | `L_yaw_bracket` + `R_yaw_bracket` | Yaw Bracket | 2 | PLA trắng | 20.0 | xem leg_v3.md | [bản vẽ](drawings/yaw_bracket.png) |
+| L8 | `L_thrust_ring` + `R_thrust_ring` | Thrust Ring | 2 | PLA trắng | 3.1 | xem leg_v3.md | [bản vẽ](drawings/thrust_ring.png) |
+| L9 | `L_hip_mount` + `R_hip_mount` | Hip Mount | 2 | PLA trắng | 15.5 | xem leg_v3.md | [bản vẽ](drawings/hip_mount.png) |
+| CAP | (in theo Ø trong bản vẽ khớp) | Nắp che trục horn và idler | 33 | PLA cam | 4.0 (tổng) | phẳng, 100 % | — |
+
+Nhựa (khối lượng đặc, cả robot): PLA trắng 687 g, PLA navy 187 g, PLA cam 4 g, TPU 95A đen 96 g. Màu: khối mang servo (L3, L6, A2, N2) navy, nắp khớp cam, còn lại trắng.
 
 Cài đặt in đề xuất: lớp 0.2, 4 viền cho chi tiết khớp (A2–A4, N2–N3, L1–L9), 2 viền + 15 % gyroid cho 3 tầng và đế mạch, 40 % infill cho chi tiết khớp. Khối lượng in thực tế ≈ 60–70 % cột "đặc".
 
@@ -191,7 +196,7 @@ Giá yaw (L7) lên trục hip roll (khối hông nằm ngang): horn + vít giữ
 
 ![leg_07](v4/steps/leg_07.png)
 
-Servo hip yaw MG90S vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Ép mặt trên giá yaw vào trục (chân hướng thẳng ra trước), vít giữa horn từ dưới. Lắp vòng chặn tải (L8) từ dưới: 2 × M2×6 vào đế gắn chân. Giá yaw phải xoay nhẹ, khe 0.2 mm với vòng; 1 giọt mỡ lithium.
+Servo hip yaw MG92B vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Thả bạc đạn 6705ZZ vào ổ của vòng chặn tải (L8) từ trên (nằm trên gờ), bắt vòng dưới đế: 2 × M2×6 từ dưới. 1 giọt keo CA lên cổ giá yaw, đẩy giá lên: cổ vào vòng trong bạc đạn, mặt trên vào trục servo cùng lúc (chân hướng thẳng ra trước), vít giữa horn từ dưới. Giá yaw xoay nhẹ, cách vòng 0.5 mm.
 
 ### Step 8. Torso 1: Heat-Set Inserts in Pelvis Plate P0
 
@@ -227,7 +232,7 @@ Luồn dây velcro 20 mm qua 2 khe 21 × 3 mm hai bên hốc pin. Đặt pin (d�
 
 ![torso_06](v4/steps/torso_06.png)
 
-Cấy 10 tán M2 xuyên tầng 1 (ép từ mặt trên, bằng mặt). Bắt các đế: S2 (mạch A+), S4 (UBEC), S5 (hạ áp), S6 ×2 (INA226) — mỗi đế 2 × M2×6. UBEC, mạch hạ áp, INA226: dán băng keo xốp 1 mm rồi siết 2 dây rút qua 4 khe. Mạch A+: 4 × M2×6 vào 4 trụ (khoan 4 lỗ Ø2.2 trên phíp 7×5 cách mép 3.5 mm; mặt dưới phíp để trống 2 vòng Ø6 tại 2 ốc giữ đế).
+Cấy 6 tán M2 xuyên tầng 1 (ép từ mặt trên, bằng mặt). Bắt các đế: S2 (mạch A+), S4 (UBEC), S5 (hạ áp) — mỗi đế 2 × M2×6. UBEC và mạch hạ áp đứng dựng vào tường đế ở mép sau: dán băng keo xốp 1 mm, siết 2 dây rút qua 2 khe trên tường. Mạch A+: 4 × M2×6 vào 4 trụ (khoan 4 lỗ Ø2.2 trên phíp 7×5 cách mép 3.5 mm; mặt dưới phíp để trống 2 vòng Ø6 tại 2 ốc giữ đế).
 
 ### Step 14. Torso 7: Deck 1 onto Standoffs, Four SO35
 
@@ -239,7 +244,7 @@ Nối dây nguồn pin → cầu chì → công tắc → UBEC trước khi đ�
 
 ![torso_08](v4/steps/torso_08.png)
 
-Cấy 20 tán M2 xuyên tầng 2 (2 bay Radxa, 8 giá vai, 4 giá cổ, 6 vành vỏ trên). Đế S3 vào bay (2 × M2×6), Radxa lên 4 trụ (4 × M2×6), cổng camera hướng ra sau-giữa. Đặt tầng 2 lên SO35, 4 × M3×6 từ trên.
+Cấy 24 tán M2 xuyên tầng 2 (2 bay Radxa, 4 bay INA226, 8 giá vai, 4 giá cổ, 6 vành vỏ trên). Đế S3 vào bay (2 × M2×6), Radxa lên 4 trụ (4 × M2×6), cổng camera hướng ra sau-giữa. 2 đế S6 (INA226) giữa giá cổ và giá vai, 2 × M2×6 mỗi đế, INA226 dán xốp và 2 dây rút. Đặt tầng 2 lên SO35, 4 × M3×6 từ trên.
 
 ### Step 16. Head 1: Neck Mount N1 and Neck Yaw Servo
 
@@ -283,7 +288,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N4 · `cam_mount` — Camera + ToF Mount (15° Tilt)
 
-Điểm tham chiếu: mặt sàn đầu, tâm bay camera = robot (+12.0, +0.0, +230.5).
+Điểm tham chiếu: mặt sàn đầu, tâm bay camera = robot (+12.0, +0.0, +247.1).
 
 ![cam_mount](v4/drawings/cam_mount.png)
 
@@ -300,75 +305,76 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### P1 · `deck_1` — Deck 1
 
-Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +120.5).
+Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +137.1).
 
 ![deck_1](v4/drawings/deck_1.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `bay_buck1` | ins_m2_thru | 3.20 | xuyên | (-37.0, -31.5, +0.0) | −z | INS-M2 for sled_buck (M2x5) |
-| H2 | `bay_buck2` | ins_m2_thru | 3.20 | xuyên | (-17.0, -31.5, +0.0) | −z | INS-M2 for sled_buck (M2x5) |
-| H3 | `bay_ina_l1` | ins_m2_thru | 3.20 | xuyên | (-2.0, +45.5, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
-| H4 | `bay_ina_l2` | ins_m2_thru | 3.20 | xuyên | (+18.0, +45.5, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
-| H5 | `bay_ina_r1` | ins_m2_thru | 3.20 | xuyên | (-2.0, -45.5, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
-| H6 | `bay_ina_r2` | ins_m2_thru | 3.20 | xuyên | (+18.0, -45.5, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
-| H7 | `bay_perf1` | ins_m2_thru | 3.20 | xuyên | (-9.0, -20.0, +0.0) | −z | INS-M2 for sled_perf (M2x5) |
-| H8 | `bay_perf2` | ins_m2_thru | 3.20 | xuyên | (-9.0, +20.0, +0.0) | −z | INS-M2 for sled_perf (M2x5) |
-| H9 | `bay_ubec1` | ins_m2_thru | 3.20 | xuyên | (-28.0, -7.5, +0.0) | −z | INS-M2 for sled_ubec (M2x5) |
-| H10 | `bay_ubec2` | ins_m2_thru | 3.20 | xuyên | (-28.0, +32.5, +0.0) | −z | INS-M2 for sled_ubec (M2x5) |
-| H11 | `so1` | clr_so | 3.30 | xuyên | (-44.0, +49.0, +0.0) | −z | SO35 male thread down into SO40 |
-| H12 | `so2` | clr_so | 3.30 | xuyên | (-44.0, -49.0, +0.0) | −z | SO35 male thread down into SO40 |
-| H13 | `so3` | clr_so | 3.30 | xuyên | (+35.0, +49.0, +0.0) | −z | SO35 male thread down into SO40 |
-| H14 | `so4` | clr_so | 3.30 | xuyên | (+35.0, -49.0, +0.0) | −z | SO35 male thread down into SO40 |
+| H1 | `bay_buck1` | ins_m2_thru | 3.20 | xuyên | (-31.0, +24.5, +0.0) | −z | INS-M2 for sled_buck (M2x5) |
+| H2 | `bay_buck2` | ins_m2_thru | 3.20 | xuyên | (-31.0, +40.5, +0.0) | −z | INS-M2 for sled_buck (M2x5) |
+| H3 | `bay_perf1` | ins_m2_thru | 3.20 | xuyên | (-9.0, -20.0, +0.0) | −z | INS-M2 for sled_perf (M2x5) |
+| H4 | `bay_perf2` | ins_m2_thru | 3.20 | xuyên | (-9.0, +20.0, +0.0) | −z | INS-M2 for sled_perf (M2x5) |
+| H5 | `bay_ubec1` | ins_m2_thru | 3.20 | xuyên | (-31.0, -32.0, +0.0) | −z | INS-M2 for sled_ubec (M2x5) |
+| H6 | `bay_ubec2` | ins_m2_thru | 3.20 | xuyên | (-31.0, +8.0, +0.0) | −z | INS-M2 for sled_ubec (M2x5) |
+| H7 | `so1` | clr_so | 3.30 | xuyên | (-36.0, +49.0, +0.0) | −z | SO35 male thread down into SO40 |
+| H8 | `so2` | clr_so | 3.30 | xuyên | (-36.0, -49.0, +0.0) | −z | SO35 male thread down into SO40 |
+| H9 | `so3` | clr_so | 3.30 | xuyên | (+36.0, +49.0, +0.0) | −z | SO35 male thread down into SO40 |
+| H10 | `so4` | clr_so | 3.30 | xuyên | (+36.0, -49.0, +0.0) | −z | SO35 male thread down into SO40 |
 
 #### P2 · `deck_2` — Deck 2
 
-Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +158.5).
+Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +175.1).
 
 ![deck_2](v4/drawings/deck_2.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `bay_radxa1` | ins_m2_thru | 3.20 | xuyên | (+12.0, -21.0, +0.0) | −z | INS-M2 for sled_radxa (M2x5) |
-| H2 | `bay_radxa2` | ins_m2_thru | 3.20 | xuyên | (+12.0, +19.0, +0.0) | −z | INS-M2 for sled_radxa (M2x5) |
-| H3 | `neck1` | ins_m2_thru | 3.20 | xuyên | (-26.0, +12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
-| H4 | `neck2` | ins_m2_thru | 3.20 | xuyên | (-26.0, -12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
-| H5 | `neck3` | ins_m2_thru | 3.20 | xuyên | (+2.0, +12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
-| H6 | `neck4` | ins_m2_thru | 3.20 | xuyên | (+2.0, -12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
-| H7 | `shell1` | ins_m2_thru | 3.20 | xuyên | (+26.0, +51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H8 | `shell2` | ins_m2_thru | 3.20 | xuyên | (+26.0, -51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H9 | `shell3` | ins_m2_thru | 3.20 | xuyên | (-32.0, +51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H10 | `shell4` | ins_m2_thru | 3.20 | xuyên | (-32.0, -51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H11 | `shell5` | ins_m2_thru | 3.20 | xuyên | (-46.0, +25.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H12 | `shell6` | ins_m2_thru | 3.20 | xuyên | (-46.0, -25.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
-| H13 | `shoulderL1` | ins_m2_thru | 3.20 | xuyên | (-25.0, +37.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
-| H14 | `shoulderL2` | ins_m2_thru | 3.20 | xuyên | (-25.0, +50.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
-| H15 | `shoulderL3` | ins_m2_thru | 3.20 | xuyên | (+15.5, +37.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
-| H16 | `shoulderL4` | ins_m2_thru | 3.20 | xuyên | (+15.5, +50.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
-| H17 | `shoulderR1` | ins_m2_thru | 3.20 | xuyên | (-25.0, -37.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
-| H18 | `shoulderR2` | ins_m2_thru | 3.20 | xuyên | (-25.0, -50.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
-| H19 | `shoulderR3` | ins_m2_thru | 3.20 | xuyên | (+15.5, -37.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
-| H20 | `shoulderR4` | ins_m2_thru | 3.20 | xuyên | (+15.5, -50.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
-| H21 | `so1` | clr_so | 3.30 | xuyên | (-44.0, +49.0, +0.0) | −z | M3x6 from the top into SO35 |
-| H22 | `so2` | clr_so | 3.30 | xuyên | (-44.0, -49.0, +0.0) | −z | M3x6 from the top into SO35 |
-| H23 | `so3` | clr_so | 3.30 | xuyên | (+35.0, +49.0, +0.0) | −z | M3x6 from the top into SO35 |
-| H24 | `so4` | clr_so | 3.30 | xuyên | (+35.0, -49.0, +0.0) | −z | M3x6 from the top into SO35 |
+| H1 | `bay_ina_l1` | ins_m2_thru | 3.20 | xuyên | (-16.0, +25.0, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
+| H2 | `bay_ina_l2` | ins_m2_thru | 3.20 | xuyên | (+4.0, +25.0, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
+| H3 | `bay_ina_r1` | ins_m2_thru | 3.20 | xuyên | (-16.0, -25.0, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
+| H4 | `bay_ina_r2` | ins_m2_thru | 3.20 | xuyên | (+4.0, -25.0, +0.0) | −z | INS-M2 for sled_ina (M2x5) |
+| H5 | `bay_radxa1` | ins_m2_thru | 3.20 | xuyên | (+12.0, -21.0, +0.0) | −z | INS-M2 for sled_radxa (M2x5) |
+| H6 | `bay_radxa2` | ins_m2_thru | 3.20 | xuyên | (+12.0, +19.0, +0.0) | −z | INS-M2 for sled_radxa (M2x5) |
+| H7 | `neck1` | ins_m2_thru | 3.20 | xuyên | (-26.0, +12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
+| H8 | `neck2` | ins_m2_thru | 3.20 | xuyên | (-26.0, -12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
+| H9 | `neck3` | ins_m2_thru | 3.20 | xuyên | (+2.0, +12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
+| H10 | `neck4` | ins_m2_thru | 3.20 | xuyên | (+2.0, -12.5, +0.0) | −z | INS-M2 for neck_mount (M2x6) |
+| H11 | `shell1` | ins_m2_thru | 3.20 | xuyên | (+26.0, +51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H12 | `shell2` | ins_m2_thru | 3.20 | xuyên | (+26.0, -51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H13 | `shell3` | ins_m2_thru | 3.20 | xuyên | (-32.0, +51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H14 | `shell4` | ins_m2_thru | 3.20 | xuyên | (-32.0, -51.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H15 | `shell5` | ins_m2_thru | 3.20 | xuyên | (-37.5, +25.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H16 | `shell6` | ins_m2_thru | 3.20 | xuyên | (-37.5, -25.0, +0.0) | −z | INS-M2, shell top ring (M2x6) |
+| H17 | `shoulderL1` | ins_m2_thru | 3.20 | xuyên | (-25.0, +37.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
+| H18 | `shoulderL2` | ins_m2_thru | 3.20 | xuyên | (-25.0, +50.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
+| H19 | `shoulderL3` | ins_m2_thru | 3.20 | xuyên | (+15.5, +37.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
+| H20 | `shoulderL4` | ins_m2_thru | 3.20 | xuyên | (+15.5, +50.0, +0.0) | −z | INS-M2 for shoulder_mount L (M2x6) |
+| H21 | `shoulderR1` | ins_m2_thru | 3.20 | xuyên | (-25.0, -37.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
+| H22 | `shoulderR2` | ins_m2_thru | 3.20 | xuyên | (-25.0, -50.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
+| H23 | `shoulderR3` | ins_m2_thru | 3.20 | xuyên | (+15.5, -37.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
+| H24 | `shoulderR4` | ins_m2_thru | 3.20 | xuyên | (+15.5, -50.0, +0.0) | −z | INS-M2 for shoulder_mount R (M2x6) |
+| H25 | `so1` | clr_so | 3.30 | xuyên | (-36.0, +49.0, +0.0) | −z | M3x6 from the top into SO35 |
+| H26 | `so2` | clr_so | 3.30 | xuyên | (-36.0, -49.0, +0.0) | −z | M3x6 from the top into SO35 |
+| H27 | `so3` | clr_so | 3.30 | xuyên | (+36.0, +49.0, +0.0) | −z | M3x6 from the top into SO35 |
+| H28 | `so4` | clr_so | 3.30 | xuyên | (+36.0, -49.0, +0.0) | −z | M3x6 from the top into SO35 |
 
 #### A4 · `forearm` — Forearm and Mitten (L/R)
 
-Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +120.3).
+Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +116.9).
 
 ![forearm](v4/drawings/forearm.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `elbow.access` | access | 5.20 | xuyên | (+0.0, -11.2, +0.0) | +y | horn centre screw (comes with the servo) |
-| H2 | `elbow.horn1` | pilot_st2 | 1.60 | 2.4 | (-7.0, -8.4, +0.0) | −y | ST2x3 through the horn (plate to horn) |
-| H3 | `elbow.horn2` | pilot_st2 | 1.60 | 2.4 | (+7.0, -8.4, +0.0) | −y | ST2x3 through the horn (plate to horn) |
+| H1 | `elbow.access` | access | 5.20 | xuyên | (+0.0, -11.2, -0.0) | +y | horn centre screw (comes with the servo) |
+| H2 | `elbow.bearing` | bearing | 6.05 | 4.8 | (+0.0, +36.4, -0.0) | −y | MR63ZZ + W3 + M3x10 button head (idler) |
+| H3 | `elbow.horn1` | pilot_st2 | 1.60 | 2.4 | (-7.0, -8.4, -0.0) | −y | ST2x3 through the horn (plate to horn) |
+| H4 | `elbow.horn2` | pilot_st2 | 1.60 | 2.4 | (+7.0, -8.4, -0.0) | −y | ST2x3 through the horn (plate to horn) |
 
 #### N3 · `head_frame` — Head Frame
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +207.5).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
 
 ![head_frame](v4/drawings/head_frame.png)
 
@@ -390,7 +396,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N3i · `head_idler` — Head Idler Bracket
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +207.5).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
 
 ![head_idler](v4/drawings/head_idler.png)
 
@@ -402,7 +408,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N2 · `neck_link` — Neck Link
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +207.5).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
 
 ![neck_link](v4/drawings/neck_link.png)
 
@@ -418,7 +424,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N1 · `neck_mount` — Neck Mount
 
-Điểm tham chiếu: điểm trục cổ trên mặt đầu servo = robot (-3.0, +0.0, +188.0).
+Điểm tham chiếu: điểm trục cổ trên mặt đầu servo = robot (-3.0, +0.0, +204.6).
 
 ![neck_mount](v4/drawings/neck_mount.png)
 
@@ -433,38 +439,38 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### P0 · `pelvis_plate` — Pelvis Plate (Deck 0)
 
-Điểm tham chiếu: tâm robot (x=0, y=0) trên mặt TRÊN của tấm = robot (+0.0, +0.0, +77.5).
+Điểm tham chiếu: tâm robot (x=0, y=0) trên mặt TRÊN của tấm = robot (+0.0, +0.0, +94.1).
 
 ![pelvis_plate](v4/drawings/pelvis_plate.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `bay_pcaL1` | ins_m2_thru | 3.20 | xuyên | (-23.5, +30.0, +0.0) | −z | INS-M2 for sled_pca_L (M2x6) |
-| H2 | `bay_pcaL2` | ins_m2_thru | 3.20 | xuyên | (+16.5, +30.0, +0.0) | −z | INS-M2 for sled_pca_L (M2x6) |
-| H3 | `bay_pcaR1` | ins_m2_thru | 3.20 | xuyên | (-23.5, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
-| H4 | `bay_pcaR2` | ins_m2_thru | 3.20 | xuyên | (+16.5, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
-| H5 | `legL1` | cb_m2 | 2.30 | xuyên | (-20.0, +18.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H6 | `legL2` | cb_m2 | 2.30 | xuyên | (-20.0, +38.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H7 | `legL3` | cb_m2 | 2.30 | xuyên | (+10.0, +18.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H8 | `legL4` | cb_m2 | 2.30 | xuyên | (+10.0, +38.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H9 | `legR1` | cb_m2 | 2.30 | xuyên | (-20.0, -18.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H10 | `legR2` | cb_m2 | 2.30 | xuyên | (-20.0, -38.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H11 | `legR3` | cb_m2 | 2.30 | xuyên | (+10.0, -18.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H12 | `legR4` | cb_m2 | 2.30 | xuyên | (+10.0, -38.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H1 | `bay_pcaL1` | ins_m2_thru | 3.20 | xuyên | (-20.0, +30.0, +0.0) | −z | INS-M2 for sled_pca_L (M2x6) |
+| H2 | `bay_pcaL2` | ins_m2_thru | 3.20 | xuyên | (+20.0, +30.0, +0.0) | −z | INS-M2 for sled_pca_L (M2x6) |
+| H3 | `bay_pcaR1` | ins_m2_thru | 3.20 | xuyên | (-20.0, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
+| H4 | `bay_pcaR2` | ins_m2_thru | 3.20 | xuyên | (+20.0, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
+| H5 | `legL1` | cb_m2 | 2.30 | xuyên | (-20.0, +22.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H6 | `legL2` | cb_m2 | 2.30 | xuyên | (-20.0, +43.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H7 | `legL3` | cb_m2 | 2.30 | xuyên | (+10.0, +22.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H8 | `legL4` | cb_m2 | 2.30 | xuyên | (+10.0, +43.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H9 | `legR1` | cb_m2 | 2.30 | xuyên | (-20.0, -22.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H10 | `legR2` | cb_m2 | 2.30 | xuyên | (-20.0, -43.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H11 | `legR3` | cb_m2 | 2.30 | xuyên | (+10.0, -22.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H12 | `legR4` | cb_m2 | 2.30 | xuyên | (+10.0, -43.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
 | H13 | `shell1` | ins_m2 | 3.20 | 4.0 | (+26.0, +48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
 | H14 | `shell2` | ins_m2 | 3.20 | 4.0 | (+26.0, -48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
 | H15 | `shell3` | ins_m2 | 3.20 | 4.0 | (-30.0, +48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
 | H16 | `shell4` | ins_m2 | 3.20 | 4.0 | (-30.0, -48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
-| H17 | `shell5` | ins_m2 | 3.20 | 4.0 | (-46.0, +25.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
-| H18 | `shell6` | ins_m2 | 3.20 | 4.0 | (-46.0, -25.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
-| H19 | `so1` | ins_m3_thru | 4.00 | xuyên | (-44.0, +49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
-| H20 | `so2` | ins_m3_thru | 4.00 | xuyên | (-44.0, -49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
-| H21 | `so3` | ins_m3_thru | 4.00 | xuyên | (+35.0, +49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
-| H22 | `so4` | ins_m3_thru | 4.00 | xuyên | (+35.0, -49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
+| H17 | `shell5` | ins_m2 | 3.20 | 4.0 | (-37.5, +12.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
+| H18 | `shell6` | ins_m2 | 3.20 | 4.0 | (-37.5, -12.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
+| H19 | `so1` | ins_m3_thru | 4.00 | xuyên | (-36.0, +49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
+| H20 | `so2` | ins_m3_thru | 4.00 | xuyên | (-36.0, -49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
+| H21 | `so3` | ins_m3_thru | 4.00 | xuyên | (+36.0, +49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
+| H22 | `so4` | ins_m3_thru | 4.00 | xuyên | (+36.0, -49.0, +0.0) | −z | INS-M3, then a SO40 standoff screwed in from the top |
 
 #### A2 · `shoulder_link` — Shoulder Link (L/R)
 
-Điểm tham chiếu: điểm trục roll trên mặt đầu servo = robot (+9.5, +86.0, +155.8).
+Điểm tham chiếu: điểm trục roll trên mặt đầu servo = robot (+9.5, +86.0, +172.4).
 
 ![shoulder_link](v4/drawings/shoulder_link.png)
 
@@ -479,7 +485,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### A1 · `shoulder_mount` — Shoulder Mount (L/R)
 
-Điểm tham chiếu: điểm trục vai trên mặt đầu servo = robot (+0.0, +60.5, +169.8).
+Điểm tham chiếu: điểm trục vai trên mặt đầu servo = robot (+0.0, +60.5, +186.4).
 
 ![shoulder_mount](v4/drawings/shoulder_mount.png)
 
@@ -494,29 +500,27 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S5 · `sled_buck` — 5 V Buck Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-27.0, -31.5, +120.5).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, +32.5, +137.1).
 
 ![sled_buck](v4/drawings/sled_buck.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (-10.0, +0.0, +4.0) | −z | M2x5 into the deck_1 bay BUCK |
-| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+10.0, +0.0, +4.0) | −z | M2x5 into the deck_1 bay BUCK |
-| H3 | `tie1a` | tie | 1.60 | xuyên | (-5.0, -10.1, +4.0) | −z | cable tie around the module |
-| H4 | `tie1b` | tie | 1.60 | xuyên | (-5.0, +10.1, +4.0) | −z | cable tie around the module |
-| H5 | `tie2a` | tie | 1.60 | xuyên | (+5.0, -10.1, +4.0) | −z | cable tie around the module |
-| H6 | `tie2b` | tie | 1.60 | xuyên | (+5.0, +10.1, +4.0) | −z | cable tie around the module |
+| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (+0.0, -8.0, +4.0) | −z | M2x5 into the deck bay BUCK |
+| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+0.0, +8.0, +4.0) | −z | M2x5 into the deck bay BUCK |
+| H3 | `tie1` | tie | 1.60 | xuyên | (-6.0, -3.0, +11.5) | +x | cable tie through the wall, around the module |
+| H4 | `tie2` | tie | 1.60 | xuyên | (-6.0, +3.0, +11.5) | +x | cable tie through the wall, around the module |
 
 #### S6 · `sled_ina` — INA226 Sled (L/R)
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (+8.0, +45.5, +120.5).
+Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (-6.0, +25.0, +175.1).
 
 ![sled_ina](v4/drawings/sled_ina.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (-10.0, +0.0, +4.0) | −z | M2x5 into the deck_1 bay INA_L |
-| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+10.0, +0.0, +4.0) | −z | M2x5 into the deck_1 bay INA_L |
+| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (-10.0, +0.0, +4.0) | −z | M2x5 into the deck_2 bay INA_L |
+| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+10.0, +0.0, +4.0) | −z | M2x5 into the deck_2 bay INA_L |
 | H3 | `tie1a` | tie | 1.60 | xuyên | (-4.5, -9.6, +4.0) | −z | cable tie around the module |
 | H4 | `tie1b` | tie | 1.60 | xuyên | (-4.5, +9.6, +4.0) | −z | cable tie around the module |
 | H5 | `tie2a` | tie | 1.60 | xuyên | (+4.5, -9.6, +4.0) | −z | cable tie around the module |
@@ -524,7 +528,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S1 · `sled_pca` — PCA9685 Sled (L/R)
 
-Điểm tham chiếu: tâm bay trên mặt deck 0 = robot (-3.5, +36.5, +77.5).
+Điểm tham chiếu: tâm bay trên mặt deck 0 = robot (+0.0, +36.5, +94.1).
 
 ![sled_pca](v4/drawings/sled_pca.png)
 
@@ -539,7 +543,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S2 · `sled_perf` — A+ Board Sled (Black Pill)
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (+13.0, +0.0, +120.5).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (+13.0, +0.0, +137.1).
 
 ![sled_perf](v4/drawings/sled_perf.png)
 
@@ -554,7 +558,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S3 · `sled_radxa` — Radxa Zero 3W Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (+24.5, -1.0, +158.5).
+Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (+24.5, -1.0, +175.1).
 
 ![sled_radxa](v4/drawings/sled_radxa.png)
 
@@ -569,22 +573,20 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S4 · `sled_ubec` — UBEC Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-28.0, +12.5, +120.5).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, -12.0, +137.1).
 
 ![sled_ubec](v4/drawings/sled_ubec.png)
 
 | # | Lỗ | Loại | Ø | Sâu | Vị trí (x, y, z) | Hướng | Dùng cho |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (+0.0, -20.0, +4.0) | −z | M2x5 into the deck_1 bay UBEC |
-| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+0.0, +20.0, +4.0) | −z | M2x5 into the deck_1 bay UBEC |
-| H3 | `tie1a` | tie | 1.60 | xuyên | (-15.4, -25.0, +4.0) | −z | cable tie around the module |
-| H4 | `tie1b` | tie | 1.60 | xuyên | (+15.3, -25.0, +4.0) | −z | cable tie around the module |
-| H5 | `tie2a` | tie | 1.60 | xuyên | (-15.4, +25.0, +4.0) | −z | cable tie around the module |
-| H6 | `tie2b` | tie | 1.60 | xuyên | (+15.3, +25.0, +4.0) | −z | cable tie around the module |
+| H1 | `attach1` | cb_m2 | 2.30 | xuyên | (+0.0, -20.0, +4.0) | −z | M2x5 into the deck bay UBEC |
+| H2 | `attach2` | cb_m2 | 2.30 | xuyên | (+0.0, +20.0, +4.0) | −z | M2x5 into the deck bay UBEC |
+| H3 | `tie1` | tie | 1.60 | xuyên | (-6.0, -23.0, +16.8) | +x | cable tie through the wall, around the module |
+| H4 | `tie2` | tie | 1.60 | xuyên | (-6.0, +23.0, +16.8) | +x | cable tie through the wall, around the module |
 
 #### A3 · `upper_arm` — Upper Arm (L/R)
 
-Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +120.3).
+Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +116.9).
 
 ![upper_arm](v4/drawings/upper_arm.png)
 
@@ -592,9 +594,10 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 | --- | --- | --- | ---: | --- | --- | --- | --- |
 | H1 | `elbow.ear1` | ins_m2 | 3.20 | 4.0 | (+0.0, +6.8, +8.4) | +y | INS-M2 + M2x6 (servo ear) |
 | H2 | `elbow.ear2` | ins_m2 | 3.20 | 4.0 | (+0.0, +6.8, -19.4) | +y | INS-M2 + M2x6 (servo ear) |
-| H3 | `shoulder_roll.access` | access | 5.20 | xuyên | (+20.7, +10.3, +35.5) | −x | horn centre screw (comes with the servo) |
-| H4 | `shoulder_roll.horn1` | pilot_st2 | 1.60 | 2.4 | (+17.9, +3.3, +35.5) | +x | ST2x3 through the horn (plate to horn) |
-| H5 | `shoulder_roll.horn2` | pilot_st2 | 1.60 | 2.4 | (+17.9, +17.3, +35.5) | +x | ST2x3 through the horn (plate to horn) |
+| H3 | `elbow.idler_insert` | ins_m3 | 4.00 | 3.3 | (+0.0, +26.5, -0.0) | −y | INS-M3 + spacer tube Ø4×0.45 L5.1 + M3x10 (idler pivot) |
+| H4 | `shoulder_roll.access` | access | 5.20 | xuyên | (+20.7, +10.3, +55.5) | −x | horn centre screw (comes with the servo) |
+| H5 | `shoulder_roll.horn1` | pilot_st2 | 1.60 | 2.4 | (+17.9, +3.3, +55.5) | +x | ST2x3 through the horn (plate to horn) |
+| H6 | `shoulder_roll.horn2` | pilot_st2 | 1.60 | 2.4 | (+17.9, +17.3, +55.5) | +x | ST2x3 through the horn (plate to horn) |
 
 ## 8. Cable Routing
 

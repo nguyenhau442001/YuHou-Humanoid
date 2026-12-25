@@ -51,16 +51,16 @@ Printed parts:
 
 | Part | Material | Volume (cm³) | Mass, solid (g) | Print orientation | Drawing |
 | --- | --- | --- | --- | --- | --- |
-| `foot` | PLA | 47.4 | 58.8 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
-| `sole` | TPU 95A | 39.6 | 48.0 | flat, 3 walls, 30 % gyroid | [drawing](drawings/sole.png) |
-| `ankle_block` | PLA | 34.2 | 42.4 | as the hip block: −y face down | [drawing](drawings/ankle_block.png) |
-| `shin` | PLA | 30.3 | 37.6 | lying on its −y side: all four plate holes print round | [drawing](drawings/shin.png) |
-| `thigh` | PLA | 45.9 | 56.9 | lying on its −y side (idler plate down): both bearing seats print as round holes | [drawing](drawings/thigh.png) |
-| `hip_block` | PLA | 31.8 | 39.4 | idler wall of the hip pitch pocket (−y face) down; no supports inside the pockets | [drawing](drawings/hip_block.png) |
-| `yaw_bracket` | PLA | 16.2 | 20.1 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
-| `thrust_ring` | PLA | 2.5 | 3.1 | top face down on the bed: the bearing seat prints as a round hole, the lip on top | [drawing](drawings/thrust_ring.png) |
-| `hip_mount` | PLA | 12.6 | 15.6 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
-| **Total** | | 260.5 | **321.8** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
+| `foot` | PLA white | 47.4 | 58.8 | sole plate down; uprights vertical | [drawing](drawings/foot.png) |
+| `sole` | TPU 95A black | 39.6 | 48.0 | flat, 3 walls, 30 % gyroid | [drawing](drawings/sole.png) |
+| `ankle_block` | PLA navy | 34.0 | 42.2 | as the hip block: −y face down | [drawing](drawings/ankle_block.png) |
+| `shin` | PLA white | 30.3 | 37.6 | lying on its −y side: all four plate holes print round | [drawing](drawings/shin.png) |
+| `thigh` | PLA white | 45.7 | 56.6 | lying on its −y side (idler plate down): both bearing seats print as round holes | [drawing](drawings/thigh.png) |
+| `hip_block` | PLA navy | 31.6 | 39.2 | idler wall of the hip pitch pocket (−y face) down; no supports inside the pockets | [drawing](drawings/hip_block.png) |
+| `yaw_bracket` | PLA white | 16.1 | 20.0 | top plate down on the bed; supports only under the roll horn recess | [drawing](drawings/yaw_bracket.png) |
+| `thrust_ring` | PLA white | 2.5 | 3.1 | top face down on the bed: the bearing seat prints as a round hole, the lip on top | [drawing](drawings/thrust_ring.png) |
+| `hip_mount` | PLA white | 12.5 | 15.5 | top flange down on the bed: the yaw pocket opens upward, no supports | [drawing](drawings/hip_mount.png) |
+| **Total** | | 259.8 | **320.9** | upper bound: printed at 4 walls, 40 % infill they come out about 30 % lighter | |
 
 Bought parts (servos: 3 × DS3218, 2 × HPS-4518SG and the hip-yaw MG92B, which sits in `hip_mount`):
 
@@ -264,7 +264,7 @@ centre of every servo.
     `hip_mount` with 2 × M2×6 from below. A drop of CA on the yaw bracket's hub, then push the bracket up: the hub
     into the bearing's inner race and the top plate onto the hip-yaw servo's spline at once (leg pointing straight
     ahead), horn centre screw from below. The bracket must turn freely, 0.5 mm under the ring.
-12. **Caps.** Press the navy caps into the horn and idler recesses.
+12. **Caps.** Press the orange caps into the horn and idler recesses.
 13. **Cables.** See the cable route below; tie each lead in the slots, leave the slack loops.
 14. **Onto the pelvis.** Set the module under the pelvis floor and drive 4 × M2×6 from inside the pelvis (an M2×8
     bottoms out in the 4 mm insert hole before it clamps).
@@ -295,7 +295,7 @@ Only the servo's own joint is opened; nothing else in the leg is touched.
 | Hip roll | the leg from `yaw_bracket` | ears on the +x side of `hip_block`, slide out forward |
 | Hip yaw | the leg from `yaw_bracket`, then `yaw_bracket` (horn screw from below), then `thrust_ring` (2 screws) | ears from below in `hip_mount`, slide out downward |
 
-Lifting a link off a joint: pull both navy caps (thumbnail in the notch), undo the horn centre screw through the
+Lifting a link off a joint: pull both orange caps (thumbnail in the notch), undo the horn centre screw through the
 access hole (Phillips #0), undo the M3 button head on the idler side (2.0 mm key), pull the link off the spline.
 Unplug the servo at its extension lead, undo the two M2 ear screws (1.5 mm key), slide the servo out along its
 shaft. Fit the new servo centred, then reverse. About 5 minutes and 6 screws per joint.
