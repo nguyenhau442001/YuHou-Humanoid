@@ -16,6 +16,22 @@ SOLES = ("l_sole", "r_sole")
 STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
 
 
+_LEGS = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
+_PLANNED = {}      # (reference targets, roll) -> planned lift: every episode revisits the same reference poses
+
+
+def planned_lift(ref, roll):
+    """Height of one sole over the other (m) in the reference pose ref (gait.JOINTS order) rolled by roll."""
+    key = (ref[_LEGS].tobytes(), roll)       # the sole chains run through the leg joints only
+    hit = _PLANNED.get(key)
+    if hit is None:
+        if len(_PLANNED) >= 200_000:
+            _PLANNED.clear()
+        T = gait.MODEL.fk(dict(zip(gait.JOINTS, ref)), SOLES)       # (the arm joints are not on its chains)
+        hit = _PLANNED[key] = abs((gait.Rx(roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
+    return hit
+
+
 class Reward:
     def _compute_reward(self, action, terminated=False):
         """Locomotion reward function with robust perturbation recovery."""
@@ -146,8 +162,7 @@ class Reward:
         full = float(len(self.trail) == self.trail.maxlen)
         pitch_err, roll_err = self._tilt_error(r_mat)
         soles = [self.data.xpos[s] for s in self.sole_ids]
-        T = gait.MODEL.fk(dict(zip(gait.JOINTS, self.action_map.ref)), SOLES)   # the reference's planned sole gap
-        planned = abs((gait.Rx(self.action_map.ref_roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
+        planned = planned_lift(self.action_map.ref, self.action_map.ref_roll)
         tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
         gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y
         lift = abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1]))   # above the floor
@@ -185,7 +200,8 @@ class Reward:
 
     def _foot_slip(self):
         """Horizontal speed (V_REF) summed over the feet that bore weight at this and the last control step."""
-        f = mm.foot_forces(self.model, self.data, self.prefix)
+        f = getattr(self, "contact_forces", None)       # the observation's, when it read them this step
+        f = mm.foot_forces(self.model, self.data, self.prefix) if f is None else f
         feet = [(self.data.xpos[s][:2].copy(), f[2 * k] + f[2 * k + 1] > CONTACT_N)
                 for k, s in enumerate(self.sole_ids)]
         slip = sum(np.linalg.norm(p1 - p0) for (p0, on0), (p1, on1) in zip(self.feet, feet) if on0 and on1)

@@ -196,7 +196,8 @@ def test_realism2_frame_hold_obs_delay_and_per_joint_torque():
     for _ in range(100):
         obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
         assert np.all(np.isfinite(obs)) and not term
-    assert np.array_equal(env._imu_pot()[2], env.past[-env.obs_delay][2])
+    leg_q = env.data.qpos[env.leg_joint_qadr]
+    assert np.array_equal(env._imu_pot()[2], env.delayed[2]) and not np.array_equal(env.delayed[2], leg_q)
 
 
 def test_fast_index_and_clip_match_numpy():

@@ -1,0 +1,130 @@
+"""The fast env paths give the same numbers as the code they replaced: at the s18 training flags (realism2, terrain,
+perception, privileged critic, minimal reward, dynamic residual gait), YuHouEnv.step() is compared bit for bit with
+the general act / substep() / mj_step / finish loop running the pre-2026-12-25 copies below of Realism.substep,
+foot_forces, tof_range, Terrain.height and the reward's reference FK (uncached).
+
+    python3 -m pytest software/ros2/src/humanoid_control/test/test_yuhou_rl_fastenv.py
+"""
+import math
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+try:
+    import mujoco
+    import sim_realism as sr
+    import yuhou_gait as gait
+    import yuhou_mujoco as mm
+    import yuhou_rl_env as E
+    import yuhou_rl_reward as reward
+    from yuhou_rl_terrain import C
+except ImportError:
+    mujoco = None
+
+needs_mujoco = pytest.mark.skipif(mujoco is None, reason="MuJoCo not installed")
+KW = dict(domain_rand=True, perturb_prob=0.06, use_residual=True, use_phase=True, use_perception=True,
+          privileged=True, action_bound=0.4, reward_set="minimal", realism2=True, ref_gait="dynamic", terrain=True)
+
+
+def old_substep(self, model, data):
+    while self.queue and self.queue[0][0] <= data.time + 1e-9:
+        cmd = self.queue.popleft()[1]
+        if self.frame:
+            self.reg = cmd
+        else:
+            self.target = sr.play(self.target, cmd, self.backlash)
+    k = math.floor((data.time - self.phase) / self.frame) if self.frame else None
+    if k != self.frame_k:
+        self.frame_k, self.target = k, sr.play(self.target, self.reg, self.backlash)
+    act, dof, qadr = self.ix
+    q = data.qpos[qadr]
+    err = self.target - q
+    data.ctrl[act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)
+    lo, hi = sr.force_limits(self.stall, self.w0, data.qvel[dof])
+    model.actuator_forcerange[act, 0], model.actuator_forcerange[act, 1] = lo, hi
+
+
+def old_foot_forces(model, data, prefix=""):
+    out = np.zeros(4)
+    feet = {model.body(f"{prefix}{s}_ankle_roll_link").id: i for i, s in enumerate("lr")}
+    soles = [model.body(f"{prefix}{s}_sole").id for s in "lr"]
+    f6 = np.zeros(6)
+    for k in range(data.ncon):
+        c = data.contact[k]
+        for g in (c.geom1, c.geom2):
+            side = feet.get(int(model.geom_bodyid[g]))
+            if side is None:
+                continue
+            mujoco.mj_contactForce(model, data, k, f6)
+            sole = soles[side]
+            ahead = (data.xmat[sole].reshape(3, 3).T @ (c.pos - data.xpos[sole]))[0] >= 0.0
+            out[2 * side + int(ahead)] += abs(f6[0])
+    return out
+
+
+def old_tof_range(model, data, max_range=2.0, prefix=""):
+    tof = model.body(prefix + "tof_link").id
+    geom = np.zeros(1, dtype=np.int32)
+    d = mujoco.mj_ray(model, data, data.xpos[tof], data.xmat[tof].reshape(3, 3)[:, 0], None, 1,
+                      model.body(prefix + "head_pitch_link").id, geom)
+    return float(d) if 0.0 <= d <= max_range else max_range
+
+
+def old_height(self, x, y):
+    c = (np.clip([x, y], -C["size_m"] / 2, C["size_m"] / 2) + C["size_m"] / 2) / C["cell_m"]
+    i0 = np.minimum(c.astype(int), self.n - 2)
+    f = c - i0
+    (ix, iy), (fx, fy), h = i0, f, self.h
+    return float((1 - fy) * ((1 - fx) * h[iy, ix] + fx * h[iy, ix + 1])
+                 + fy * ((1 - fx) * h[iy + 1, ix] + fx * h[iy + 1, ix + 1]))
+
+
+def old_planned_lift(ref, roll):
+    T = gait.MODEL.fk(dict(zip(gait.JOINTS, ref)), reward.SOLES)
+    return abs((gait.Rx(roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
+
+
+def run(steps, old):
+    """(obs, reward, terminated, truncated) of each step, auto-reset like the worker; old: the replaced code."""
+    np.random.seed(7)
+    env = E.YuHouEnv(**KW)
+    env.dr_level = 1.0
+    if old:
+        env.real.substep = types.MethodType(old_substep, env.real)
+        env.terrain.height = types.MethodType(old_height, env.terrain)
+    out, rng = [(env.reset(), 0.0, False, False)], np.random.default_rng(3)
+    for _ in range(steps):
+        a = rng.uniform(-1.0, 1.0, env.act_dim)
+        if old:
+            env.act(a)
+            for _ in range(env.decimation):
+                env.substep()
+                mujoco.mj_step(env.model, env.data)
+            res = env.finish(a)
+        else:
+            res = env.step(a)
+        out.append(res[:4])
+        if res[2] or res[3]:
+            out.append((env.reset(), 0.0, False, False))
+    return out
+
+
+@needs_mujoco
+def test_fast_step_matches_replaced_code(monkeypatch):
+    E.io.set_gait("dynamic")
+    try:
+        new = run(300, old=False)
+        for mod in (mm, E.mm, reward.mm):
+            monkeypatch.setattr(mod, "foot_forces", old_foot_forces)
+            monkeypatch.setattr(mod, "tof_range", old_tof_range)
+        monkeypatch.setattr(reward, "planned_lift", old_planned_lift)
+        ref = run(300, old=True)
+    finally:
+        E.io.set_gait("quasi")
+    assert len(new) == len(ref) and sum(r[2] or r[3] for r in ref) >= 1      # an episode ended and was reset
+    for a, b in zip(new, ref):
+        assert np.array_equal(a[0], b[0]) and a[1:] == b[1:]

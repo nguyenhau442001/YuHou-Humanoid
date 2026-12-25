@@ -105,6 +105,7 @@ class Realism:
         self.nominal = {k: getattr(model, k).copy() for k in fields}
         self.kp = model.actuator_gainprm[self.act, 0].copy()
         self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
+        self.zero, self.one, self.half_db = np.zeros(len(self.act)), np.ones(len(self.act)), np.zeros(len(self.act))
 
     def randomize(self, model, on=True, level=1.0, stress=1.0):
         """New physics for an episode (on=False: the nominal model; level in [0, 1] shrinks every range toward
@@ -160,21 +161,29 @@ class Realism:
     def substep(self, model, data):
         """Before each mj_step: deliver due commands through the play, drive only the error outside the deadband,
         set the speed-dependent torque window."""
-        while self.queue and self.queue[0][0] <= data.time + 1e-9:
-            cmd = self.queue.popleft()[1]
-            if self.frame:
+        t, queue, frame = data.time, self.queue, self.frame
+        while queue and queue[0][0] <= t + 1e-9:
+            cmd = queue.popleft()[1]
+            if frame:
                 self.reg = cmd
             else:
                 self.target = play(self.target, cmd, self.backlash)
-        k = math.floor((data.time - self.phase) / self.frame) if self.frame else None
-        if k != self.frame_k:
-            self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
+        if frame:
+            k = math.floor((t - self.phase) / frame)
+            if k != self.frame_k:
+                self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
+        # force_limits and clip inlined, constants as arrays: a Python scalar costs numpy a conversion per ufunc,
+        # which made up half of this 1 kHz call (same numbers)
         act, dof, qadr = self.ix
+        z, o = self.zero, self.one
+        if self.half_db[0] != self.deadband / 2:
+            self.half_db[:] = self.deadband / 2
         q = data.qpos[qadr]
         err = self.target - q
-        data.ctrl[act] = q + np.sign(err) * np.maximum(np.abs(err) - self.deadband / 2, 0.0)
-        lo, hi = force_limits(self.stall, self.w0, data.qvel[dof])
-        model.actuator_forcerange[act, 0], model.actuator_forcerange[act, 1] = lo, hi
+        data.ctrl[act] = q + np.sign(err) * np.maximum(np.abs(err) - self.half_db, z)
+        r, stall, fr = data.qvel[dof] / self.w0, self.stall, model.actuator_forcerange
+        fr[act, 0] = -stall * np.minimum(np.maximum(o + r, z), o)
+        fr[act, 1] = stall * np.minimum(np.maximum(o - r, z), o)
 
     def sense(self, gravity, gyro, q, dt):
         """Measured gravity vector, gyro and pot angles and velocities from the true ones."""

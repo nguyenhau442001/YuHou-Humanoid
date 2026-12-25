@@ -17,6 +17,7 @@ on sim time, the zero stamp means "start now", hold the last point).
 import math
 import os
 import sys
+import weakref
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -139,32 +140,55 @@ def cad_mjcf(kp=KP, kv=KV, armature=ARMATURE, timestep=TIMESTEP, modelfiledir=No
     return build_mjcf(Path(CAD_URDF).read_text(), resolve, kp, kv, armature, timestep, modelfiledir=modelfiledir)
 
 
+_IDS = weakref.WeakKeyDictionary()     # model -> {prefix: ids}: name lookups cost more than the sensor maths
+
+
+def _ids(model, prefix):
+    """Foot side (0 left, 1 right, -1 none) of each geom, sole, ToF and head body ids of the robot named prefix."""
+    by_prefix = _IDS.setdefault(model, {})
+    if prefix not in by_prefix:
+        side = np.full(model.nbody, -1)
+        for i, s in enumerate("lr"):
+            side[model.body(f"{prefix}{s}_ankle_roll_link").id] = i
+        by_prefix[prefix] = dict(geom_side=side[model.geom_bodyid],
+                                 soles=np.array([model.body(f"{prefix}{s}_sole").id for s in "lr"]),
+                                 tof=model.body(prefix + "tof_link").id, head=model.body(prefix + "head_pitch_link").id)
+    return by_prefix[prefix]
+
+
 def foot_forces(model, data, prefix=""):
     """Normal contact force (N) under the left heel, left toe, right heel, right toe: the four FSR402 pads. A
     contact counts as toe when it is ahead of the ankle in the sole's own frame."""
     out = np.zeros(4)
-    feet = {model.body(f"{prefix}{s}_ankle_roll_link").id: i for i, s in enumerate("lr")}
-    soles = [model.body(f"{prefix}{s}_sole").id for s in "lr"]
-    f6 = np.zeros(6)
-    for k in range(data.ncon):
-        c = data.contact[k]
-        for g in (c.geom1, c.geom2):
-            side = feet.get(int(model.geom_bodyid[g]))
-            if side is None:
-                continue
-            mujoco.mj_contactForce(model, data, k, f6)
-            sole = soles[side]
-            ahead = (data.xmat[sole].reshape(3, 3).T @ (c.pos - data.xpos[sole]))[0] >= 0.0
-            out[2 * side + int(ahead)] += abs(f6[0])
+    if data.ncon == 0:
+        return out
+    ids = _ids(model, prefix)
+    sides = ids["geom_side"][data.contact.geom]           # (ncon, 2): geom1, geom2 of each contact
+    k, j = np.nonzero(sides >= 0)                         # contact by contact, geom1 before geom2
+    if len(k) == 0:
+        return out
+    adr, dim = data.contact.efc_address[k], data.contact.dim[k]
+    if model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL and np.all(dim == 3) and np.all(adr >= 0):
+        e = data.efc_force       # mj_contactForce's normal force: the 4 pyramid edges summed in order
+        force = np.abs(((e[adr] + e[adr + 1]) + e[adr + 2]) + e[adr + 3]).tolist()
+    else:
+        f6, force = np.zeros(6), []
+        for c in k.tolist():
+            mujoco.mj_contactForce(model, data, c, f6)
+            force.append(abs(f6[0]))
+    side, soles = sides[k, j], ids["soles"]
+    x_axis = data.xmat[soles].reshape(2, 3, 3)[side, :, 0]           # each contact's sole x axis in the world
+    ahead = np.einsum("ij,ij->i", x_axis, data.contact.pos[k] - data.xpos[soles][side]) >= 0.0
+    for i, f in zip((2 * side + ahead).tolist(), force):
+        out[i] += f
     return out
 
 
 def tof_range(model, data, max_range=2.0, prefix=""):
     """VL53L0X distance (m) along tof_link's x axis, ignoring the head; max_range when nothing is hit."""
-    tof = model.body(prefix + "tof_link").id
-    geom = np.zeros(1, dtype=np.int32)
-    d = mujoco.mj_ray(model, data, data.xpos[tof], data.xmat[tof].reshape(3, 3)[:, 0], None, 1,
-                      model.body(prefix + "head_pitch_link").id, geom)
+    ids = _ids(model, prefix)
+    tof, geom = ids["tof"], np.zeros(1, dtype=np.int32)
+    d = mujoco.mj_ray(model, data, data.xpos[tof], data.xmat[tof].reshape(3, 3)[:, 0], None, 1, ids["head"], geom)
     return float(d) if 0.0 <= d <= max_range else max_range
 
 

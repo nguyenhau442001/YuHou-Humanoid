@@ -116,9 +116,9 @@ class YuHouScene:
         self.steps += 1
         for e, a in zip(self.envs, actions):
             e.act(a)
-        for _ in range(e0.decimation):
+        for k in range(e0.decimation):
             for e in self.envs:
-                e.substep()
+                e.substep(k)
             mujoco.mj_step(self.model, self.data)
         return [e.finish(a) for e, a in zip(self.envs, actions)]
 
@@ -193,6 +193,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             bodies=[b for b in range(m.nbody) if m.body(b).name.startswith(P)] if P else None,
             frame=sim_realism.FRAME if self.realism2 else 0.0)
         self.obs_delay, self.past = 0, deque(maxlen=decimation)    # physics steps; (IMU xmat, gyro, leg q) each
+        self.delayed = None       # step()'s one reading obs_delay old, in place of past (see substep)
+        self.contact_forces = None   # foot_forces of this step's observation, for the reward
 
         # Disturbance state
         self.perturb_force = np.zeros(3, dtype=np.float64)
@@ -271,6 +273,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             delay = self.toward(*RANDOMIZE["obs_delay_s"], 0.010) if self.domain_rand else 0.010
             self.obs_delay = int(round(delay / self.model.opt.timestep))
             self.past.clear()
+            self.delayed = None
 
         if command is None:
             if getattr(self, "straight_line", False):
@@ -311,6 +314,9 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def _imu_pot(self):
         """IMU gravity, gyro and leg pot angles, obs_delay physics steps old (realism2), else current."""
         d = self.data
+        if self.delayed is not None:
+            xmat, gyro, q = self.delayed
+            return self._imu_gravity(xmat), gyro.copy(), q.copy()
         if self.obs_delay and len(self.past) >= self.obs_delay:
             xmat, gyro, q = self.past[-self.obs_delay]
             return self._imu_gravity(xmat), gyro.copy(), q.copy()
@@ -353,6 +359,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         if self.use_perception:
             tof = mm.tof_range(self.model, d, prefix=self.prefix)
             forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
+            self.contact_forces = forces      # the slip reward's, the same physics state: not computed twice
             if self.real:
                 forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
             return io.obs64(gravity, gyro, acc_z, leg_q_err, leg_dq, self.targets[OBS_ARM], self.prev_action[:12],
@@ -361,24 +368,33 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         if self.use_phase:
             obs.append(io.phase_vec(t))
         if self.use_fsr:
-            obs.append(io.fsr_vec(mm.foot_forces(self.model, d, self.prefix)))
+            self.contact_forces = mm.foot_forces(self.model, d, self.prefix)
+            obs.append(io.fsr_vec(self.contact_forces))
         return np.concatenate(obs).astype(np.float32)
 
     def step(self, action):
         """Execute one RL control step (decimated physics substeps)."""
         self.act(action)
-        for _ in range(self.decimation):
-            self.substep()
+        for k in range(self.decimation):
+            self.substep(k)
             mujoco.mj_step(self.model, self.data)
         return self.finish(action)
 
-    def substep(self):
+    def substep(self, k=None):
+        """Before each physics step. k: its index in a whole control step (step(), YuHouScene): only the one
+        reading _imu_pot will take, obs_delay steps before the step's end, is kept (the same as past[-obs_delay],
+        without a copy every 1 ms); None (a caller stepping on its own clock, sim2sim): every reading, in past."""
         if self.real:
             self.real.substep(self.model, self.data)
         if self.obs_delay:
             d = self.data
-            self.past.append((d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
-                              d.qpos[self.leg_joint_qadr].copy()))
+            if k is None:
+                self.delayed = None
+                self.past.append((d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
+                                  d.qpos[self.leg_joint_qadr].copy()))
+            elif k == self.decimation - self.obs_delay:
+                self.delayed = (d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
+                                d.qpos[self.leg_joint_qadr].copy())
 
     def act(self, action):
         """Before the physics: disturbances and the joint targets of this control step."""
@@ -418,6 +434,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
 
         action_arr = np.asarray(action, dtype=np.float64)
         reward = self._compute_reward(action_arr, terminated=terminated)
+        self.contact_forces = None
 
         self.prev_action = action.copy()
 
