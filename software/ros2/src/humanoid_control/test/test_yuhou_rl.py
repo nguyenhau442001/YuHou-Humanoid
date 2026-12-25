@@ -514,6 +514,18 @@ def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     assert np.linalg.norm(env.perturb_force) > 0 and lo <= env.push_at - first <= hi
 
 
+def test_hurdle_only_under_a_walking_command(check_prerequisites):
+    """A hurdle clips a swing foot: at command 0 (both soles down) it never lifts the robot; walking, it does."""
+    env = env_mod.YuHouEnv(obstacle_rand=True)
+    env.reset()
+    env.obstacle_active, env.step_count = True, 12
+    for cmd, lifted in ((np.zeros(3), False), (np.array([0.5 * env_mod.io.V_REF, 0.0, 0.0]), True)):
+        env.command = cmd
+        z = env.data.qpos[env.qa + 2]
+        env._disturb()
+        assert (env.data.qpos[env.qa + 2] - z == pytest.approx(0.005)) == lifted
+
+
 def test_command_curriculum_scales_every_speed(check_prerequisites):
     """R5: at command level 0 every sampled speed is scale_start times the level-1 one (same draws)."""
     k = env_mod.COMMAND["scale_start"]
@@ -589,7 +601,7 @@ def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeyp
 
 
 def test_minimal_reward_set(check_prerequisites):
-    """--reward minimal: 10 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
+    """--reward minimal: 11 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
     and pays nothing before one whole cycle (a lunge then is unpaid); the action rate sees the previous action, the
     smoothness the two before (a constant action costs 0), the slip the stance feet's speed. Full set by default."""
     import yuhou_policy_io as io
@@ -600,7 +612,7 @@ def test_minimal_reward_set(check_prerequisites):
     a = np.full(env.act_dim, 0.1)
     env.step(np.zeros(env.act_dim))
     r = env.step(a)[1]
-    assert len(env.reward_terms) <= 10 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
+    assert len(env.reward_terms) <= 11 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
     assert env.reward_terms["action_rate"] == pytest.approx(np.sum(a ** 2))
     assert env.reward_terms["action_smooth"] == pytest.approx(np.sum(a[:12] ** 2))     # (a - 0 + 0)^2, legs only
     env.step(a)
@@ -623,6 +635,11 @@ def test_minimal_reward_set(check_prerequisites):
     env.trail.extend([(env.trail[-1][0], 0.0)] * env.trail.maxlen)   # stood a whole cycle under 1 V_REF
     env._compute_reward(a)
     assert env.reward_terms["lin_vel"] == pytest.approx(np.exp(-1.0 / M["lin_sigma"] ** 2), abs=0.01)
+    assert env.reward_terms["stand_still"] == 0.0                     # walking: unpaid
+    env.command = np.zeros(3)                                         # standing: the legs' L1 off the reference
+    env._compute_reward(a)
+    q = env.data.qpos[env.all_joint_qadr[:12]] - env.action_map.ref[:12]
+    assert M["stand_still"] < 0 and env.reward_terms["stand_still"] == pytest.approx(np.sum(np.abs(q)))
     assert env._compute_reward(a, terminated=True) == FALL
 
 

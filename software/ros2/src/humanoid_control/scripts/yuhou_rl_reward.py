@@ -147,7 +147,7 @@ class Reward:
         return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
     def _minimal_reward(self, action):
-        """REWARD_MINIMAL: 10 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
+        """REWARD_MINIMAL: 11 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
         whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
@@ -177,6 +177,8 @@ class Reward:
             "action_rate": np.sum((action - self.action_before) ** 2),
             "feet_slip": self._foot_slip(),
             "action_smooth": np.sum((action - 2.0 * self.action_before + self.action_before2)[:12] ** 2),
+            "stand_still": float(np.all(np.abs(self.command) / io.speed_scale() < 0.1))
+            * float(np.sum(np.abs(self.data.qpos[self.all_joint_qadr[:12]] - self.action_map.ref[:12]))),
         }
         self.action_before2 = self.action_before
         self.reward_terms = terms

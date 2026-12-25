@@ -7,6 +7,7 @@ A mixin of yuhou_rl_env.YuHouEnv."""
 import numpy as np
 
 from yuhou_rl_config import RANDOMIZE as R
+import yuhou_policy_io as io
 
 
 def slope_gravity(level=1.0):
@@ -103,9 +104,11 @@ class Randomize:
         else:
             self.data.xfrc_applied[self.base_id, :3] = 0.0
 
-        # Obstacle hurdle domain randomization
+        # Obstacle hurdle domain randomization: a swing foot clips it, so only under a walking command (both soles
+        # sit under the hurdle height at a stand, which lifted the whole robot every 0.5 s in ~43 % of episodes)
         if self.domain_rand or self.obstacle_rand:
-            if getattr(self, "obstacle_active", False) and (self.step_count % 25 == 12):
+            walking = np.any(np.abs(self.command) / io.speed_scale() >= 0.1)
+            if getattr(self, "obstacle_active", False) and walking and (self.step_count % 25 == 12):
                 l_z = self.data.xpos[self.sole_ids[0]][2]
                 r_z = self.data.xpos[self.sole_ids[1]][2]
                 swing_z = max(l_z, r_z)

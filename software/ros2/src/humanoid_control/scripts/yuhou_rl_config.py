@@ -53,6 +53,9 @@ REWARD_MINIMAL = {
     # RMS above 5 Hz reads 0.019, gen 2 at 0.44 deg (gate 0.25) 0.055. Exploration (std 0.1) adds 6 std^2 x 12 =
     # 0.72, a step cost of 0.72 (~10 % of the step's reward, the share legged_gym's action_rate takes at std 1).
     "action_smooth": -1.0,
+    # legged_gym _reward_stand_still (Rudin et al. 2022): sum |leg joint - reference| (rad) under a command ~0 (every
+    # component under 0.1 V_REF / W_REF). Linear, so a small clock-locked sway still costs; s17 gen 3 at stand 0.73.
+    "stand_still": -1.0,
     "lin_sigma": 0.5,           # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
 }
 
