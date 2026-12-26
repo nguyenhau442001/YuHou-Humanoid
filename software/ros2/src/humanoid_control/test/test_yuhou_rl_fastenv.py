@@ -137,6 +137,27 @@ def test_fast_step_matches_replaced_code(monkeypatch):
     assert len(indexed) == len(new)
 
 
+@needs_mujoco
+def test_training_model_without_visual_meshes_is_bit_identical(monkeypatch):
+    """The terrain model drops the visual meshes (4.3 -> 0.2 MB a robot): a 200-step rollout gives the same numbers
+    as the model that keeps them, and the inertials, collision geoms and ToF ray do not change."""
+    build = E.yuhou_rl_terrain.build_model
+    lean, full = build(), build(visual=True)
+    assert lean.nmesh == 0 and full.nmesh > 0 and lean.nbuffer < full.nbuffer / 10
+    for f in ("body_mass", "body_inertia", "body_ipos", "body_iquat", "body_pos", "body_quat"):
+        assert np.array_equal(getattr(lean, f), getattr(full, f))
+    E.io.set_gait("dynamic")
+    try:
+        new = run(200, old=False)
+        monkeypatch.setattr(E.yuhou_rl_terrain, "build_model", lambda: build(visual=True))
+        ref = run(200, old=False)
+    finally:
+        E.io.set_gait("quasi")
+    assert len(new) == len(ref)
+    for a, b in zip(new, ref):
+        assert np.array_equal(a[0], b[0]) and a[1:] == b[1:]
+
+
 def test_sim_dt_keeps_the_control_step():
     """--sim-dt 0.002: half the physics steps per 20 ms control step, and the env still walks."""
     import yuhou_rl_env as E

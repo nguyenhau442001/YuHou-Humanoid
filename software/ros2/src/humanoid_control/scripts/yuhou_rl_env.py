@@ -572,7 +572,8 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
         envs = [e for sc in scenes for e in sc.envs]
     else:
         _, xml = build_yuhou_model()
-        envs = [YuHouEnv(model=mujoco.MjModel.from_xml_string(xml), **kwargs) for _ in range(n)]
+        envs = [YuHouEnv(model=None if kwargs.get("terrain") else mujoco.MjModel.from_xml_string(xml), **kwargs)
+                for _ in range(n)]        # terrain: each robot builds its own model
         scenes = None
     ret, length = np.zeros(n), np.zeros(n, dtype=int)
     while True:

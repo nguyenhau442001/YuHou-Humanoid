@@ -23,9 +23,12 @@ ELEV = 0.4          # m: heights span -ELEV / 2 .. +ELEV / 2
 KINDS = tuple(C["kinds"])
 
 
-def build_model():
-    """The single-robot twin (yuhou_rl_model.build_yuhou_model) with its floor plane made a flat heightfield."""
+def build_model(visual=False):
+    """The single-robot twin (yuhou_rl_model.build_yuhou_model) with its floor plane made a flat heightfield. visual
+    False drops the 40 visual meshes (no contact, no mass; the ToF ray met none in 6000 random-action steps): 4.3 ->
+    0.2 MB a robot, the same physics and observations bit for bit (test_yuhou_rl_fastenv)."""
     spec = mujoco.MjSpec.from_string(mm.cad_mjcf())
+    spec.compiler.discardvisual = not visual
     n = int(round(C["size_m"] / C["cell_m"])) + 1
     spec.add_hfield(name="terrain", size=[C["size_m"] / 2, C["size_m"] / 2, ELEV, 0.05], nrow=n, ncol=n,
                     userdata=[0.5] * (n * n))
