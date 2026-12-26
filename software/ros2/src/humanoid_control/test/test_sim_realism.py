@@ -122,6 +122,35 @@ def test_deadband_and_no_load_speed():
 
 
 @needs_mujoco
+def test_long_step_armature():
+    """sim_dt 4 ms raises the servo armature (2 ms and 1 ms keep the model's); with it the lifted knee stepped 1 rad
+    stays near its no-load speed, without it the stall torque held 4 ms overshoots that several times."""
+    arm = E.YuHouEnv(realism=True).model.dof_armature.copy()
+    assert np.array_equal(E.YuHouEnv(realism=True, sim_dt=0.002).model.dof_armature, arm)
+    k = E.gait.JOINTS.index("l_knee")
+    peaks = []
+    for long_arm in (False, True):
+        np.random.seed(0)
+        env = E.YuHouEnv(realism=True, sim_dt=0.004)
+        r, m, d = env.real, env.model, env.data
+        assert np.all(m.dof_armature[6:] == max(arm[6], E.LONG_STEP_ARMATURE)) and not m.dof_armature[:6].any()
+        if not long_arm:
+            m.dof_armature[:] = arm
+        m.opt.gravity[:], r.latency = 0.0, 0.0
+        env.reset(command=[0, 0, 0])
+        d.qpos[env.qa + 2] += 0.5
+        r.target = d.qpos[r.qadr].copy()
+        r.target[k] += 1.0
+        peak = 0.0
+        for _ in range(100):
+            r.substep(m, d)
+            mujoco.mj_step(m, d)
+            peak = max(peak, abs(d.qvel[r.dof[k]]) / r.w0[k])
+        peaks.append(peak)
+    assert peaks[0] > 2.5 and 0.7 < peaks[1] <= 1.15, peaks      # 3.0 and 1.07 (1 ms: 1.05)
+
+
+@needs_mujoco
 def test_env_stands_with_realism():
     np.random.seed(3)
     env = E.YuHouEnv(realism=True, max_episode_steps=150)

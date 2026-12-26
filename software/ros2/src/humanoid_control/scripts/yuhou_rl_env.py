@@ -86,6 +86,12 @@ def dynamic_modes(n=100):
     return sorted({io._gait_mode(c) for c in cmds})
 
 
+# physics steps longer than LONG_STEP (sim_dt 4 ms) give every servo at least LONG_STEP_ARMATURE (kg m^2): at
+# 2e-5 the knee and ankle links (0.2-0.4 g m^2 seen by the joint) ring on the explicit servo spring (kp dt^2 / I up
+# to 3 at 4 ms) and a stall torque held 4 ms takes them to 3-6x the no-load speed. 1e-3 moves 1 ms rollouts 0.31
+# deg RMS (2 ms steps: 0.39); a hobby servo's reflected rotor inertia is likely larger still (MEASURE). Constraint
+# softness keeps the model's (dof_invweight0 not recomputed)
+LONG_STEP, LONG_STEP_ARMATURE = 0.0025, 1e-3
 PRIV_DIM = 16
 PRIV_NAMES = ["base_vx", "base_vy", "base_vz", "base_height", "floor_mu", "payload", "push_x", "push_y", "push_z",
               "dr_level", "l_sole_z", "r_sole_z", "bus_v", "load_a", "l_hip_roll_temp", "r_hip_roll_temp"]
@@ -139,7 +145,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
         ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait). terrain: a heightfield floor
         redrawn every episode (yuhou_rl_terrain; single-robot models only). sim_dt > 0: physics step (s) instead of the
-        model's 1 ms, decimation set to keep the 20 ms control step (training speed; 2 ms kept the 1 ms behaviour).
+        model's 1 ms, decimation set to keep the 20 ms control step (training speed; 2 ms kept the 1 ms behaviour, 4 ms
+        with LONG_STEP_ARMATURE).
         push_kick > 0: pushes are base velocity kicks of up to this (m/s) per axis; push_scale: push force multiplier
         (yuhou_rl_randomize)."""
         self.push_kick, self.push_scale = float(push_kick), float(push_scale)
@@ -158,6 +165,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             if self.shared:
                 raise ValueError("sim_dt needs one robot per model (--robots-per-env 1)")
             self.model.opt.timestep, decimation = sim_dt, int(round(io.CONTROL_DT / sim_dt))
+            if sim_dt > LONG_STEP:      # dofs 6..: the servos (one robot, after its free joint)
+                np.maximum(self.model.dof_armature[6:], LONG_STEP_ARMATURE, out=self.model.dof_armature[6:])
         self.data = data if self.shared else mujoco.MjData(self.model)
         self.decimation = decimation
         self.max_episode_steps = max_episode_steps
