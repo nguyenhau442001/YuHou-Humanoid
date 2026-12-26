@@ -150,39 +150,28 @@ class Reward:
         """REWARD_MINIMAL: 11 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
         whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
-        r_mat = self.data.xmat[self.base_id].reshape(3, 3)
+        total, terms = minimal_rewards(self._minimal_row(action)[None])
+        self.reward_terms = {k: v[0] for k, v in terms.items()}
+        return float(total[0])
+
+    def _minimal_row(self, action):
+        """This robot's inputs to minimal_rewards, one row (layout there); moves its trail and action history on."""
+        d, b = self.data, self.base_id
+        r_mat = d.xmat[b].reshape(3, 3)
         if self.step_count <= 1:      # tracking: mean (vx, vy, wz) over the last gait cycle (gate 1's measure)
             self.trail = deque(maxlen=round(io.PHASE_PERIOD / self.control_dt) + 1)
             self.action_before2 = self.action_before      # the action two steps back, for action_smooth
-        self.trail.append((self.data.xpos[self.base_id][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
+        self.trail.append((d.xpos[b][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
         (p0, y0), (p1, y1) = self.trail[0], self.trail[-1]
-        d, c, s = p1 - p0, np.cos(y1), np.sin(y1)
-        v = np.array([c * d[0] + s * d[1], c * d[1] - s * d[0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi])
-        err = (v / io.PHASE_PERIOD - self.command) / io.speed_scale()
-        full = float(len(self.trail) == self.trail.maxlen)
-        pitch_err, roll_err = self._tilt_error(r_mat)
-        soles = [self.data.xpos[s] for s in self.sole_ids]
-        planned = planned_lift(self.action_map.ref, self.action_map.ref_roll)
-        tilt = sum(self.data.xmat[s][6] ** 2 + self.data.xmat[s][7] ** 2 for s in self.sole_ids)
-        gap = float((soles[0] - soles[1]) @ r_mat[:, 1])                  # left of right, along the base's y
-        lift = abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1]))   # above the floor
-        terms = {
-            "lin_vel": full * np.exp(-(err[0] ** 2 + err[1] ** 2) / M["lin_sigma"] ** 2),
-            "ang_vel": full * np.exp(-err[2] ** 2),
-            "foot_height": np.exp(-((lift - planned) / (0.5 * gait.LIFT)) ** 2),
-            "posture": self._posture(),
-            "feet": tilt + max(0.0, gait.HIP_Y - gap) / gait.HIP_Y,
-            "alive": 1.0,
-            "upright": np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025),
-            "action_rate": ((action - self.action_before) ** 2).sum(),      # ndarray methods: np.sum's numbers
-            "feet_slip": self._foot_slip(),
-            "action_smooth": ((action - 2.0 * self.action_before + self.action_before2)[:12] ** 2).sum(),
-            "stand_still": float((np.abs(self.command) / io.speed_scale() < 0.1).all())
-            * float(np.abs(self.data.qpos[self.all_joint_qadr[:12]] - self.action_map.ref[:12]).sum()),
-        }
+        soles, (m0, m1), g = [d.xpos[s] for s in self.sole_ids], d.xmat[self.sole_ids], self.model.opt.gravity
+        row = np.concatenate((d.xmat[b], p0, p1, [y0, y1], self.command, [
+            float(len(self.trail) == self.trail.maxlen), g[0], g[2], self.action_map.ref_roll if self.use_residual else
+            0.0, abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1])),     # above the floor
+            planned_lift(self.action_map.ref, self.action_map.ref_roll), m0[6], m0[7], m1[6], m1[7],
+            float((soles[0] - soles[1]) @ r_mat[:, 1]), self._foot_slip()],           # gap: left of right, base y
+            d.qpos[self.all_joint_qadr], self.action_map.ref, action, self.action_before, self.action_before2))
         self.action_before2 = self.action_before
-        self.reward_terms = terms
-        return float(sum(M[k] * v for k, v in terms.items()))
+        return row
 
     def _posture(self):
         """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""
@@ -209,3 +198,39 @@ class Reward:
         slip = sum(np.linalg.norm(p1 - p0) for (p0, on0), (p1, on1) in zip(self.feet, feet) if on0 and on1)
         self.feet = feet
         return float(slip / self.control_dt / io.V_REF)
+
+
+def minimal_rewards(X):
+    """REWARD_MINIMAL total and terms ([robots] each) of the rows of X, one robot's Reward._minimal_row each: base
+    xmat (9), trail start and end xy (2 + 2) and yaw (2), command (3), trail full, gravity x and z, reference roll,
+    sole lift, planned lift, soles' xmat[6:8] (4), feet gap and slip (30 values), then the 20 joints, their reference,
+    and the action, the previous one and the one before (n each). Many robots in one call: [robots] numpy ops."""
+    R, (y0, y1), cmd, ss = X[:, :9].reshape(-1, 3, 3), X[:, 13:15].T, X[:, 15:18], io.speed_scale()
+    full, gx, gz, roll, lift, planned, t0, t1, t2, t3, gap, slip = X[:, 18:30].T
+    d, c, s = X[:, 11:13] - X[:, 9:11], np.cos(y1), np.sin(y1)
+    v = np.stack([c * d[:, 0] + s * d[:, 1], c * d[:, 1] - s * d[:, 0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi], 1)
+    err = (v / io.PHASE_PERIOD - cmd) / ss
+    p2 = np.float_power      # x ** 2 of a Python or numpy scalar is libm's pow, not always x * x as an array's
+    pitch = np.arctan2(-R[:, 2, 0], np.sqrt(p2(R[:, 2, 1], 2) + p2(R[:, 2, 2], 2))) - np.arctan2(-gx, -gz)
+    roll = np.arctan2(R[:, 2, 1], R[:, 2, 2]) - roll
+    q, ref, (a, a1, a2) = X[:, 30:50], X[:, 50:70], np.split(X[:, 70:], 3, axis=1)
+    c = np.abs(cmd) / ss
+    stand = (c < 0.1).all(axis=1)
+    std = np.where(stand[:, None], STD["stand"], np.where((c[:, 0] > RUN_VX)[:, None], STD["run"], STD["walk"]))
+    terms = {
+        "lin_vel": full * np.exp(-(p2(err[:, 0], 2) + p2(err[:, 1], 2)) / M["lin_sigma"] ** 2),
+        "ang_vel": full * np.exp(-p2(err[:, 2], 2)),
+        "foot_height": np.exp(-p2((lift - planned) / (0.5 * gait.LIFT), 2)),
+        "posture": np.exp(-(((q - ref) / std) ** 2).mean(axis=1)),
+        "feet": (p2(t0, 2) + p2(t1, 2)) + (p2(t2, 2) + p2(t3, 2)) + np.maximum(0.0, gait.HIP_Y - gap) / gait.HIP_Y,
+        "alive": np.ones(len(X)),
+        "upright": np.exp(-(p2(pitch, 2) + p2(roll, 2)) / 0.025),
+        "action_rate": ((a - a1) ** 2).sum(axis=1),
+        "feet_slip": slip,
+        "action_smooth": ((a - 2.0 * a1 + a2)[:, :12] ** 2).sum(axis=1),
+        "stand_still": stand * np.abs(q[:, :12] - ref[:, :12]).sum(axis=1),
+    }
+    total = 0
+    for k, x in terms.items():
+        total = total + M[k] * x
+    return total, terms

@@ -401,8 +401,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             if sub:
                 sub(m, d)
             if k == keep:
-                self.delayed = (d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
-                                d.qpos[self.leg_joint_qadr].copy())
+                self._keep()
             step(m, d)
         return self.finish(action)
 
@@ -419,8 +418,13 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                 self.past.append((d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
                                   d.qpos[self.leg_joint_qadr].copy()))
             elif k == self.decimation - self.obs_delay:
-                self.delayed = (d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
-                                d.qpos[self.leg_joint_qadr].copy())
+                self._keep()
+
+    def _keep(self):
+        """Keep this physics step's IMU and pot reading, the one _imu_pot takes (obs_delay)."""
+        d = self.data
+        self.delayed = (d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
+                        d.qpos[self.leg_joint_qadr].copy())
 
     def act(self, action):
         """Before the physics: disturbances and the joint targets of this control step."""
@@ -438,8 +442,9 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.targets = full_ctrl
         self.raw_action = raw_action
 
-    def finish(self, action):
-        """After the physics: sensors, reward, termination."""
+    def finish(self, action, defer=False):
+        """After the physics: sensors, reward, termination. defer (the minimal reward): the reward's inputs in its
+        place unless terminated, for reward.minimal_rewards over many robots (step_batch)."""
         raw_action = self.raw_action
         self.thermal.step(self.control_dt, self.data.actuator_force[self.hip_roll_act], HIP_ROLL_STALL)
 
@@ -458,7 +463,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         truncated = bool(self.step_count >= self.episode_limit)
 
         action_arr = np.asarray(action, dtype=np.float64)
-        reward = self._compute_reward(action_arr, terminated=terminated)
+        reward = self._minimal_row(action_arr) if defer and not terminated else \
+            self._compute_reward(action_arr, terminated=terminated)
         self.contact_forces = None
 
         self.prev_action = action.copy()
@@ -574,9 +580,37 @@ def _load_reference_table(path):
     io.preload_reference(modes, float(t["dt"]), t["base"], t["roll"], t["arm"] if "arm" in t else None)
 
 
-def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
+# robots step_batch steps together: numpy's per-call cost spread over more of them, but their physics interleaved
+# step by step runs further out of cache (200 robots: 16 and 64 save 8-9 % of the cycles a robot-step, 200 ~8-17 %)
+BATCH = 64
+
+
+def step_batch(envs, actions, batch):
+    """YuHouEnv.step of every robot of a worker, one MjModel each, the realism substep done for all of them at once
+    (batch: their sim_realism.RealismBatch): the same numbers, robot by robot, as calling each one's step."""
+    for e, a in zip(envs, actions):
+        e.act(a)
+        e.real.draw(len(LEG_JOINTS), e.control_dt, e.use_perception)     # finish's sensor noise, in step()'s order
+    batch.start()
+    dec, step = envs[0].decimation, mujoco.mj_step
+    keep = [[e for e in envs if e.obs_delay and dec - e.obs_delay == k] for k in range(dec)]
+    for k in range(dec):
+        batch.substep()
+        for e in keep[k]:
+            e._keep()
+        for m, d in batch.md:
+            step(m, d)
+    res = [e.finish(a, defer=e.reward_set == "minimal") for e, a in zip(envs, actions)]
+    rows = [i for i, r in enumerate(res) if isinstance(r[1], np.ndarray)]
+    if rows:
+        for i, r in zip(rows, reward.minimal_rewards(np.stack([res[i][1] for i in rows]))[0].tolist()):
+            res[i] = (res[i][0], r) + res[i][2:]
+    return res
+
+
+def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None, batched=True):
     """Process hosting n robots, robots_per_env to a scene; answers ("reset" | "step", actions) with stacked
-    results, robot by robot."""
+    results, robot by robot. batched: one model a robot, steps them BATCH at a time (step_batch, the same numbers)."""
     np.random.seed(seed)
     if table:
         _load_reference_table(table)
@@ -588,6 +622,9 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
         envs = [YuHouEnv(model=None if kwargs.get("terrain") else mujoco.MjModel.from_xml_string(xml), **kwargs)
                 for _ in range(n)]        # terrain: each robot builds its own model
         scenes = None
+        batched = batched and all(e.real and e.decimation == envs[0].decimation for e in envs)
+        batches = [(k, es, sim_realism.RealismBatch([e.real for e in es], [e.model for e in es], [e.data for e in es]))
+                   for k, es in ((k, envs[k:k + BATCH]) for k in range(0, n, BATCH))] if batched else None
     ret, length = np.zeros(n), np.zeros(n, dtype=int)
     while True:
         try:
@@ -610,7 +647,8 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
                     res += sc.step(data[k:k + len(sc.envs)])
                     k += len(sc.envs)
             else:
-                res = [e.step(a) for e, a in zip(envs, data)]
+                res = [r for k, es, b in batches for r in step_batch(es, data[k:k + len(es)], b)] if batches else \
+                    [e.step(a) for e, a in zip(envs, data)]
             out, episodes, finals = [], [], {}
             for i, (e, (o, r, te, tr, _)) in enumerate(zip(envs, res)):
                 ret[i] += r

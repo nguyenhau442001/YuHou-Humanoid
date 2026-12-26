@@ -168,3 +168,39 @@ def test_sim_dt_keeps_the_control_step():
     for _ in range(25):
         obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
     assert np.all(np.isfinite(obs)) and not term
+
+
+class Conn:
+    """A worker's pipe: a reset, then `steps` steps of n robots' fixed actions; keeps what the worker sends."""
+    def __init__(self, steps, n):
+        rng = np.random.default_rng(5)
+        self.cmds = [("reset", None)] + [("step", rng.normal(0.0, 0.3, (n, 32))) for _ in range(steps)]
+        self.out = []
+
+    def recv(self):
+        if not self.cmds:
+            raise EOFError
+        return self.cmds.pop(0)
+
+    def send(self, x):
+        self.out.append(x)
+
+
+@needs_mujoco
+def test_batched_worker_matches_robot_by_robot(monkeypatch):
+    """step_batch (3 robots at a time: realism substep and minimal reward as [robots, ...] numpy ops) sends the same
+    obs, rewards, dones, episodes and final observations as stepping each robot on its own: 8 robots, 300 steps."""
+    monkeypatch.setattr(E, "BATCH", 3)
+    E.io.set_gait("dynamic")
+    try:
+        new, ref = Conn(300, 8), Conn(300, 8)
+        for conn, batched in ((new, True), (ref, False)):
+            E._worker(conn, 8, dict(KW, sim_dt=0.002, push_scale=1.5), 11, batched=batched)
+    finally:
+        E.io.set_gait("quasi")
+    new, ref = new.out, ref.out
+    assert np.array_equal(new[0], ref[0]) and len(new) == len(ref) == 301
+    assert sum(len(r[4]) for r in ref) >= 2                         # episodes ended and robots were reset
+    for a, b in zip(new[1:], ref[1:]):
+        assert all(np.array_equal(x, y) for x, y in zip(a[:4], b[:4])) and a[4] == b[4]
+        assert a[5].keys() == b[5].keys() and all(np.array_equal(a[5][k], b[5][k]) for k in a[5])

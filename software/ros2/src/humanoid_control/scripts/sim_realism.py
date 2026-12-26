@@ -109,6 +109,7 @@ class Realism:
         self.zero, self.half_db = np.zeros(n), np.zeros(n)
         self.one2, self.zero2, self.u, self.stall2 = np.ones((2, n)), np.zeros((2, n)), np.empty((2, n)), None
         self.live = None      # (model, data, views of this robot's q, qvel, ctrl, torque window): see substep
+        self.noise = deque()  # this step's sensor draws, taken ahead by draw()
 
     def randomize(self, model, on=True, level=1.0, stress=1.0):
         """New physics for an episode (on=False: the nominal model; level in [0, 1] shrinks every range toward
@@ -142,7 +143,7 @@ class Realism:
         """Episode start, after the environment set its torque limits (sag) and the standing pose."""
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         self.target = np.asarray(q_target, dtype=float).copy()
-        self.queue = deque()
+        self.queue, self.noise = deque(), deque()
         self.reg, self.frame_k = self.target.copy(), None     # PCA9685 register, frame index of the last edge
         self.phase = self.rng.uniform(0.0, self.frame) if self.frame else 0.0
         self.bias = self.rng.uniform(-GYRO_BIAS, GYRO_BIAS, 3)
@@ -164,7 +165,12 @@ class Realism:
     def substep(self, model, data):
         """Before each mj_step: deliver due commands through the play, drive only the error outside the deadband,
         set the speed-dependent torque window."""
-        t, queue, frame = data.time, self.queue, self.frame
+        self.deliver(data.time)
+        self.drive(model, data)
+
+    def deliver(self, t):
+        """substep's commands: the due ones through the play (frame: held to the next PWM frame edge)."""
+        queue, frame = self.queue, self.frame
         while queue and queue[0][0] <= t + 1e-9:
             cmd = queue.popleft()[1]
             if frame:
@@ -175,6 +181,9 @@ class Realism:
             k = math.floor((t - self.phase) / frame)
             if k != self.frame_k:
                 self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
+
+    def drive(self, model, data):
+        """substep's servo law: control and torque window (RealismBatch: many robots at once)."""
         # force_limits and clip inlined, constants as arrays: a Python scalar costs numpy a conversion per ufunc,
         # which made up half of this 1 kHz call. copysign(m, err) is sign(err) * m, the window's two sides are
         # clipped in one (2, n) pass, stall2 is (-stall, stall), and with contiguous ids (slices) q, qvel, ctrl and
@@ -199,24 +208,71 @@ class Realism:
         if self.live[2] is None:
             data.ctrl[act], model.actuator_forcerange[act] = ctrl, fr.T
 
+    def draw(self, n_pots, dt, contact):
+        """The random numbers of the next sense (contact: and sense_contact) call, drawn now in their order: robots
+        stepped as a batch (each one's act, then the physics of all, then each one's sensors) draw the numbers
+        robot by robot, in the order of stepping each one on its own."""
+        r, s = self.rng, math.sqrt(dt)
+        self.noise = deque([r.normal(0, GYRO_WALK * s, 3), r.normal(0, GRAVITY_NOISE, 3), r.normal(0, GYRO_NOISE, 3),
+                            r.normal(0, POT_NOISE, n_pots)])
+        if contact:
+            self.noise += [r.normal(0, FSR_DRIFT * s, 4), r.normal(0, FSR_NOISE, 4), r.uniform(0, 1, 4), r.uniform()]
+            if self.noise[-1] >= TOF_DROP:
+                self.noise.append(r.normal(0, TOF_NOISE))
+            self.noise.append(r.normal(0, ACC_NOISE))
+
+    def _rand(self, kind, *args):
+        """self.rng.kind(*args), or the next number draw() took ahead."""
+        return self.noise.popleft() if self.noise else getattr(self.rng, kind)(*args)
+
     def sense(self, gravity, gyro, q, dt):
         """Measured gravity vector, gyro and pot angles and velocities from the true ones."""
-        r = self.rng
-        self.bias += r.normal(0, GYRO_WALK * math.sqrt(dt), 3)       # math.sqrt, clip: the numpy numbers
-        g = self.imu_rot @ gravity + r.normal(0, GRAVITY_NOISE, 3)
-        w = self.imu_rot @ gyro + self.bias + r.normal(0, GYRO_NOISE, 3)
-        qm = np.round((q + self.offset + r.normal(0, POT_NOISE, len(q))) / POT_LSB) * POT_LSB
+        r = self._rand
+        self.bias += r("normal", 0, GYRO_WALK * math.sqrt(dt), 3)       # math.sqrt, clip: the numpy numbers
+        g = self.imu_rot @ gravity + r("normal", 0, GRAVITY_NOISE, 3)
+        w = self.imu_rot @ gyro + self.bias + r("normal", 0, GYRO_NOISE, 3)
+        qm = np.round((q + self.offset + r("normal", 0, POT_NOISE, len(q))) / POT_LSB) * POT_LSB
         dq = np.zeros_like(qm) if self.q_prev is None else (qm - self.q_prev) / dt
         self.q_prev = qm
         return g / np.linalg.norm(g), w, qm, dq
 
     def sense_contact(self, forces, acc_z, tof_m, tof_max, dt):
         """Measured FSR forces (N; heel, toe, heel, toe), accelerometer z and ToF range from the true ones."""
-        r = self.rng
-        self.fsr_drift += r.normal(0, FSR_DRIFT * math.sqrt(dt), 4)
-        f = self.fsr_gain * np.asarray(forces, float) + self.fsr_offset + self.fsr_drift + r.normal(0, FSR_NOISE, 4)
+        r = self._rand
+        self.fsr_drift += r("normal", 0, FSR_DRIFT * math.sqrt(dt), 4)
+        f = self.fsr_gain * np.asarray(forces, float) + self.fsr_offset + self.fsr_drift + r("normal", 0, FSR_NOISE, 4)
         self.fsr = play(self.fsr, f, FSR_HYST)
         f = clip(self.fsr, 0.0, FSR_MAX)
-        f[(f < FSR_ON) | self.fsr_dead | (r.uniform(0, 1, 4) < FSR_DROP)] = 0.0
-        tof = tof_max if r.uniform() < TOF_DROP else tof_m * self.tof_gain + r.normal(0, TOF_NOISE)
-        return f, acc_z + r.normal(0, ACC_NOISE), float(clip(tof, 0.0, tof_max))
+        f[(f < FSR_ON) | self.fsr_dead | (r("uniform", 0, 1, 4) < FSR_DROP)] = 0.0
+        tof = tof_max if r("uniform") < TOF_DROP else tof_m * self.tof_gain + r("normal", 0, TOF_NOISE)
+        return f, acc_z + r("normal", 0, ACC_NOISE), float(clip(tof, 0.0, tof_max))
+
+
+class RealismBatch:
+    """Realism.substep of many robots, one MjModel and MjData each, with the servo law (drive) in [robots, joints]
+    numpy ops: the same numbers, element by element, without numpy's per-call overhead paid robot by robot."""
+
+    def __init__(self, reals, models, datas):
+        assert all(isinstance(i, slice) for r in reals for i in r.ix), "contiguous ids (views) only"
+        self.reals, self.datas, self.md, n = reals, datas, list(zip(models, datas)), len(reals[0].act)
+        self.q = [d.qpos[r.ix[2]] for r, d in zip(reals, datas)]
+        self.v = [d.qvel[r.ix[1]] for r, d in zip(reals, datas)]
+        self.out = [(d.ctrl[r.ix[0]], m.actuator_forcerange[r.ix[0]].T) for r, m, d in zip(reals, models, datas)]
+        self.w0, self.shape = np.stack([r.w0 for r in reals]), (len(reals), n)
+
+    def start(self):
+        """Before a control step's physics: the episode's deadband and stall torque of each robot."""
+        self.half = np.array([r.deadband / 2 for r in self.reals])[:, None]
+        s = np.stack([r.stall for r in self.reals])
+        self.stall2 = np.stack([-s, s], axis=1)
+
+    def substep(self):
+        for r, d in zip(self.reals, self.datas):
+            r.deliver(d.time)
+        q, v = np.concatenate(self.q).reshape(self.shape), np.concatenate(self.v).reshape(self.shape)
+        err = np.stack([r.target for r in self.reals]) - q
+        ctrl = q + np.copysign(np.maximum(np.abs(err) - self.half, 0.0), err)
+        r = v / self.w0
+        fr = self.stall2 * np.minimum(np.maximum(np.stack([1.0 + r, 1.0 - r], axis=1), 0.0), 1.0)
+        for (c, f), ci, fi in zip(self.out, ctrl, fr):
+            c[:], f[:] = ci, fi
