@@ -8,7 +8,9 @@ on the retired twin) are refused.
 
 Subscribes:
     /joint_states   sensor_msgs/JointState (position, velocity, effort = servo torque)
-    /imu            sensor_msgs/Imu (orientation, gyro, specific force) in imu_link
+    /imu            sensor_msgs/Imu (orientation, gyro, specific force) in imu_link; with no orientation
+                    (orientation_covariance[0] = -1, REP-145: the raw MPU6050) gravity comes from
+                    yuhou_attitude.GravityFilter on the accelerometer and gyro
     /foot_forces    std_msgs/Float32MultiArray, N under L heel, L toe, R heel, R toe
     /tof            sensor_msgs/Range (VL53L0X)
     /cmd_vel        geometry_msgs/Twist
@@ -36,6 +38,7 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from yuhou_attitude import GravityFilter  # noqa: E402
 from yuhou_fsm import RobotFSM  # noqa: E402
 import yuhou_gait as gait  # noqa: E402
 import yuhou_policy_io as io  # noqa: E402
@@ -173,6 +176,7 @@ def make_rl_node():
                           gyro=np.zeros(3), acc_z=9.81, foot_forces=np.zeros(4), tof_m=io.TOF_MAX,
                           command=np.zeros(3))
             self.has_joint_state = self.has_imu = False
+            self.attitude, self.imu_stamp = GravityFilter(), None
             self.fsm, self.autostart = RobotFSM(self.runner, m["control_dt"]), self.declare_parameter(
                 "autostart", False).value
             self.pub_state, self.last_state = self.create_publisher(String, "/yuhou/fsm_state", 10), None
@@ -200,11 +204,17 @@ def make_rl_node():
             self.has_joint_state = True
 
         def on_imu(self, msg):
-            q = msg.orientation
-            self.s["gravity"] = quat_to_rot_matrix(q.x, q.y, q.z, q.w).T @ np.array([0.0, 0.0, -1.0])
-            g = msg.angular_velocity
+            g, a = msg.angular_velocity, msg.linear_acceleration
             self.s["gyro"] = np.array([g.x, g.y, g.z])
-            self.s["acc_z"] = msg.linear_acceleration.z
+            self.s["acc_z"] = a.z
+            if msg.orientation_covariance[0] < 0:                # no orientation: estimate gravity here
+                t = msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec
+                dt = 0.0 if self.imu_stamp is None else min(max(t - self.imu_stamp, 0.0), 0.05)
+                self.imu_stamp = t
+                self.s["gravity"] = self.attitude.update([a.x, a.y, a.z], self.s["gyro"], dt)
+            else:
+                q = msg.orientation
+                self.s["gravity"] = quat_to_rot_matrix(q.x, q.y, q.z, q.w).T @ np.array([0.0, 0.0, -1.0])
             self.has_imu = True
 
         def on_feet(self, msg):
