@@ -13,6 +13,7 @@ from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_MINIMAL as M, R
 import yuhou_policy_io as io
 
 SOLES = ("l_sole", "r_sole")
+TORQUE_SOFT = 0.8      # torque_limits: share of each servo's stall torque that is free (legged_gym soft_torque_limit)
 STD = {k: np.array([v[j[2:] if j[:2] in ("l_", "r_") else j] for j in gait.JOINTS]) for k, v in POSTURE_STD.items()}
 
 
@@ -147,7 +148,7 @@ class Reward:
         return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
     def _minimal_reward(self, action):
-        """REWARD_MINIMAL: 11 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
+        """REWARD_MINIMAL: 12 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
         whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         total, terms = minimal_rewards(self._minimal_row(action)[None])
@@ -168,10 +169,17 @@ class Reward:
             float(len(self.trail) == self.trail.maxlen), g[0], g[2], self.action_map.ref_roll if self.use_residual else
             0.0, abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1])),     # above the floor
             planned_lift(self.action_map.ref, self.action_map.ref_roll), m0[6], m0[7], m1[6], m1[7],
-            float((soles[0] - soles[1]) @ r_mat[:, 1]), self._foot_slip()],           # gap: left of right, base y
+            float((soles[0] - soles[1]) @ r_mat[:, 1]), self._foot_slip(), self._torque_over()],   # gap: base y
             d.qpos[self.all_joint_qadr], self.action_map.ref, action, self.action_before, self.action_before2))
         self.action_before2 = self.action_before
         return row
+
+    def _torque_over(self):
+        """sum over the 12 leg servos of max(|torque| / stall - TORQUE_SOFT, 0); stall: this episode's (sag,
+        realism2's scale) when the servo model is on, else the catalogue's."""
+        stall = self.real.stall[:12] if self.real else io.STALL_NM[:12]
+        u = np.abs(self.data.actuator_force[self.all_act_ids[:12]]) / stall
+        return float(np.maximum(u - TORQUE_SOFT, 0.0).sum())
 
     def _posture(self):
         """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""
@@ -203,17 +211,18 @@ class Reward:
 def minimal_rewards(X):
     """REWARD_MINIMAL total and terms ([robots] each) of the rows of X, one robot's Reward._minimal_row each: base
     xmat (9), trail start and end xy (2 + 2) and yaw (2), command (3), trail full, gravity x and z, reference roll,
-    sole lift, planned lift, soles' xmat[6:8] (4), feet gap and slip (30 values), then the 20 joints, their reference,
+    sole lift, planned lift, soles' xmat[6:8] (4), feet gap, slip and torque over (31 values), then the 20 joints, their
+    reference,
     and the action, the previous one and the one before (n each). Many robots in one call: [robots] numpy ops."""
     R, (y0, y1), cmd, ss = X[:, :9].reshape(-1, 3, 3), X[:, 13:15].T, X[:, 15:18], io.speed_scale()
-    full, gx, gz, roll, lift, planned, t0, t1, t2, t3, gap, slip = X[:, 18:30].T
+    full, gx, gz, roll, lift, planned, t0, t1, t2, t3, gap, slip, over = X[:, 18:31].T
     d, c, s = X[:, 11:13] - X[:, 9:11], np.cos(y1), np.sin(y1)
     v = np.stack([c * d[:, 0] + s * d[:, 1], c * d[:, 1] - s * d[:, 0], (y1 - y0 + np.pi) % (2 * np.pi) - np.pi], 1)
     err = (v / io.PHASE_PERIOD - cmd) / ss
     p2 = np.float_power      # x ** 2 of a Python or numpy scalar is libm's pow, not always x * x as an array's
     pitch = np.arctan2(-R[:, 2, 0], np.sqrt(p2(R[:, 2, 1], 2) + p2(R[:, 2, 2], 2))) - np.arctan2(-gx, -gz)
     roll = np.arctan2(R[:, 2, 1], R[:, 2, 2]) - roll
-    q, ref, (a, a1, a2) = X[:, 30:50], X[:, 50:70], np.split(X[:, 70:], 3, axis=1)
+    q, ref, (a, a1, a2) = X[:, 31:51], X[:, 51:71], np.split(X[:, 71:], 3, axis=1)
     c = np.abs(cmd) / ss
     stand = (c < 0.1).all(axis=1)
     std = np.where(stand[:, None], STD["stand"], np.where((c[:, 0] > RUN_VX)[:, None], STD["run"], STD["walk"]))
@@ -229,6 +238,7 @@ def minimal_rewards(X):
         "feet_slip": slip,
         "action_smooth": ((a - 2.0 * a1 + a2)[:, :12] ** 2).sum(axis=1),
         "stand_still": stand * np.abs(q[:, :12] - ref[:, :12]).sum(axis=1),
+        "torque_limits": over,
     }
     total = 0
     for k, x in terms.items():

@@ -56,7 +56,12 @@ REWARD_MINIMAL = {
     # legged_gym _reward_stand_still (Rudin et al. 2022): sum |leg joint - reference| (rad) under a command ~0 (every
     # component under 0.1 V_REF / W_REF). Linear, so a small clock-locked sway still costs; s17 gen 3 at stand 0.73.
     "stand_still": -1.0,
-    "lin_sigma": 0.5,           # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
+    # legged_gym _reward_torque_limits (Rudin et al. 2022): sum over the 12 leg servos of max(|torque| / its stall -
+    # TORQUE_SOFT, 0) at the control step's end. s22 gen 0 (sim_dt 4 ms, realism2, 8 eps per command): 0.035 a step
+    # walking, half of it the stance hip yaw (MG92B, 3.3 deg off target is its stall), the reference gait 0.001; x 10
+    # = 0.35, 5 % of the step's 6.6. Judged by gate 1's servo p99.9 and the hip yaw's share of time at stall.
+    "torque_limits": -10.0,
+    "lin_sigma": 0.5,          # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
 }
 
 # Posture: how far (rad) each joint may stray from the reference gait's command, by regime. The command sets the
