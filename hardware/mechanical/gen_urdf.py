@@ -206,10 +206,10 @@ def sole_boxes(ln, m):
     would fill the outline exactly but overlap the others, and their extra contacts spread the sole's force
     unevenly (the dynamic gait's toe/heel-only share 7 -> 15 %); a mesh meets a plane in 3 points."""
     lo, hi = _box(ln, m)
-    c, sy = LEG.SOLE_CHAMFER, SOLE_LINKS[ln]
+    c, w, sy = LEG.SOLE_CHAMFER, LEG.SOLE_CHAMFER_W, SOLE_LINKS[ln]
     x0, x1 = LEG.SOLE["x"] - LEG.SOLE["length"] / 2, LEG.SOLE["x"] + LEG.SOLE["length"] / 2
     y0, y1 = LEG.SOLE["y"] - LEG.SOLE["width"] / 2, LEG.SOLE["y"] + LEG.SOLE["width"] / 2
-    out = [((x0 + x1) / 2, (y0 + c + y1) / 2, x1 - x0, y1 - y0 - c), ((x0 + x1) / 2, y0 + c / 2, x1 - x0 - 2 * c, c)]
+    out = [((x0 + x1) / 2, (y0 + w + y1) / 2, x1 - x0, y1 - y0 - w), ((x0 + x1) / 2, y0 + w / 2, x1 - x0 - 2 * c, w)]
     return [(np.array([x, sy * (y + LEG.HIP_Y), (lo[2] + hi[2]) / 2]), np.array([sx, sw, hi[2] - lo[2]]))
             for x, y, sx, sw in out]
 

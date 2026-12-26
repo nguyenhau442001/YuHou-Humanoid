@@ -129,8 +129,8 @@ Cộng thêm cho vỏ (Design C, bắt sau): 16 × M2×6 vào các tán vỏ đ�
 | N3 | `L_head_frame` | Head Frame | 1 | PLA trắng | 15.6 | mặt sàn đầu úp xuống bàn, support chỉ từ bàn (không support trong hốc horn) | [bản vẽ](v4/drawings/head_frame.png) |
 | N3i | `L_head_idler` | Head Idler Bracket | 1 | PLA trắng | 2.5 | mặt đế (pad) úp xuống bàn, ổ bạc đạn nằm ngang, support chỉ từ bàn | [bản vẽ](v4/drawings/head_idler.png) |
 | N4 | `L_cam_mount` | Camera + ToF Mount (15° Tilt) | 1 | PLA trắng | 7.0 | đế xuống bàn | [bản vẽ](v4/drawings/cam_mount.png) |
-| L1 | `L_foot` + `R_foot` | Foot | 2 | PLA trắng | 58.8 | xem leg_v3.md | [bản vẽ](drawings/foot.png) |
-| L2 | `L_sole` + `R_sole` | TPU Sole | 2 | TPU 95A đen | 48.0 | xem leg_v3.md | [bản vẽ](drawings/sole.png) |
+| L1 | `L_foot` + `R_foot` | Foot | 2 | PLA trắng | 73.5 | xem leg_v3.md | [bản vẽ](drawings/foot.png) |
+| L2 | `L_sole` + `R_sole` | TPU Sole | 2 | TPU 95A đen | 60.5 | xem leg_v3.md | [bản vẽ](drawings/sole.png) |
 | L3 | `L_ankle_block` + `R_ankle_block` | Ankle Block | 2 | PLA navy | 42.2 | xem leg_v3.md | [bản vẽ](drawings/ankle_block.png) |
 | L4 | `L_shin` + `R_shin` | Shin | 2 | PLA trắng | 37.6 | xem leg_v3.md | [bản vẽ](drawings/shin.png) |
 | L5 | `L_thigh` + `R_thigh` | Thigh | 2 | PLA trắng | 56.6 | xem leg_v3.md | [bản vẽ](drawings/thigh.png) |
@@ -140,7 +140,7 @@ Cộng thêm cho vỏ (Design C, bắt sau): 16 × M2×6 vào các tán vỏ đ�
 | L9 | `L_hip_mount` + `R_hip_mount` | Hip Mount | 2 | PLA trắng | 15.5 | xem leg_v3.md | [bản vẽ](drawings/hip_mount.png) |
 | CAP | (in theo Ø trong bản vẽ khớp) | Nắp che trục horn và idler | 33 | PLA cam | 4.0 (tổng) | phẳng, 100 % | — |
 
-Nhựa (khối lượng đặc, cả robot): PLA trắng 687 g, PLA navy 187 g, PLA cam 4 g, TPU 95A đen 96 g. Màu: khối mang servo (L3, L6, A2, N2) navy, nắp khớp cam, còn lại trắng.
+Nhựa (khối lượng đặc, cả robot): PLA trắng 716 g, PLA navy 187 g, PLA cam 4 g, TPU 95A đen 121 g. Màu: khối mang servo (L3, L6, A2, N2) navy, nắp khớp cam, còn lại trắng.
 
 Cài đặt in đề xuất: lớp 0.2, 4 viền cho chi tiết khớp (A2–A4, N2–N3, L1–L9), 2 viền + 15 % gyroid cho 3 tầng và đế mạch, 40 % infill cho chi tiết khớp. Khối lượng in thực tế ≈ 60–70 % cột "đặc".
 

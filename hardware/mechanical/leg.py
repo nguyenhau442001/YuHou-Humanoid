@@ -54,21 +54,28 @@ TPU_SOLE = 3.0
 # inner edge 10 mm inside the pocket face, then reaches SOLE_OUT further outboard (+y): a sideways push in single
 # support tips the robot over the stance foot's outer edge (foot width study, 2026-12-16). Length 120 -> 140: the
 # standing robot tipped forward on a 10 deg downhill and under 8 N 60 ms pushes (foot length study, 2026-12-23).
+# 140 -> 180 (heel and toe +20, ankle axes unchanged): on 8 deg ramps the CoM left the sole over the heel going up
+# and past the toe going down; the scratch twin passed up_8 and down_8 (sim-dynamics diagnosis, 2026-12-26).
 # SOLE_OUT 24 -> 39: in the twin a mid-step push toward the stance foot's outer edge, the weakest, holds 4.6 -> 6.1 N,
 # a side slope 17 -> 20 deg; the outer edge stays inside the elbows (y 106 vs 113) (shape sweep, 2026-12-23)
 # SOLE_IN 4: the inner edge 4 mm nearer the midline (inner ZMP margin of the dynamic gait about 10 -> 14 mm); the
 # feet stay 13.5 mm apart standing, 7.0 in the dynamic gait's turns, 5.6 between the twin's boxes (2026-12-24)
 SOLE_OUT = 39.0 if V4 else 0.0
 SOLE_IN = 4.0 if V4 else 0.0
-SOLE = (dict(length=140.0, width=PB0 + PB1 + 12.0 + SOLE_OUT + SOLE_IN, x=0.0,
+SOLE = (dict(length=180.0, width=PB0 + PB1 + 12.0 + SOLE_OUT + SOLE_IN, x=0.0,
              y=(PB1 - PB0 - 8.0 + SOLE_OUT - SOLE_IN) / 2) if V4 else dict(length=76.0, width=38.0, x=0.0, y=0.0))
 # FSR 402 (Interlink datasheet, ASSUMED): disc Ø18.28, 0.46-0.55 thick, tail 56 long; toe and heel under the plate,
-# tails out along +y (outboard) to the leg harness; a TPU puck Ø10 x 0.3 on the sole presses the active area
-FSR_X = (SOLE["length"] / 2 - 16.0, -(SOLE["length"] / 2 - 16.0))
-# 45° chamfer on the inner toe and heel corners: with the 120 mm sole the two feet otherwise meet when one hip yaws
-# 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears; the 140 mm sole needs 22). The inner sole
-# screws move in past the cut. It grows with SOLE_IN so the cut stays on the same line.
-SOLE_CHAMFER = 22.0 + SOLE_IN if V4 else 0.0
+# tails out along +y (outboard) to the leg harness; a TPU puck Ø10 x 0.3 on the sole presses the active area.
+# 23 mm in from the toe and heel (140 mm sole: 16): the pocket keeps a 2 mm wall to the longer inner chamfer
+FSR_X = (SOLE["length"] / 2 - 23.0, -(SOLE["length"] / 2 - 23.0))
+# Chamfer on the inner toe and heel corners (45° up to 140 mm): with the 120 mm sole the two feet otherwise meet
+# when one hip yaws 30° toe-out (check.py two_legs; 10 mm still touches, 15 mm clears; the 140 mm sole needs 22).
+# The inner sole screws move in past the cut. It grows with SOLE_IN so the cut stays on the same line.
+# 180 mm sole: the cut runs SOLE_CHAMFER along the inner edge, from x = ±44 as before (the heels of two toed-out feet
+# meet there first, check.py two_legs: gaps unchanged), and SOLE_CHAMFER_W across, as deep as before. In the twin
+# it passed every 8 deg ramp (3 policies) with the least foot-foot contact of the depths tried (15, 26, 46 mm)
+SOLE_CHAMFER = 22.0 + SOLE_IN + (SOLE["length"] - 140.0) / 2 if V4 else 0.0
+SOLE_CHAMFER_W = 22.0 + SOLE_IN if V4 else 0.0
 FSR_POCKET = (18.8, 0.6)       # diameter, depth in the plate underside
 FSR_TAIL = (8.4, 0.6)          # channel width, depth
 FSR_PUCK = (10.0, 0.3)
@@ -127,10 +134,10 @@ def sole_outline(z):
     x0, x1 = SOLE["x"] - SOLE["length"] / 2, SOLE["x"] + SOLE["length"] / 2
     y0, y1 = SOLE["y"] - SOLE["width"] / 2, SOLE["y"] + SOLE["width"] / 2
     body = bx((x0, x1), (y0, y1), z)
-    c = SOLE_CHAMFER
+    c, w = SOLE_CHAMFER, SOLE_CHAMFER_W
     for xc, sx in ((x0, 1), (x1, -1)):
         if c > 0:
-            pts = [(xc - sx, y0 - 1), (xc + sx * (c + 1), y0 - 1), (xc - sx, y0 + c + 1)]
+            pts = [(xc - sx, y0 - 1), (xc + sx * (c + c / w), y0 - 1), (xc - sx, y0 + w + w / c)]
             tri = cq.Workplane("XY").workplane(offset=z[0] - 1).polyline(pts).close().extrude(z[1] - z[0] + 2)
             body = body.cut(tri.val())
     return (x0, x1, y0, y1), body
@@ -146,13 +153,14 @@ def sole_screws():
 
 def foot_rib(p0, ang, z0):
     """One foot gusset from p0 (x, y on an upright's outer face) along ang (deg from +x), to the sole edge."""
-    t, r, c = FOOT_RIB["t"], FOOT_RIB["fillet"], SOLE_CHAMFER
+    t, r, c, w = FOOT_RIB["t"], FOOT_RIB["fillet"], SOLE_CHAMFER, SOLE_CHAMFER_W
     (x0, x1, y0, y1), outline = sole_outline((z0 - 1.0, z0 + FOOT_RIB["h"] + 1.0))
     d = np.array([np.cos(np.radians(ang)), np.sin(np.radians(ang))])
 
     def inside(p):
         x = abs(p[0] - SOLE["x"])
-        return x < x1 - 0.5 - t / 2 and y0 + 0.5 + t / 2 < p[1] < y1 - 0.5 - t / 2 and x1 - c - y0 - x + p[1] > 0.7 + t
+        return (x < x1 - 0.5 - t / 2 and y0 + 0.5 + t / 2 < p[1] < y1 - 0.5 - t / 2
+                and (p[1] - y0) - (x - x1 + c) * w / c > 0.7 + t)
     n = 0
     while inside(np.asarray(p0) + 0.2 * (n + 1) * d):
         n += 1

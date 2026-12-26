@@ -33,7 +33,7 @@ import yuhou_gait as gait  # noqa: E402
 
 LEG_JOINTS = gait.JOINTS[:12]          # == yuhou_policy_io.LEG_JOINTS
 Y = gait.HIP_Y                         # foot (ankle) lateral offset from the body path, m
-HALF_FOOT = 0.070                      # sole box half length, centred under the ankle (yuhou.xml), m
+HALF_FOOT = 0.090                      # sole box half length, centred under the ankle (yuhou.xml), m
 H_SOLE = gait.SOLE + gait.ROLL_DOWN    # ankle pitch axis above the floor, m
 
 

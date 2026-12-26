@@ -93,13 +93,13 @@
                 <joint name="l_ankle_pitch" range="-0.7854 0.7854" actuatorfrcrange="-1.961 1.961" armature="2e-05" damping="0.02" axis="0 1 0"/>
                 <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.2 0.3 0.48 1" density="0" mesh="l_ankle_pitch_link__navy"/>
                 <geom size="0.0247 0.03015 0.040825" pos="0.00315 0.0086 -0.00207" type="box" contype="4" conaffinity="10" group="3" rgba="0.2 0.3 0.48 1"/>
-                <body name="l_ankle_roll_link" pos="0.00058 0 -0.0307">
-                  <inertial pos="0 0.02325 -0.02492" quat="0.0227155 0.703632 0.0104422 0.710125" mass="0.10676" diaginertia="0.000236493 0.000159412 8.3999e-05"/>
+                <body name="l_ankle_roll_link" pos="0.0004 0 -0.0307">
+                  <inertial pos="0 0.02441 -0.02513" quat="0.0163295 0.705406 0.0131294 0.708494" mass="0.13401" diaginertia="0.000415551 0.000320539 0.00010244"/>
                   <joint name="l_ankle_roll" range="-0.3491 0.3491" actuatorfrcrange="-1.961 1.961" armature="2e-05" damping="0.02" axis="1 0 0"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.2 0.3 0.48 1" density="0" mesh="l_ankle_roll_link__navy"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.93 0.94 0.95 1" density="0" mesh="l_ankle_roll_link__white"/>
-                  <geom size="0.07 0.0367 0.02199" pos="-0.00058 0.0365 -0.00749" type="box" contype="4" conaffinity="10" group="3" rgba="0.93 0.94 0.95 1"/>
-                  <geom size="0.044 0.013 0.02199" pos="-0.00058 -0.0132 -0.00749" type="box" contype="4" conaffinity="10" group="3" rgba="0.93 0.94 0.95 1"/>
+                  <geom size="0.09 0.0367 0.02199" pos="-0.0004 0.0365 -0.00749" type="box" contype="4" conaffinity="10" group="3" rgba="0.93 0.94 0.95 1"/>
+                  <geom size="0.044 0.013 0.02199" pos="-0.0004 -0.0132 -0.00749" type="box" contype="4" conaffinity="10" group="3" rgba="0.93 0.94 0.95 1"/>
                   <body name="l_sole" pos="0 0 -0.02948"/>
                 </body>
               </body>
@@ -134,13 +134,13 @@
                 <joint name="r_ankle_pitch" range="-0.7854 0.7854" actuatorfrcrange="-1.961 1.961" armature="2e-05" damping="0.02" axis="0 1 0"/>
                 <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.2 0.3 0.48 1" density="0" mesh="r_ankle_pitch_link__navy"/>
                 <geom size="0.0247 0.03015 0.040825" pos="0.00315 -0.0086 -0.00207" type="box" contype="8" conaffinity="6" group="3" rgba="0.2 0.3 0.48 1"/>
-                <body name="r_ankle_roll_link" pos="0.00058 0 -0.0307">
-                  <inertial pos="0 -0.02325 -0.02492" quat="-0.0227155 0.703632 -0.0104422 0.710125" mass="0.10676" diaginertia="0.000236493 0.000159412 8.3999e-05"/>
+                <body name="r_ankle_roll_link" pos="0.0004 0 -0.0307">
+                  <inertial pos="0 -0.02441 -0.02513" quat="-0.0163295 0.705406 -0.0131294 0.708494" mass="0.13401" diaginertia="0.000415551 0.000320539 0.00010244"/>
                   <joint name="r_ankle_roll" range="-0.3491 0.3491" actuatorfrcrange="-1.961 1.961" armature="2e-05" damping="0.02" axis="1 0 0"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.2 0.3 0.48 1" density="0" mesh="r_ankle_roll_link__navy"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.93 0.94 0.95 1" density="0" mesh="r_ankle_roll_link__white"/>
-                  <geom size="0.07 0.0367 0.02199" pos="-0.00058 -0.0365 -0.00749" type="box" contype="8" conaffinity="6" group="3" rgba="0.93 0.94 0.95 1"/>
-                  <geom size="0.044 0.013 0.02199" pos="-0.00058 0.0132 -0.00749" type="box" contype="8" conaffinity="6" group="3" rgba="0.93 0.94 0.95 1"/>
+                  <geom size="0.09 0.0367 0.02199" pos="-0.0004 -0.0365 -0.00749" type="box" contype="8" conaffinity="6" group="3" rgba="0.93 0.94 0.95 1"/>
+                  <geom size="0.044 0.013 0.02199" pos="-0.0004 0.0132 -0.00749" type="box" contype="8" conaffinity="6" group="3" rgba="0.93 0.94 0.95 1"/>
                   <body name="r_sole" pos="0 0 -0.02948"/>
                 </body>
               </body>
