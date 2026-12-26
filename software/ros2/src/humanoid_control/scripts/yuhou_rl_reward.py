@@ -11,6 +11,7 @@ import yuhou_mujoco as mm
 from yuhou_rl_config import CONTACT_N, FALL, POSTURE_STD, REWARD_MINIMAL as M, REWARD_STYLE as S, \
     REWARD_TASK as T, RUN_VX
 import yuhou_policy_io as io
+import sim_compiled
 
 SOLES = ("l_sole", "r_sole")
 TORQUE_SOFT = 0.8      # torque_limits: share of each servo's stall torque that is free (legged_gym soft_torque_limit)
@@ -21,8 +22,28 @@ _LEGS = [gait.JOINTS.index(j) for j in io.LEG_JOINTS]
 _PLANNED = {}      # (reference targets, roll) -> planned lift: every episode revisits the same reference poses
 
 
+def _chains():
+    """gait.MODEL's sole chains as arrays for sim_compiled._planned_lift (built once)."""
+    global _CHAINS
+    if _CHAINS is None:
+        links = gait.MODEL._chain(SOLES)
+        js = [gait.MODEL.joints[gait.MODEL.by_child[ln]] for ln in links]
+        _CHAINS = (np.array([links.index(j["parent"]) if j["parent"] in links else -1 for j in js]),
+                   np.array([j["axis"] if j["axis"] is not None else np.zeros(3) for j in js], float),
+                   np.array([j["axis"] is not None for j in js]), np.array([j["xyz"] for j in js], float),
+                   np.array([gait.JOINTS.index(gait.MODEL.by_child[ln]) if gait.MODEL.by_child[ln] in gait.JOINTS
+                             else -1 for ln in links]), links.index(SOLES[0]), links.index(SOLES[1]))
+    return _CHAINS
+
+
+_CHAINS = None
+
+
 def planned_lift(ref, roll):
-    """Height of one sole over the other (m) in the reference pose ref (gait.JOINTS order) rolled by roll."""
+    """Height of one sole over the other (m) in the reference pose ref (gait.JOINTS order) rolled by roll. Compiled
+    (sim_compiled, the same numbers) when numba is there, else cached: every episode revisits the same poses."""
+    if sim_compiled.AVAILABLE:
+        return sim_compiled._planned_lift(*_chains(), np.asarray(ref, float), float(roll))
     key = (ref[_LEGS].tobytes(), roll)       # the sole chains run through the leg joints only
     hit = _PLANNED.get(key)
     if hit is None:

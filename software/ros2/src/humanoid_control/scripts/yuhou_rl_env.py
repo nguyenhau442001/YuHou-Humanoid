@@ -18,6 +18,7 @@ pot readings 5-15 ms old, and a stall-torque scale per joint and episode.
 """
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+import math
 from pathlib import Path
 import sys
 
@@ -34,6 +35,7 @@ import yuhou_gait as gait  # noqa: E402
 import yuhou_mujoco as mm  # noqa: E402
 
 import yuhou_policy_io as io  # noqa: E402
+import sim_compiled  # noqa: E402
 import sim_realism  # noqa: E402
 import yuhou_rl_model as robot  # noqa: E402
 from yuhou_rl_model import build_scene_model, build_yuhou_model  # noqa: E402
@@ -199,12 +201,14 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.priv_dim = PRIV_DIM if privileged else 0
 
         self.action_map = io.ActionMap(action_scale, action_filter, use_residual, straight_line, action_bound, ref_gait)
+        self.action_map.fast = sim_compiled.AVAILABLE
         self.control_dt = decimation * self.model.opt.timestep          # io.CONTROL_DT at the default 20
         self.power, self.thermal, self.camera = io.PowerModel(), io.ThermalModel(), io.CameraProxy()
 
         # Cache IDs
         m, P = self.model, prefix
         self._bind_model()
+        self.sole_arr = np.array(self.sole_ids)
         self.terrain = yuhou_rl_terrain.Terrain(self.model) if terrain else None
 
         self.real = None if not (domain_rand if realism is None else realism) else sim_realism.Realism(
@@ -214,6 +218,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.obs_delay, self.past = 0, deque(maxlen=decimation)    # physics steps; (IMU xmat, gyro, leg q) each
         self.delayed = None       # step()'s one reading obs_delay old, in place of past (see substep)
         self.contact_forces = None   # foot_forces of this step's observation, for the reward
+        self.pre = None           # (foot_forces, tof_range) of this step's physics, computed by step_batch
 
         # Disturbance state
         self.perturb_force = np.zeros(3, dtype=np.float64)
@@ -365,10 +370,19 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         return dict(q=q, dq=dq, gravity=gravity, gyro=gyro, acc_z=float(acc_z), foot_forces=np.asarray(forces),
                     tof_m=float(tof), command=np.asarray(self.command, float).copy())
 
-    def _sensor_obs(self):
-        """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot."""
+    def _sensor_obs(self, out=None):
+        """Observation from the simulated sensors, assembled by yuhou_policy_io like on the robot. out: the 64 values'
+        buffer on step_batch's compiled path."""
         d = self.data
         gravity, gyro, leg_q = self._imu_pot()
+        if self.pre is not None and self.real and len(self.real.noise) >= 9:     # step_batch's compiled path
+            (forces, tof), self.pre = self.pre, None
+            self.contact_forces = forces
+            return self.real.sense_obs(gravity, gyro, leg_q, self.leg_q_nominal, forces,
+                                       d.sensordata[self.imu_sens["imu_acc"]][2], tof, io.TOF_MAX, self.control_dt,
+                                       self.targets[OBS_ARM], self.prev_action[:12], self.command,
+                                       self.step_count * self.control_dt, io.PHASE_PERIOD, self.camera,
+                                       np.empty(64, np.float32) if out is None else out)
         leg_q_err = leg_q - self.leg_q_nominal
         leg_dq = d.qvel[self.leg_joint_dadr]
         if self.real:
@@ -376,8 +390,10 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             leg_q_err = q - self.leg_q_nominal
         t = self.step_count * self.control_dt
         if self.use_perception:
-            tof = mm.tof_range(self.model, d, prefix=self.prefix)
-            forces, acc_z = mm.foot_forces(self.model, d, self.prefix), d.sensordata[self.imu_sens["imu_acc"]][2]
+            pre, self.pre = self.pre, None       # step_batch's compiled foot_forces and tof_range, the same numbers
+            tof = mm.tof_range(self.model, d, prefix=self.prefix) if pre is None else pre[1]
+            forces = mm.foot_forces(self.model, d, self.prefix) if pre is None else pre[0]
+            acc_z = d.sensordata[self.imu_sens["imu_acc"]][2]
             self.contact_forces = forces      # the slip reward's, the same physics state: not computed twice
             if self.real:
                 forces, acc_z, tof = self.real.sense_contact(forces, acc_z, tof, io.TOF_MAX, self.control_dt)
@@ -445,6 +461,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def finish(self, action, defer=False):
         """After the physics: sensors, reward, termination. defer (the minimal reward): the reward's inputs in its
         place unless terminated, for reward.minimal_rewards over many robots (step_batch)."""
+        if defer and self.pre is not None and self.priv_dim and self.real and len(self.real.noise) >= 9:
+            return self._finish_compiled(action)
         raw_action = self.raw_action
         self.thermal.step(self.control_dt, self.data.actuator_force[self.hip_roll_act], HIP_ROLL_STALL)
 
@@ -476,6 +494,60 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             "proj_gravity_z": proj_gravity_z,
         }
         return obs, reward, terminated, truncated, info
+
+    def _finish_compiled(self, action):
+        """finish(action, defer=True) after step_batch's compiled physics (perception, privileged critic, minimal
+        reward): the thermal model, privileged values, termination and reward row in compiled calls (sim_compiled
+        _finish_obs, _row); what goes through BLAS (3 x 3 products) stays numpy's. The same numbers."""
+        d, b, m = self.data, self.base_id, self.model
+        self.step_count += 1
+        self.action_before = self.prev_action.copy()
+        self.prev_action = self.raw_action.copy()
+        obs = np.empty(64 + PRIV_DIM, np.float32)
+        self._sensor_obs(obs[:64])
+        r_mat = d.xmat[b].reshape(3, 3)
+        t = self.terrain
+        mu = self.default_friction if self.floor_geom_id is None else float(m.geom_friction[self.floor_geom_id, 0])
+        terminated, base_z = sim_compiled._finish_obs(
+            _FINISH_K, self.thermal.temps, float(self.thermal.ambient), math.exp(-self.control_dt / io.TAU_TH),
+            d.actuator_force[self.hip_roll_act], HIP_ROLL_STALL, d.actuator_force[self.all_act_ids], io.STALL_A_PER_NM,
+            float(self.power.batt_v), d.xpos, d.xmat, d.xfrc_applied, b, self.sole_arr,
+            _NO_TERRAIN if t is None else t.h, t is not None, *_TERRAIN_GRID, mu,
+            float(m.body_mass[b] - self.orig_mass), float(self.dr_level), r_mat.T @ d.qvel[self.va:self.va + 3],
+            float(self.fall_height), obs)
+        truncated = bool(self.step_count >= self.episode_limit)
+        action_arr = np.asarray(action, dtype=np.float64)
+        if terminated:
+            reward_ = self._compute_reward(action_arr, terminated=True)
+        else:
+            if self.step_count <= 1:      # _minimal_row's trail and action history
+                self.trail = deque(maxlen=round(io.PHASE_PERIOD / self.control_dt) + 1)
+                self.action_before2 = self.action_before
+            self.trail.append((d.xpos[b][:2].copy(), float(np.arctan2(r_mat[1, 0], r_mat[0, 0]))))
+            (p0, y0), (p1, y1) = self.trail[0], self.trail[-1]
+            s0, s1 = d.xpos[self.sole_ids[0]], d.xpos[self.sole_ids[1]]
+            g, am = m.opt.gravity, self.action_map
+            lift = abs(s0[2] - self.ground(s0) - s1[2] + self.ground(s1))
+            reward_ = np.empty(31 + 2 * len(self.all_joint_qadr) + 3 * len(action_arr))
+            sim_compiled._row(d.xmat[b], p0, p1, y0, y1, self.command, float(len(self.trail) == self.trail.maxlen),
+                              float(g[0]), float(g[2]), am.ref_roll if self.use_residual else 0.0, float(lift),
+                              float(am.ref_roll), reward._chains(), d.xmat[self.sole_ids[0]], d.xmat[self.sole_ids[1]],
+                              float((s0 - s1) @ r_mat[:, 1]), self._foot_slip(),
+                              d.actuator_force[self.all_act_ids[:12]], self.real.stall[:12], reward.TORQUE_SOFT,
+                              d.qpos[self.all_joint_qadr], am.ref, action_arr, self.action_before, self.action_before2,
+                              reward_)
+            self.action_before2 = self.action_before
+        self.contact_forces = None
+        self.prev_action = action.copy()
+        info = {"base_z": base_z, "forward_vel": d.qvel[self.va], "step_count": self.step_count,
+                "proj_gravity_z": -r_mat[2, 2]}
+        return obs, reward_, bool(terminated), truncated, info
+
+
+_FINISH_K = np.array([io.P_STALL_W, io.R_TH, io.IDLE_A, io.SERVO_V, io.UBEC_EFF, io.LOGIC_A, io.BATT_R, io.V_LO,
+                      io.V_HI, io.I_FULL, io.T_MAX])
+_NO_TERRAIN = np.zeros((2, 2))
+_TERRAIN_GRID = (yuhou_rl_terrain.C["size_m"] / 2, yuhou_rl_terrain.C["cell_m"])
 
 
 class VectorYuHouEnv:
@@ -593,13 +665,27 @@ def step_batch(envs, actions, batch):
         e.real.draw(len(LEG_JOINTS), e.control_dt, e.use_perception)     # finish's sensor noise, in step()'s order
     batch.start()
     dec, step = envs[0].decimation, mujoco.mj_step
-    keep = [[e for e in envs if e.obs_delay and dec - e.obs_delay == k] for k in range(dec)]
-    for k in range(dec):
-        batch.substep()
-        for e in keep[k]:
-            e._keep()
-        for m, d in batch.md:
-            step(m, d)
+    if batch.fast:      # the physics in one compiled call (sim_compiled), _keep's readings from it
+        keep = np.array([dec - e.obs_delay if e.obs_delay and 0 <= dec - e.obs_delay < dec else -1 for e in envs])
+        K = batch.physics(dec, keep)
+        for e, k, row in zip(envs, keep, K):
+            if k >= 0:
+                e.delayed = row[:9], row[9:12], row[12:]
+        if envs[0].use_perception:
+            ids = mm._ids(envs[0].model, envs[0].prefix)
+            F, R, ok = sim_compiled.sensors([e.model for e in envs], batch.datas, *batch.fast[0][:2],
+                                            batch.fast[0][3], ids["geom_side"], ids["soles"], ids["tof"], ids["head"],
+                                            mm.tof_range.__defaults__[0])
+            for e, f, r, o in zip(envs, F, R, ok):
+                e.pre = (f, float(r)) if o else None
+    else:
+        keep = [[e for e in envs if e.obs_delay and dec - e.obs_delay == k] for k in range(dec)]
+        for k in range(dec):
+            batch.substep()
+            for e in keep[k]:
+                e._keep()
+            for m, d in batch.md:
+                step(m, d)
     res = [e.finish(a, defer=e.reward_set == "minimal") for e, a in zip(envs, actions)]
     rows = [i for i, r in enumerate(res) if isinstance(r[1], np.ndarray)]
     if rows:
@@ -608,9 +694,10 @@ def step_batch(envs, actions, batch):
     return res
 
 
-def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None, batched=True):
+def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None, batched=True, compiled=True):
     """Process hosting n robots, robots_per_env to a scene; answers ("reset" | "step", actions) with stacked
-    results, robot by robot. batched: one model a robot, steps them BATCH at a time (step_batch, the same numbers)."""
+    results, robot by robot. batched: one model a robot, steps them BATCH at a time (step_batch, the same numbers);
+    compiled: their physics in one compiled call a batch (sim_compiled, when numba is there; the same numbers)."""
     np.random.seed(seed)
     if table:
         _load_reference_table(table)
@@ -623,8 +710,10 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None, batched=True):
                 for _ in range(n)]        # terrain: each robot builds its own model
         scenes = None
         batched = batched and all(e.real and e.decimation == envs[0].decimation for e in envs)
-        batches = [(k, es, sim_realism.RealismBatch([e.real for e in es], [e.model for e in es], [e.data for e in es]))
-                   for k, es in ((k, envs[k:k + BATCH]) for k in range(0, n, BATCH))] if batched else None
+        imu = (envs[0].imu_site, envs[0].imu_sens["imu_gyro"], envs[0].leg_joint_qadr) if compiled else None
+        chunks = [(k, envs[k:k + BATCH]) for k in range(0, n, BATCH)]
+        batches = [(k, es, sim_realism.RealismBatch([e.real for e in es], [e.model for e in es], [e.data for e in es],
+                                                    imu)) for k, es in chunks] if batched else None
     ret, length = np.zeros(n), np.zeros(n, dtype=int)
     while True:
         try:
@@ -667,6 +756,27 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None, batched=True):
             return
 
 
+class _Script:
+    """A worker's pipe that sends a reset and `steps` steps of zero (float32, as the trainer's) actions."""
+
+    def __init__(self, n, act_dim, steps):
+        self.cmds = [("reset", None)] + [("step", np.zeros((n, act_dim), np.float32))] * steps
+
+    def recv(self):
+        if not self.cmds:
+            raise EOFError
+        return self.cmds.pop(0)
+
+    def send(self, x):
+        pass
+
+
+def _warm(kwargs, table, act_dim):
+    """A worker's first steps on 2 robots: numba compiles sim_compiled's kernels into its cache, which the workers
+    then load (each compiling them itself kept ~100 MB more and took seconds longer)."""
+    _worker(_Script(2, act_dim, 3), 2, kwargs, 0, 1, table)
+
+
 class SubprocVectorYuHouEnv:
     """num_envs robots spread over worker processes, robots_per_env of them to a MuJoCo scene (processes, not
     threads: threads stall on the Python gait and sensor code). Every robot's experience lands in one batch.
@@ -681,6 +791,10 @@ class SubprocVectorYuHouEnv:
         table = reference_table(probe.max_episode_steps, probe.control_dt, num_workers) if probe.use_residual \
             else None
         self.split = np.array_split(np.arange(num_envs), num_workers)
+        if sim_compiled.AVAILABLE and robots_per_env == 1:
+            p = ctx.Process(target=_warm, args=(kwargs, table, probe.act_dim))
+            p.start()
+            p.join()
         self.conns, self.procs = [], []
         for w, idx in enumerate(self.split):
             a, b = ctx.Pipe()

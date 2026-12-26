@@ -187,20 +187,63 @@ class Conn:
 
 
 @needs_mujoco
-def test_batched_worker_matches_robot_by_robot(monkeypatch):
-    """step_batch (3 robots at a time: realism substep and minimal reward as [robots, ...] numpy ops) sends the same
-    obs, rewards, dones, episodes and final observations as stepping each robot on its own: 8 robots, 300 steps."""
+@pytest.mark.parametrize("compiled, sim_dt", [(False, 0.002), (True, 0.002), (True, 0.004)])
+def test_batched_worker_matches_robot_by_robot(monkeypatch, compiled, sim_dt):
+    """step_batch (3 robots at a time: realism substep and minimal reward as [robots, ...] numpy ops; compiled: the
+    physics, servo law, foot forces, ToF and sensor models + observation in numba, sim_compiled) sends the same obs,
+    rewards, dones, episodes and final observations as stepping each robot on its own: 8 robots, 300 steps."""
+    import sim_compiled as sc
+    if compiled and not sc.AVAILABLE:
+        pytest.skip("numba not installed")
+    calls = {}
+    for name in ("_physics", "_sensors", "_sense_obs", "_finish_obs", "_row"):
+        f = getattr(sc, name, None)
+        monkeypatch.setattr(sc, name, lambda *a, _f=f, _n=name: calls.update({_n: calls.get(_n, 0) + 1}) or _f(*a),
+                            raising=False)
     monkeypatch.setattr(E, "BATCH", 3)
     E.io.set_gait("dynamic")
     try:
         new, ref = Conn(300, 8), Conn(300, 8)
         for conn, batched in ((new, True), (ref, False)):
-            E._worker(conn, 8, dict(KW, sim_dt=0.002, push_scale=1.5), 11, batched=batched)
+            E._worker(conn, 8, dict(KW, sim_dt=sim_dt, push_scale=1.5), 11, batched=batched, compiled=compiled)
     finally:
         E.io.set_gait("quasi")
+    steps = 300 * 3                                                 # 300 steps of 3 batches
+    assert calls == ({"_physics": steps, "_sensors": steps, "_sense_obs": calls.get("_sense_obs"),
+                      "_finish_obs": calls.get("_sense_obs"), "_row": calls.get("_row")} if compiled else {})
+    resets = sum(len(r[4]) for r in ref.out[1:])
+    assert not compiled or calls["_sense_obs"] >= 300 * 8 - resets and calls["_row"] >= 300 * 8 - 2 * resets
     new, ref = new.out, ref.out
     assert np.array_equal(new[0], ref[0]) and len(new) == len(ref) == 301
     assert sum(len(r[4]) for r in ref) >= 2                         # episodes ended and robots were reset
     for a, b in zip(new[1:], ref[1:]):
         assert all(np.array_equal(x, y) for x, y in zip(a[:4], b[:4])) and a[4] == b[4]
         assert a[5].keys() == b[5].keys() and all(np.array_equal(a[5][k], b[5][k]) for k in a[5])
+
+
+@needs_mujoco
+@pytest.mark.parametrize("gait_name", ["quasi", "dynamic"])
+def test_compiled_action_map_matches_numpy(gait_name):
+    """ActionMap.fast (sim_compiled._action_map) gives the numpy path's targets, reference and roll bit for bit:
+    residual or not, absolute bound or scale, 12 or 32 actions, commands that stand, creep, walk and turn."""
+    import sim_compiled as sc
+    if not sc.AVAILABLE:
+        pytest.skip("numba not installed")
+    rng = np.random.default_rng(3)
+    try:
+        for residual in (True, False):
+            for bound in (0.0, 0.4):
+                for n in (12, 32):
+                    maps = [E.io.ActionMap(residual=residual, action_bound=bound, ref_gait=gait_name) for _ in "ab"]
+                    maps[0].fast = True
+                    for ep, cmd in enumerate(([0.0, 0, 0], [0.004, 0, 0], [E.io.V_REF, 0, 0.3 * E.io.W_REF],
+                                              [0.0, 0, E.io.W_REF], [-0.5 * E.io.V_REF, 0, 0])):
+                        for m in maps:
+                            m.reset()
+                        for k in range(60):
+                            a, t = rng.normal(0.0, 0.7, n), round(k * 0.02, 6)
+                            q0, q1 = (m(a, t, np.array(cmd)) for m in maps)
+                            assert np.array_equal(q0, q1) and np.array_equal(maps[0].ref, maps[1].ref)
+                            assert maps[0].ref_roll == maps[1].ref_roll
+    finally:
+        E.io.set_gait("quasi")

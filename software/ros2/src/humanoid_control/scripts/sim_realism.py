@@ -25,6 +25,8 @@ from collections import deque
 
 import numpy as np
 
+import sim_compiled
+
 FRICTION = 0.06              # Coulomb friction, share of stall torque                                  MEASURE
 BACKLASH = np.radians(1.0)   # play of a hobby gear train, rad                                           MEASURE
 DEADBAND = np.radians(0.5)   # width, rad: ~5 us of the servo pulse (MG92B / MG996R datasheets)          MEASURE
@@ -236,6 +238,25 @@ class Realism:
         self.q_prev = qm
         return g / np.linalg.norm(g), w, qm, dq
 
+    def sense_obs(self, gravity, gyro, q, q_nominal, forces, acc_z, tof_m, tof_max, dt, arm, prev, command, t, period,
+                  camera, out):
+        """sense, sense_contact, the camera proxy's update (camera: yuhou_policy_io.CameraProxy) and obs64 into out,
+        in one compiled call (sim_compiled._sense_obs) on the numbers draw() took: the same as calling them."""
+        n, self.noise = self.noise, deque()
+        if self.q_prev is None:
+            self.q_prev, first = np.empty(len(q)), True
+        else:
+            first = False
+        N = np.concatenate((n[0], n[1], n[2], n[3], n[4], n[5], n[6], (n[7],)))
+        ntof, nacc = (n[8], n[9]) if len(n) == 10 else (0.0, n[8])
+        C = np.array([POT_LSB, FSR_HYST, FSR_MAX, FSR_ON, FSR_DROP, TOF_DROP, tof_max])
+        camera.prob = sim_compiled._sense_obs(
+            C, gravity, gyro, q, q_nominal, np.asarray(forces, float), float(acc_z), float(tof_m), dt, arm, prev,
+            command, float(t), float(period), float(camera.prob), self.imu_rot, self.bias, self.offset, self.q_prev,
+            first, self.fsr_gain, self.fsr_offset, self.fsr_drift, self.fsr, self.fsr_dead, float(self.tof_gain), N,
+            float(ntof), float(nacc), out)
+        return out
+
     def sense_contact(self, forces, acc_z, tof_m, tof_max, dt):
         """Measured FSR forces (N; heel, toe, heel, toe), accelerometer z and ToF range from the true ones."""
         r = self._rand
@@ -252,19 +273,37 @@ class RealismBatch:
     """Realism.substep of many robots, one MjModel and MjData each, with the servo law (drive) in [robots, joints]
     numpy ops: the same numbers, element by element, without numpy's per-call overhead paid robot by robot."""
 
-    def __init__(self, reals, models, datas):
+    def __init__(self, reals, models, datas, imu=None):
+        """imu: (IMU site id, gyro sensordata slice, leg qpos addresses), the same in every model: physics() steps
+        them in one compiled call (sim_compiled), when numba is there."""
         assert all(isinstance(i, slice) for r in reals for i in r.ix), "contiguous ids (views) only"
         self.reals, self.datas, self.md, n = reals, datas, list(zip(models, datas)), len(reals[0].act)
         self.q = [d.qpos[r.ix[2]] for r, d in zip(reals, datas)]
         self.v = [d.qvel[r.ix[1]] for r, d in zip(reals, datas)]
         self.out = [(d.ctrl[r.ix[0]], m.actuator_forcerange[r.ix[0]].T) for r, m, d in zip(reals, models, datas)]
         self.w0, self.shape = np.stack([r.w0 for r in reals]), (len(reals), n)
+        self.dt = [m.opt.timestep for m in models]
+        self.fast = None
+        if imu is not None and sim_compiled.AVAILABLE and all(r.ix == reals[0].ix for r in reals):
+            self.fast = sim_compiled.addresses(models, datas, reals[0].ix, *imu[:2]), np.asarray(imu[2])
 
     def start(self):
         """Before a control step's physics: the episode's deadband and stall torque of each robot."""
         self.half = np.array([r.deadband / 2 for r in self.reals])[:, None]
-        s = np.stack([r.stall for r in self.reals])
+        s = self.stall = np.stack([r.stall for r in self.reals])
         self.stall2 = np.stack([-s, s], axis=1)
+
+    def physics(self, dec, keep):
+        """A control step's dec physics steps of every robot, substep's servo law before each, in one compiled call
+        (after start). keep[i] >= 0: robot i's IMU xmat, gyro and leg q before that step, row i of the result."""
+        T = np.empty((len(self.reals), dec, self.shape[1]))
+        for i, (r, d) in enumerate(zip(self.reals, self.datas)):
+            t, dt = d.time, self.dt[i]       # mj_step's clock: time += timestep
+            for k in range(dec):
+                r.deliver(t)
+                T[i, k] = r.target
+                t += dt
+        return sim_compiled.physics(*self.fast[0], T, self.half[:, 0], self.stall, self.w0, keep, self.fast[1])
 
     def substep(self):
         for r, d in zip(self.reals, self.datas):

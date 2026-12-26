@@ -1640,6 +1640,7 @@ hw = [
     { name = "pyserial" },
 ]
 rl = [
+    { name = "numba" },
     { name = "onnx" },
     { name = "onnxruntime" },
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
@@ -1677,6 +1678,7 @@ dev = [
 ]
 hw = [{ name = "pyserial" }]
 rl = [
+    { name = "numba" },
     { name = "onnx" },
     { name = "onnxruntime" },
     { name = "torch", marker = "sys_platform != 'linux'" },

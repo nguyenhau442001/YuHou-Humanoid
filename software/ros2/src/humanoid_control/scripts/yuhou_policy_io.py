@@ -242,9 +242,18 @@ def mirror_maps(names):
 _REF = {}      # (t, mode) -> (legs, pelvis roll, arms or None); training revisits the same 50 Hz times every episode
 
 
+_TABLE = None      # preload_reference's: (mode -> row, dt, steps, base, roll, arm or None)
+
+
 def _reference(t, mode):
     """Leg commands, planned pelvis roll and arm commands (dynamic gait: its arm swing; quasi: None) at t, cached
-    (quasi: preloaded from a table in training)."""
+    (in training: read from the table preload_reference keeps)."""
+    if _TABLE is not None:
+        k = _TABLE[0].get(mode)
+        if k is not None:
+            i = int(round(t / _TABLE[1]))
+            if 0 <= i < _TABLE[2] and round(float(i * _TABLE[1]), 6) == t:      # the time a table row was made for
+                return _TABLE[3][k, i], float(_TABLE[4][k, i]), None if _TABLE[5] is None else _TABLE[5][k, i]
     hit = _REF.get((t, mode))
     if hit is None:
         if len(_REF) >= 200_000:          # the robot node's times never repeat: keep the cache bounded
@@ -278,14 +287,15 @@ def reference_rows(mode, steps, dt):
 
 
 def preload_reference(modes, dt, base, roll, arm=None):
-    """Fill the cache from a table of reference_rows for each mode (arm: the dynamic gait's, else None)."""
-    for k, (mode, b, r) in enumerate(zip(modes, base, roll)):
-        for i in range(len(b)):
-            row, a = b[i].copy(), None if arm is None else arm[k, i].copy()
-            for x in (row, a):
-                if x is not None:
-                    x.flags.writeable = False
-            _REF[(round(float(i * dt), 6), mode)] = (row, float(r[i]), a)
+    """Read the reference from a table of reference_rows for each mode (arm: the dynamic gait's, else None): row i of
+    a mode is time round(i * dt, 6), returned as read-only views (the dynamic table: 21 MB as arrays, 129 MB as
+    143,500 cache entries)."""
+    global _TABLE
+    base, roll, arm = (None if x is None else np.asarray(x, float) for x in (base, roll, arm))
+    for x in (base, roll, arm):
+        if x is not None:
+            x.flags.writeable = False
+    _TABLE = ({m: k for k, m in enumerate(modes)}, float(dt), base.shape[1], base, roll, arm)
 
 
 def reference(t, command, straight_line=False):
@@ -297,6 +307,9 @@ def pelvis_roll(q):
     """Pelvis roll (rad) that puts the soles of leg pose q flat: the gait's planned lean toward the loaded foot."""
     R = gait.MODEL.fk(q, ("l_sole",))["l_sole"][0]
     return -math.atan2(R[2, 1], R[2, 2])
+
+
+_NO_BASE = np.zeros(12)     # ActionMap._fast's stand-in for an absent reference
 
 
 class ActionMap:
@@ -323,6 +336,8 @@ class ActionMap:
         self.turning = False      # the reference is on its turn plan
         self.amp, self.t = 0.0, None   # reference gait amplitude (0 stands, 1 walks) and the last call's time
         self.mode, self.standing = None, True
+        self.fast = False         # the array part in one compiled call (sim_compiled, the same numbers; training)
+        self.mode_of = (None, None)   # (command bytes, _gait_mode) of the dynamic gait: a command keeps its mode
 
     def reset(self):
         self.filtered = None
@@ -350,7 +365,42 @@ class ActionMap:
         self.turning = slow and (abs(wz) > 0.5 * W_REF or (self.turning and abs(wz) > 0.2 * W_REF))
         return (vx, vy, math.copysign(W_REF, wz)) if self.turning else (vx, vy, wz)
 
+    def _mode(self, command):
+        """_gait_mode of the command the gait sees (dynamic: computed once per command)."""
+        if self.gait != "dynamic":
+            return _gait_mode(self.gait_command(command), self.straight_line)
+        key = np.asarray(command, float).tobytes()
+        if self.mode_of[0] != key:
+            self.mode_of = key, _gait_mode(command, self.straight_line)
+        return self.mode_of[1]
+
+    def _fast(self, action, t, command):
+        """__call__ with its array part compiled (sim_compiled._action_map): 12 or 32 actions."""
+        import sim_compiled
+        if GAIT != self.gait:
+            raise RuntimeError(f"ActionMap of the {self.gait} gait in a process set to {GAIT}")
+        k, base, arm = 0.0, _NO_BASE, None
+        if self.residual:
+            k = self.amplitude(float(t), command)
+            mode = self._mode(command)
+            if self.standing and self.mode is not None:
+                mode = self.mode
+            self.mode = mode
+            base, roll, arm = _reference(round(float(t), 6), mode)
+            self.ref_roll = k * roll
+        first = self.filtered is None
+        if first and self.alpha > 0.0:
+            self.filtered = np.empty(len(action))
+        q, self.ref = np.empty(len(self.q_nominal)), np.empty(len(self.q_nominal))
+        sim_compiled._action_map(np.asarray(action, float), _NO_BASE if self.filtered is None else self.filtered,
+                                 first, self.alpha, self.q_nominal, float(k), base, _NO_BASE if arm is None else arm,
+                                 arm is not None, self.residual, self.bound, self.leg_lo, self.leg_hi, self.scale,
+                                 self.idx["leg"], self.idx["arm"], self.idx["neck"], q, self.ref)
+        return q
+
     def __call__(self, action, t, command):
+        if self.fast and len(action) in (12, 32):
+            return self._fast(action, t, command)
         a = np.clip(np.asarray(action, float), -1.0, 1.0)
         if self.alpha > 0.0:
             self.filtered = a if self.filtered is None else self.alpha * self.filtered + (1 - self.alpha) * a
@@ -360,7 +410,7 @@ class ActionMap:
             raise RuntimeError(f"ActionMap of the {self.gait} gait in a process set to {GAIT}")
         if self.residual:
             k = self.amplitude(float(t), command)
-            mode = _gait_mode(self.gait_command(command), self.straight_line)
+            mode = self._mode(command)
             if self.standing and self.mode is not None:   # stopping: fade out on the last stride (a switch to
                 mode = self.mode                           # the in-place walk jumps the hip pitch ~11 deg)
             self.mode = mode

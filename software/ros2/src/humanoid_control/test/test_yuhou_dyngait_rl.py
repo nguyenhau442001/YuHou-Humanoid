@@ -121,9 +121,13 @@ def test_table_covers_every_sampled_command_and_preloads_the_same_rows(dynamic):
     direct = [io._reference(round(k * io.CONTROL_DT, 6), mode) for k in range(steps)]
     io._REF.clear()
     io.preload_reference([mode], io.CONTROL_DT, base[None], roll[None], arm[None])
-    for k, (b, r, a) in enumerate(direct):
-        hit = io._REF[(round(k * io.CONTROL_DT, 6), mode)]
-        assert np.array_equal(hit[0], b) and hit[1] == r and np.array_equal(hit[2], a)
+    try:
+        for k, (b, r, a) in enumerate(direct):
+            hit = io._reference(round(k * io.CONTROL_DT, 6), mode)        # read from the table, not computed
+            assert np.array_equal(hit[0], b) and hit[1] == r and np.array_equal(hit[2], a)
+            assert not hit[0].flags.writeable and not io._REF
+    finally:
+        io._TABLE = None
 
 
 def test_fk_of_a_chain_is_the_full_fk():

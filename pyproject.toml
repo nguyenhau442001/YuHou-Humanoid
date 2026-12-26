@@ -19,7 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest", "flake8"]
 cad = ["cadquery", "pin"]                                   # hardware/mechanical generators, URDF checks
-rl = ["torch", "onnx", "onnxruntime"]                       # PPO training, ONNX export and inference
+rl = ["torch", "onnx", "onnxruntime", "numba"]              # PPO training (numba: compiled env step), ONNX
 # YuHou webcam imitation; MediaPipe ships no Linux ARM wheel (the Docker image on Apple silicon goes without)
 vision = ["mediapipe==0.10.*; sys_platform != 'linux' or platform_machine != 'aarch64'", "opencv-python"]
 hw = ["pyserial"]                                           # yuhou_link, m0-accept on the board
