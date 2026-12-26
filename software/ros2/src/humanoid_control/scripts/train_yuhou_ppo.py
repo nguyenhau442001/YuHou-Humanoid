@@ -1005,6 +1005,57 @@ def export_policy_onnx(model, save_path, obs_norm=None):
     print(f"Policy successfully exported to ONNX: {save_path} ({save_path.stat().st_size / 1024:.1f} KB)")
 
 
+@torch.no_grad()
+def collect_async(vec_env, actor, obs_norm, norm_update, raw_obs, ep_t, bufs, gamma, dt):
+    """--async-rollout: one rollout with every worker at its own pace, its robots' actions inferred the moment it
+    answers, so no worker waits each step for the slowest one or for the trainer's inference (one barrier a rollout,
+    not one a step: the decoupled sampling of Sample Factory, Petrenko et al. 2020, kept on-policy). One set of
+    weights acts the whole rollout, as in the lockstep loop. Two things differ from it, so that the result does not
+    depend on which worker answers first: the observation normalizer is held for the rollout and then updated with
+    the same per-step batches, so its statistics end equal (the lockstep loop updates it every step: at s21's ~2e8
+    samples a rollout's 3.2e5 move it ~0.2 % of their offset), and the action noise is drawn at the rollout's start.
+    bufs: (obs, act, logp, rew, done, val, raw, t) buffers [L, N, ...]. Returns the episodes (worker by worker), the
+    last raw observation and each robot's episode time."""
+    obs_buf, act_buf, logp_buf, rew_buf, done_buf, val_buf, raw_buf, t_buf = bufs
+    L = obs_buf.shape[0]
+    rows = [slice(int(i[0]), int(i[-1]) + 1) for i in vec_env.split]
+    noise, std = torch.randn(act_buf.shape), actor.log_std.exp()
+    raw_buf[0], t_buf[0] = raw_obs, ep_t
+    last, ep_t, episodes, pos = raw_obs.clone(), ep_t.clone(), [[] for _ in rows], [0] * len(rows)
+
+    def act(w):
+        t, s = pos[w], rows[w]
+        x = obs_buf[t, s] = obs_norm(raw_buf[t, s])
+        act_buf[t, s] = a = actor(x) + std * noise[t, s]
+        _, logp_buf[t, s], _, val_buf[t, s] = actor.get_action_and_value(x, a)
+        vec_env.step_async(w, a.numpy())
+    for w in range(len(rows)):
+        act(w)
+    left = len(rows)
+    while left:
+        for w, (o, r, te, tr, info) in vec_env.ready():
+            t, s = pos[w], rows[w]
+            rew_buf[t, s] = torch.from_numpy(r)
+            if info["final_obs"]:          # time limit, not a fall: bootstrap V, as the lockstep loop
+                idx = list(info["final_obs"])
+                fin = torch.from_numpy(np.stack([info["final_obs"][i] for i in idx]))
+                rew_buf[t, idx] += gamma * actor.get_value(obs_norm(fin))
+            done_buf[t, s] = torch.from_numpy(te | tr)
+            nt = torch.where(done_buf[t, s], 0.0, t_buf[t, s] + dt)
+            episodes[w] += info["episodes"]
+            pos[w] += 1
+            if pos[w] < L:
+                raw_buf[pos[w], s], t_buf[pos[w], s] = torch.from_numpy(o), nt
+                act(w)
+            else:
+                last[s], ep_t[s] = torch.from_numpy(o), nt
+                left -= 1
+    for t in range(1, L):
+        norm_update(raw_buf[t])
+    norm_update(last)
+    return [e for ep in episodes for e in ep], last, ep_t
+
+
 def train(args):
     device_str = "mps" if torch.backends.mps.is_available() and not args.cpu else "cpu"
     device = torch.device(device_str)
@@ -1012,6 +1063,10 @@ def train(args):
     # overlapped with the next rollout (the rollout uses the weights one update old; PPO's ratio clip covers it)
     args.gpu_learner = args.gpu_learner and device.type != "cpu"     # default on whenever a GPU is there
     rollout_dev = torch.device("cpu") if args.gpu_learner else device
+    if args.async_rollout and (rollout_dev.type != "cpu" or args.workers <= 0 or getattr(args, "teacher_onnx", None)
+                               or args.history > 1):
+        raise SystemExit("[!] --async-rollout needs the rollout on the CPU (--gpu-learner or --cpu), --workers > 0, "
+                         "no --teacher-onnx and --history 1")
     print(f"[*] Training YuHou PPO Locomotion Policy on: {device_str.upper()}"
           + (" (async learner, rollout on CPU)" if args.gpu_learner else ""))
 
@@ -1217,7 +1272,14 @@ def train(args):
         teach_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev) if distill else None
         raw_buf, t_buf = torch.zeros_like(obs_buf), torch.zeros((rollout_len, num_envs), device=rollout_dev)
         actor.eval()
-        for step in range(rollout_len):
+        if args.async_rollout:
+            ep_new, raw_obs, ep_t = collect_async(vec_env, actor, obs_norm, norm_update, raw_obs, ep_t, (
+                obs_buf, act_buf, logp_buf, rew_buf, done_buf, val_buf, raw_buf, t_buf), args.gamma,
+                env_mod.io.CONTROL_DT)
+            episodes += ep_new
+            total_steps += batch_size
+            current_obs = obs_norm(raw_obs)
+        for step in range(0 if args.async_rollout else rollout_len):
             total_steps += num_envs
             obs_buf[step], raw_buf[step], t_buf[step] = current_obs, raw_obs, ep_t
             if distill:     # the teacher's ONNX carries its own normalizer: it takes the raw observation
@@ -1442,6 +1504,9 @@ def parse_args():
                              "(default on; --no-gpu-learner: everything on MPS in lockstep; --cpu: all on the CPU)")
     parser.add_argument("--workers", type=int, default=8,
                         help="Environment worker processes (0: the old thread pool)")
+    parser.add_argument("--async-rollout", action="store_true",
+                        help="Each worker steps at its own pace, served as it answers, one barrier a rollout "
+                             "(collect_async; --gpu-learner, --workers > 0, no teacher)")
     parser.add_argument("--robots-per-env", type=int, default=1,
                         help="Robots spawned in each MuJoCo scene (worker processes only); all feed one PPO batch")
     parser.add_argument("--dr-curriculum", action="store_true",

@@ -517,6 +517,107 @@ def test_privileged_critic_tail_reaches_the_critic_only(check_prerequisites, tmp
     assert np.allclose(out, net(norm(x[:1])).detach().numpy(), atol=1e-5)
 
 
+def test_step_async_answers_as_step(check_prerequisites):
+    """step_async + ready(): each worker's answer, bit for bit the rows step() returns from an identical env."""
+    kw = dict(num_envs=4, num_workers=2, max_episode_steps=3, use_residual=True, use_perception=True)
+    sync, part = env_mod.SubprocVectorYuHouEnv(**kw), env_mod.SubprocVectorYuHouEnv(**kw)
+    try:
+        assert np.array_equal(sync.reset(), part.reset())
+        for k in range(4):
+            a = np.full((4, sync.act_dim), 0.05 * k)
+            ref = sync.step(a)
+            for w, idx in enumerate(part.split):
+                part.step_async(w, a[idx])
+            got = {}
+            while len(got) < 2:
+                got.update(part.ready())
+            for w, idx in enumerate(part.split):
+                assert all(np.array_equal(x[idx], y) for x, y in zip(ref[:4], got[w][:4]))
+                assert {i: o.tobytes() for i, o in got[w][4]["final_obs"].items()} == \
+                    {i: o.tobytes() for i, o in ref[4]["final_obs"].items() if i in idx}
+            # float64 returns: two identical envs already differ in the last bit (alignment-dependent SIMD sums)
+            eps = np.array([e for w in range(2) for e in got[w][4]["episodes"]], float).reshape(-1, 3)
+            assert np.allclose(eps, np.array(ref[4]["episodes"], float).reshape(-1, 3), rtol=1e-12)
+    finally:
+        sync.close()
+        part.close()
+
+
+def test_async_rollout_is_lockstep_with_a_held_normalizer():
+    """collect_async (--async-rollout): whatever order the workers answer in, the same rollout bit for bit, and the
+    lockstep rollout's with the normalizer held for the rollout and the noise drawn at its start; the normalizer then
+    takes the same per-step batches (time-limit bootstrap, episode time and dones included)."""
+    torch = pytest.importorskip("torch")
+    import train_yuhou_ppo as tr
+    N, D, A, L, split = 7, 6, 2, 5, np.array_split(np.arange(7), 3)
+
+    def env_step(i, t, o, a):         # robot i at step t: next obs, reward, fell, time limit
+        return np.roll(o, 1) + 0.1 * a.sum(), float(a.sum()), i == 0 and t == 2, (t + i) % 3 == 2
+
+    class Fake:
+        def __init__(self, seed):
+            self.split, self.rng, self.sent, self.t = split, np.random.default_rng(seed), {}, [0, 0, 0]
+            self.obs = np.linspace(-1.0, 1.0, N * D, dtype=np.float32).reshape(N, D)
+
+        def step_async(self, w, a):
+            self.sent[w] = a
+
+        def ready(self):            # a random few of the workers that were sent actions, in a random order
+            ws = list(self.rng.permutation(list(self.sent)))[:self.rng.integers(1, len(self.sent) + 1)]
+            out = []
+            for w in ws:
+                a, t = self.sent.pop(w), self.t[w]
+                res = [env_step(i, t, self.obs[i], a[k]) for k, i in enumerate(split[w])]
+                o = np.stack([r[0] for r in res]).astype(np.float32)
+                te, tr_ = np.array([r[2] for r in res]), np.array([r[3] for r in res])
+                fin = {int(i): o[k] + 1.0 for k, i in enumerate(split[w]) if tr_[k] and not te[k]}
+                eps = [(w, t, k) for k in range(len(o)) if te[k] or tr_[k]]
+                o[te | tr_] = 0.0                                       # reset
+                self.obs[split[w]], self.t[w] = o, t + 1
+                out.append((w, (o, np.array([r[1] for r in res], np.float32), te, tr_,
+                                {"episodes": eps, "final_obs": fin})))
+            return out
+    torch.manual_seed(0)
+    actor = tr.MLPActorCritic(D, A, (8,)).eval()
+    raw0, ep0 = torch.from_numpy(Fake(0).obs.copy()), torch.full((N,), 0.1)
+
+    def run(seed):
+        norm = tr.ObsNorm(D)
+        norm.update(raw0 * 2.0)
+        bufs = [torch.zeros(L, N, D), torch.zeros(L, N, A)] + [torch.zeros(L, N) for _ in range(6)]
+        bufs[4] = bufs[4].bool()
+        bufs[6] = torch.zeros(L, N, D)
+        torch.manual_seed(1)
+        out = tr.collect_async(Fake(seed), actor, norm, norm.update, raw0.clone(), ep0.clone(), bufs, 0.9, 0.02)
+        return bufs + [out[1], out[2], norm.mean, norm.var], out[0]
+    a, eps = run(0)
+    for seed in (1, 2, 3):
+        b, eps_b = run(seed)
+        assert eps_b == eps and all(torch.equal(x, y) for x, y in zip(a, b))
+    norm = tr.ObsNorm(D)                                    # the lockstep loop, normalizer held, noise drawn first
+    norm.update(raw0 * 2.0)
+    torch.manual_seed(1)
+    noise, raw, ep_t, env, nxt = torch.randn(L, N, A), raw0.clone(), ep0.clone(), Fake(0), []
+    with torch.no_grad():
+        for t in range(L):
+            x = norm(raw)
+            act = actor(x) + actor.log_std.exp() * noise[t]
+            assert torch.allclose(x, a[0][t]) and torch.allclose(act, a[1][t]) and torch.allclose(ep_t, a[7][t])
+            res = [env_step(i, t, env.obs[i], act[i].numpy()) for i in range(N)]
+            r = torch.tensor([q[1] for q in res])
+            for i, q in enumerate(res):
+                if q[3] and not q[2]:
+                    r[i] += 0.9 * actor.get_value(norm(torch.from_numpy(q[0].astype(np.float32) + 1.0))[None])[0]
+            done = torch.tensor([q[2] or q[3] for q in res])
+            assert torch.allclose(r, a[3][t]) and torch.equal(done, a[4][t])
+            env.obs = np.stack([np.zeros(D) if q[2] or q[3] else q[0] for q in res]).astype(np.float32)
+            raw, ep_t = torch.from_numpy(env.obs.copy()), torch.where(done, 0.0, ep_t + 0.02)
+            nxt.append(raw)
+    for x in nxt:
+        norm.update(x)
+    assert torch.equal(raw, a[8]) and torch.allclose(ep_t, a[9]) and torch.equal(norm.mean, a[10])
+
+
 def test_first_episodes_are_staggered(check_prerequisites):
     """After a reset the robots do not all hit the time limit in the same step (it skewed the DR curriculum)."""
     vec = env_mod.SubprocVectorYuHouEnv(num_envs=16, num_workers=2, max_episode_steps=50, use_residual=True,

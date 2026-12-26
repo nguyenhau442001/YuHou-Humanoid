@@ -663,6 +663,22 @@ class SubprocVectorYuHouEnv:
         return (np.concatenate([r[0] for r in res]), np.concatenate([r[1] for r in res]),
                 np.concatenate([r[2] for r in res]), np.concatenate([r[3] for r in res]), info)
 
+    def step_async(self, w, actions):
+        """Send worker w the actions of its robots (rows split[w]); ready() returns its answer."""
+        self.conns[w].send(("step", actions))
+
+    def ready(self):
+        """[(w, (obs, reward, terminated, truncated, info))] of the workers whose step_async answer is waiting,
+        blocking until one is; rows split[w], info as step()'s (final_obs keyed by robot index)."""
+        from multiprocessing.connection import wait
+        out = []
+        for c in wait(self.conns):
+            w = self.conns.index(c)
+            o, r, te, tr, eps, fin = c.recv()
+            out.append((w, (o, r, te, tr, {"episodes": eps,
+                                           "final_obs": {int(self.split[w][i]): v for i, v in fin.items()}})))
+        return out
+
     def close(self):
         for c in self.conns:
             c.send(("close", None))
