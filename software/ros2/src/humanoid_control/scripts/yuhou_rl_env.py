@@ -132,12 +132,13 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
-                 reward_set="full", realism2=False, ref_gait="quasi", terrain=False):
+                 reward_set="full", realism2=False, ref_gait="quasi", terrain=False, sim_dt=0.0):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
         "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
         ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait). terrain: a heightfield floor
-        redrawn every episode (yuhou_rl_terrain; single-robot models only)."""
+        redrawn every episode (yuhou_rl_terrain; single-robot models only). sim_dt > 0: physics step (s) instead of the
+        model's 1 ms, decimation set to keep the 20 ms control step (training speed; 2 ms kept the 1 ms behaviour)."""
         self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
         if terrain:
@@ -149,6 +150,10 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         else:
             self.model = model
 
+        if sim_dt > 0:
+            if self.shared:
+                raise ValueError("sim_dt needs one robot per model (--robots-per-env 1)")
+            self.model.opt.timestep, decimation = sim_dt, int(round(io.CONTROL_DT / sim_dt))
         self.data = data if self.shared else mujoco.MjData(self.model)
         self.decimation = decimation
         self.max_episode_steps = max_episode_steps

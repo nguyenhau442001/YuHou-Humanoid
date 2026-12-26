@@ -135,3 +135,15 @@ def test_fast_step_matches_replaced_code(monkeypatch):
         assert np.array_equal(a[0], b[0]) and a[1:] == b[1:]
         assert np.array_equal(a[0], c[0]) and a[1:] == c[1:]
     assert len(indexed) == len(new)
+
+
+def test_sim_dt_keeps_the_control_step():
+    """--sim-dt 0.002: half the physics steps per 20 ms control step, and the env still walks."""
+    import yuhou_rl_env as E
+    env = E.YuHouEnv(domain_rand=True, use_residual=True, use_perception=True, realism2=True, sim_dt=0.002)
+    assert env.model.opt.timestep == 0.002 and env.decimation == 10
+    assert math.isclose(env.control_dt, 0.02)
+    obs = env.reset()
+    for _ in range(25):
+        obs, _, term, _, _ = env.step(np.zeros(env.act_dim))
+    assert np.all(np.isfinite(obs)) and not term
