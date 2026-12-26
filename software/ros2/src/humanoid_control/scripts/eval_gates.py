@@ -89,15 +89,17 @@ def episodes(task):
                      straight_line=meta["straight_line"], use_perception=meta["perception"],
                      action_scale=meta["action_scale"], action_bound=meta["action_bound"], ref_gait=meta["gait"])
     env.stress = stress
+    hist = io.ObsHistory(sess.get_inputs()[0].shape[-1] // env.obs_dim if sess else 1, env.obs_dim)   # --history
     cmd = command(name)
     falls, err2, n, lift = 0, np.zeros(3), 0, 0.0
     peak, load, ms, worst, hf = np.zeros(len(io.STALL_NM)), np.zeros(len(io.STALL_NM)), 0, [], []
     for seed in seeds:
         np.random.seed(seed)
         obs, base, v, targets, resid, up = env.reset(command=cmd, tilt_angle=(0.0, 0.0)), None, [], [], [], 0.0
+        hist.reset()
         for t in range(steps):
             act = np.zeros(env.act_dim) if sess is None else \
-                sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]
+                sess.run(None, {sess.get_inputs()[0].name: hist(obs[:env.obs_dim]).astype(np.float32)})[0][0]
             env.act(act)
             for _ in range(env.decimation):
                 env.substep()

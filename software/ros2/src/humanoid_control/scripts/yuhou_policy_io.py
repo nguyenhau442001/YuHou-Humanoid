@@ -397,3 +397,34 @@ def policy_meta(residual, straight_line, perception, action_scale=ACTION_SCALE, 
     return {"robot": ROBOT_TAG, "residual": bool(residual), "straight_line": bool(straight_line),
             "perception": bool(perception), "action_scale": float(action_scale), "action_filter": ACTION_FILTER,
             "control_dt": CONTROL_DT, "action_bound": float(action_bound), "gait": gait}
+
+
+class ObsHistory:
+    """train_yuhou_ppo --history n: the actor reads the last n frames oldest first, [o(t-n+1) .. o(t)], so the ONNX
+    input is n x obs_dim wide and n = its width / obs_dim (1: the frame alone). Rows of frames; a tail after obs_dim
+    (the privileged values) stays once, after the stack. A row's first frame fills its history: after reset(), and on
+    the rows marked done (the env's next frame is then a new episode's)."""
+
+    def __init__(self, n, obs_dim):
+        self.n, self.d, self.buf = n, obs_dim, None
+
+    def reset(self):
+        self.buf = None
+
+    def __call__(self, x, done=None):
+        """Push the frames x (rows); return the input rows [older frames, x]."""
+        x = np.atleast_2d(x)
+        if self.n == 1:
+            return x
+        o = x[:, None, :self.d]
+        if self.buf is None:
+            self.buf = np.repeat(o, self.n, 1)
+        else:
+            self.buf = np.concatenate([self.buf[:, 1:], o], 1)
+            if done is not None:
+                self.buf[done] = o[done]
+        return np.concatenate([self.buf[:, :-1].reshape(len(x), -1), x], 1)
+
+    def peek(self, rows, x):
+        """The input of rows if x came next (an episode's final frame), not pushed."""
+        return x if self.n == 1 else np.concatenate([self.buf[rows, 1:].reshape(len(x), -1), x], 1)

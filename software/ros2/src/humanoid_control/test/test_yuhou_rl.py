@@ -741,3 +741,84 @@ def test_symmetry_trains_and_mirrors_twice_to_identity(check_prerequisites, tmp_
     assert sizes == [2 * 8] * 2
     assert ckpt["iteration"] == 2 and all(torch.isfinite(v).all() for v in ckpt["policy"].values())
     assert np.isfinite(sym_losses).all() and len(sym_losses) == 2      # not residual: every sample has a mirror
+
+
+def test_history_stacks_frames_and_mirrors_each_one(check_prerequisites):
+    """--history 3: the input is [o(t-2), o(t-1), o(t), priv(t)], a new episode's first frame fills its history, the
+    normalizer and the mirror treat each frame like the newest; history 1 is the frame itself, mirror unchanged."""
+    torch = pytest.importorskip("torch")
+    import train_yuhou_ppo as tr
+    P, h = env_mod.PRIV_DIM, env_mod.io.ObsHistory(3, 64)
+    f = [np.random.randn(2, 64 + P).astype(np.float32) for _ in range(4)]
+    assert np.array_equal(h(f[0])[:, :128], np.tile(f[0][:, :64], 2))
+    x = h(f[1])
+    assert x.shape == (2, 3 * 64 + P) and np.array_equal(x[:, 128:], f[1])
+    assert np.array_equal(x[:, :128], np.tile(f[0][:, :64], 2))
+    assert np.array_equal(h.peek([1], f[2][1:])[0, :128], np.concatenate([f[0][1, :64], f[1][1, :64]]))
+    x = h(f[2], np.array([False, True]))
+    assert np.array_equal(x[0, :128], np.concatenate([f[0][0, :64], f[1][0, :64]]))
+    assert np.array_equal(x[1, :128], np.tile(f[2][1, :64], 2))      # done: the new episode's frame only
+    assert env_mod.io.ObsHistory(1, 64)(f[0]) is f[0]
+    m1, m3 = tr.Mirror(64, P, 32, "cpu"), tr.Mirror(64, P, 32, "cpu", history=3)
+    x = torch.tensor(x)
+    x[0, 2 * 64 + 49], x[0, 2 * 64 + 47] = 1.0, 0.0        # row 0 turns (newest command): its clocks stay
+    per_frame = torch.cat([m1.obs(torch.cat([x[:, j * 64:(j + 1) * 64], x[:, 128:]], 1))[:, :64] for j in (0, 1)]
+                          + [m1.obs(x[:, 128:])], 1)
+    per_frame[0, 50:52], per_frame[0, 114:116] = x[0, 50:52], x[0, 114:116]
+    per_frame[1, 50:52], per_frame[1, 114:116] = -x[1, 50:52], -x[1, 114:116]
+    assert torch.equal(m3.obs(x), per_frame) and torch.allclose(m3.obs(m3.obs(x)), x)
+    norm = tr.ObsNorm(64 + P, frame=64)
+    norm.update(torch.randn(100, 64 + P) * 3 + 1)
+    assert torch.equal(norm(x)[:, 64:128], norm(torch.cat([x[:, 64:128], x[:, 192:]], 1))[:, :64])
+    y = x[:, 128:]      # one frame: the normalizer before --history
+    assert torch.equal(norm(x)[:, 128:], norm(y))
+    assert torch.equal(norm(y), torch.clamp((y - norm.mean) / torch.sqrt(norm.var + 1e-6), -5.0, 5.0))
+
+
+def test_history_onnx_takes_the_stacked_raw_frames(check_prerequisites, tmp_path):
+    """The exported actor of a --history 3 run reads 3 x 64 raw values (its normalizer tiled), not the privileged
+    tail and not the estimator head."""
+    torch = pytest.importorskip("torch")
+    ort = pytest.importorskip("onnxruntime")
+    import train_yuhou_ppo as tr
+    P = env_mod.PRIV_DIM
+    net = tr.MLPActorCritic(obs_dim=3 * 64, act_dim=32, hidden_dims=(32, 16), priv_dim=P, est_dim=6)
+    norm = tr.ObsNorm(64 + P, frame=64)
+    norm.update(torch.randn(100, 64 + P) * 2 + 0.5)
+    x = torch.randn(4, 3 * 64 + P)
+    assert net.estimate(x).shape == (4, 6) and net(x).shape == (4, 32)
+    tr.export_policy_onnx(net, tmp_path / "h.onnx", norm)
+    sess = ort.InferenceSession(str(tmp_path / "h.onnx"))
+    assert sess.get_inputs()[0].shape[-1] == 3 * 64
+    out = sess.run(None, {"obs": x[:, :192].numpy()})[0]
+    assert np.allclose(out, net(norm(x)).detach().numpy(), atol=1e-5)
+
+
+def test_history_estimator_trains_warm_starts_and_evaluates(check_prerequisites, tmp_path, monkeypatch):
+    """A tiny --history 3 --estimator-coef run with --symmetry trains, exports a 192-wide ONNX that eval_gates runs;
+    a single-frame checkpoint warm-starts it: the newest frame's columns are the old weights, older ones 0."""
+    torch = pytest.importorskip("torch")
+    import train_yuhou_ppo as tr
+    import eval_gates
+    monkeypatch.setattr(tr, "REPO", tmp_path)
+    monkeypatch.setattr(tr.reg_mod, "register_model", lambda *a, **k: None)
+    (tmp_path / "src" / "humanoid_control" / "models").mkdir(parents=True)
+    base = ["train", "--arch", "mlp", "--mlp-hidden", "16,16", "--perception", "--privileged-critic", "--num-envs",
+            "2", "--rollout-length", "8", "--minibatch-size", "8", "--ppo-epochs", "1", "--workers", "0", "--cpu"]
+    run = lambda *a: (monkeypatch.setattr(sys, "argv", base + list(a)), tr.train(tr.parse_args()))  # noqa: E731
+    runs = tmp_path / "software" / "ai" / "runs"
+    run("--iterations", "2", "--symmetry", "--history", "3", "--estimator-coef", "1.0", "--version-tag", "h3")
+    ckpt = torch.load(runs / "h3" / "ckpt_latest.pt", weights_only=True)["policy"]
+    assert ckpt["actor_mean.0.weight"].shape[1] == 192 and ckpt["estimator.weight"].shape == (6, 16)
+    assert all(torch.isfinite(v).all() for v in ckpt.values())
+    res = eval_gates.episodes((str(runs / "h3" / "policy_latest.onnx"), "stand", [0], 75, 1.0))
+    assert res[0] == "stand" and res[3] + res[1] == 1
+    run("--iterations", "1", "--version-tag", "h1")
+    old = torch.load(runs / "h1" / "ckpt_latest.pt", weights_only=True)["policy"]
+    monkeypatch.setattr(tr, "ppo_update", lambda *a, **k: [0.0])       # keep the warm-started weights as loaded
+    run("--iterations", "1", "--history", "3", "--estimator-coef", "1.0", "--version-tag", "w3", "--max-std", "0.2",
+        "--resume-checkpoint", str(runs / "h1" / "ckpt_latest.pt"))
+    new = torch.load(runs / "w3" / "ckpt_latest.pt", weights_only=True)
+    assert new["iteration"] == 1 and new["policy"]["log_std"].max() <= np.log(0.2) + 1e-6     # --max-std clamps it
+    for k in ("actor_mean.0.weight", "critic.0.weight"):
+        assert torch.equal(new["policy"][k][:, 128:], old[k]) and not new["policy"][k][:, :128].any()

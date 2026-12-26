@@ -56,15 +56,17 @@ def run(sess, env, episodes, steps, setup=None, command=None):
     squared tracking error and its count, the summed slip and its count."""
     dt, scale = env.control_dt, io.speed_scale()
     falls, err2, n_err, slip, n_slip = 0, np.zeros(3), 0, 0.0, 0
+    hist = io.ObsHistory(sess.get_inputs()[0].shape[-1] // env.obs_dim, env.obs_dim)    # --history
     for k in range(episodes):
         obs = env.reset(command=command)
+        hist.reset()
         if setup:
             setup(env, k)
         prev = feet(env)
         for t in range(steps):
             if setup and t == min(100, steps // 2) and getattr(env, "push", None) is not None:
                 env.apply_perturbation(env.push, duration_steps=5)
-            act = sess.run(None, {sess.get_inputs()[0].name: obs[None, :env.obs_dim].astype(np.float32)})[0][0]
+            act = sess.run(None, {sess.get_inputs()[0].name: hist(obs[:env.obs_dim]).astype(np.float32)})[0][0]
             obs, _, term, trunc, _ = env.step(act)
             if (t + 1) * dt > SETTLE_S:
                 err2 += ((env.v_avg - env.command) / scale) ** 2

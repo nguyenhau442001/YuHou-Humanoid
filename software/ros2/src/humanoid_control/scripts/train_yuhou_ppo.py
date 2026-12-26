@@ -40,6 +40,10 @@ sys.path.insert(0, str(HERE))
 import yuhou_rl_env as env_mod  # noqa: E402
 import model_registry as reg_mod  # noqa: E402
 
+# --estimator-coef: what the auxiliary head regresses from the actor's history, the body velocity and the push
+EST_NAMES = ["base_vx", "base_vy", "base_vz", "push_x", "push_y", "push_z"]
+EST_IDX = [env_mod.PRIV_NAMES.index(n) for n in EST_NAMES]
+
 
 class ResBlock(nn.Module):
     """Residual Pre-Activation Block with Layer Normalization and GELU."""
@@ -126,8 +130,9 @@ class DeepResidualActorCritic(nn.Module):
 class MLPActorCritic(nn.Module):
     """Baseline Lightweight MLP Actor-Critic policy (~90k total parameters)."""
 
-    def __init__(self, obs_dim=45, act_dim=12, hidden_dims=(256, 128), priv_dim=0):
-        """priv_dim > 0: the observation carries priv_dim privileged values at its end; only the critic reads them."""
+    def __init__(self, obs_dim=45, act_dim=12, hidden_dims=(256, 128), priv_dim=0, est_dim=0):
+        """priv_dim > 0: the observation carries priv_dim privileged values at its end; only the critic reads them.
+        est_dim > 0: a head on the actor's last hidden layer regressing privileged values (DreamWaQ), not exported."""
         super().__init__()
         self.obs_dim = obs_dim
         self.act_dim = act_dim
@@ -147,6 +152,8 @@ class MLPActorCritic(nn.Module):
         self.actor_mean = nn.Sequential(*actor_layers)
 
         self.log_std = nn.Parameter(torch.ones(act_dim) * -1.2)
+        if est_dim:
+            self.estimator = nn.Linear(hidden_dims[-1], est_dim)
 
         critic_layers = []
         in_dim = obs_dim + priv_dim
@@ -159,6 +166,9 @@ class MLPActorCritic(nn.Module):
 
     def forward(self, obs):
         return self.actor_mean(obs[..., :self.obs_dim])
+
+    def estimate(self, obs):
+        return self.estimator(self.actor_mean[:-2](obs[..., :self.obs_dim]))
 
     def get_action_and_value(self, obs, action=None):
         mu = self.actor_mean(obs[..., :self.obs_dim])
@@ -776,10 +786,12 @@ def compute_gae(rewards, values, dones, next_value, gamma=0.99, lam=0.95):
 
 
 class ObsNorm(nn.Module):
-    """Running mean / std of the raw observation; the exported ONNX applies it, so the node still feeds raw obs."""
+    """Running mean / std of the raw observation; the exported ONNX applies it, so the node still feeds raw obs.
+    frame > 0 (--history): a wider input's older frames (frame values each) share the newest frame's statistics."""
 
-    def __init__(self, dim, clip=5.0):
+    def __init__(self, dim, clip=5.0, frame=0):
         super().__init__()
+        self.frame = frame
         self.register_buffer("mean", torch.zeros(dim))
         self.register_buffer("var", torch.ones(dim))
         self.register_buffer("count", torch.tensor(1e-4))
@@ -794,19 +806,31 @@ class ObsNorm(nn.Module):
         self.var = (self.var * self.count + b_var * n + delta ** 2 * self.count * n / tot) / tot
         self.count = tot
 
+    def stats(self, n=1):      # of an input of n frames
+        return [torch.cat([t[:self.frame].repeat(n - 1), t]) for t in (self.mean, self.var)] if n > 1 else \
+            (self.mean, self.var)
+
     def forward(self, x):
-        return torch.clamp((x - self.mean) / torch.sqrt(self.var + 1e-6), -self.clip, self.clip)
+        mean, var = self.stats(1 + (x.shape[-1] - self.mean.shape[0]) // self.frame if self.frame else 1)
+        return torch.clamp((x - mean) / torch.sqrt(var + 1e-6), -self.clip, self.clip)
 
 
 class Mirror:
-    """--symmetry: left <-> right mirror of raw observations (with a privileged tail) and actions (io.mirror_maps)."""
+    """--symmetry: left <-> right mirror of raw observations (with a privileged tail) and actions (io.mirror_maps).
+    history > 1: of a stacked input (io.ObsHistory), every frame mirrored alike, the clock by the newest's command."""
 
-    def __init__(self, obs_dim, priv_dim, act_dim, device):
+    def __init__(self, obs_dim, priv_dim, act_dim, device, history=1):
         names = env_mod.io.obs_names(obs_dim) + env_mod.PRIV_NAMES[:priv_dim]
         self.o, self.a = ([torch.as_tensor(m, device=device) for m in env_mod.io.mirror_maps(n)]
                           for n in (names, env_mod.io.ACTION_32_NAMES[:act_dim]))
         self.phase = [i for i, n in enumerate(names) if n.startswith("gait_phase")]
         self.vx, self.wz = names.index("cmd_vel_vx"), names.index("cmd_vel_yaw_rate")
+        k, d = history - 1, obs_dim   # the obs part maps onto itself: frame j's map is the newest's moved by j * d
+        if k:
+            (o, sign), p = self.o, self.phase
+            self.o = [torch.cat([o[:d] + j * d for j in range(k)] + [o + k * d]), torch.cat([sign[:d]] * k + [sign])]
+            self.phase = [i + j * d for j in range(k + 1) for i in p]
+            self.vx, self.wz = self.vx + k * d, self.wz + k * d
 
     def turning(self, x):
         """The command selects a turn plan (io._gait_mode): its mirror is the other turn at the same time. The
@@ -844,7 +868,8 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
     penalty E[||d log pi(a|o) / d o||^2] on the minibatch's (normalized) observations. The std does not depend on o, so
     this is ||J^T (a - mu) / std^2||^2, an unbiased estimate of sum_j ||d mu_j / d o||^2 / std_j^2: it penalizes the
     actor mean's slope. The paper uses 0.002. The update's mean penalty is left on the policy for the log.
-    --max-std > 0: projects every action std onto (0, max_std] after each optimizer step (clamp_std)."""
+    --max-std > 0: projects every action std onto (0, max_std] after each optimizer step (clamp_std).
+    --estimator-coef > 0: adds it times the MSE of policy.estimate() to the normalized privileged labels EST_NAMES."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
@@ -855,7 +880,7 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
     batch_size = b_obs.shape[0]
     policy.train()
-    clip_fracs, sym_losses, kls, v_losses, gps = [], [], [], [], []
+    clip_fracs, sym_losses, kls, v_losses, gps, est_losses = [], [], [], [], [], []
     lcp = getattr(args, "lcp", 0.0)
     for _ in range(args.ppo_epochs):
         indices = torch.randperm(batch_size, device=b_obs.device)
@@ -878,6 +903,11 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
                 gp = grad.pow(2).sum(dim=-1).mean()
                 gps.append(gp.detach())
                 loss = loss + lcp * gp
+            if getattr(args, "estimator_coef", 0.0) > 0.0:
+                labels = mb_obs[..., policy.obs_dim:][..., EST_IDX].detach()
+                est_loss = nn.functional.mse_loss(policy.estimate(mb_obs), labels)
+                est_losses.append(est_loss.detach())
+                loss = loss + args.estimator_coef * est_loss
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
@@ -899,6 +929,8 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         policy.sym_loss = torch.stack(sym_losses).mean().item()     # the update's mean mirror loss, for the log
     if gps:
         policy.gp_loss = torch.stack(gps).mean().item()             # the update's mean LCP gradient penalty
+    if est_losses:
+        policy.est_loss = torch.stack(est_losses).mean().item()     # the update's mean estimator MSE
     policy.approx_kl, policy.v_loss = torch.stack(kls).mean().item(), torch.stack(v_losses).mean().item()
     kl, lr, target = policy.approx_kl, optimizer.param_groups[0]["lr"], getattr(args, "desired_kl", 0.0)
     if target > 0.0:
@@ -921,7 +953,8 @@ def clamp_std(policy, max_std):
 
 
 def export_policy_onnx(model, save_path, obs_norm=None):
-    """Export the actor policy network (behind the observation normalizer, if any) to ONNX format."""
+    """Export the actor policy network (behind the observation normalizer, if any) to ONNX format (--history n: its
+    input is n raw frames, oldest first, io.ObsHistory)."""
     save_path = Path(save_path)
     save_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -936,7 +969,8 @@ def export_policy_onnx(model, save_path, obs_norm=None):
 
     norm = copy.deepcopy(obs_norm).cpu() if obs_norm is not None else None
     if norm is not None:        # a privileged tail is the critic's: the robot feeds the actor's observation only
-        norm.mean, norm.var = norm.mean[:model.obs_dim], norm.var[:model.obs_dim]
+        mean, var = norm.stats(model.obs_dim // norm.frame if norm.frame else 1)
+        norm.mean, norm.var, norm.frame = mean[:model.obs_dim], var[:model.obs_dim], 0
     wrapper = ActorWrapper(copy.deepcopy(model.actor_mean).cpu(), norm).eval()
     dummy_input = torch.zeros(1, model.obs_dim, dtype=torch.float32)
 
@@ -997,10 +1031,13 @@ def train(args):
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
     act_dim = vec_env.act_dim
+    in_dim = full_dim + (args.history - 1) * obs_dim     # the policy's input: older frames, then what the env returns
 
     # Choose Architecture
-    if vec_env.priv_dim and args.arch != "mlp":
-        raise SystemExit("[!] --privileged-critic needs --arch mlp")
+    if (vec_env.priv_dim or args.history > 1) and args.arch != "mlp":
+        raise SystemExit("[!] --privileged-critic and --history need --arch mlp")
+    if args.estimator_coef > 0.0 and vec_env.priv_dim <= max(EST_IDX):
+        raise SystemExit("[!] --estimator-coef needs --privileged-critic (its labels)")
     if args.arch in ("perceptive_transformer", "perceptive_titan"):
         policy = PerceptiveTitanTransformerActorCritic(
             obs_dim=obs_dim,
@@ -1036,14 +1073,14 @@ def train(args):
             obs_dim=obs_dim, act_dim=act_dim, hidden_dim=args.hidden_dim, num_blocks=args.num_blocks
         ).to(device)
     else:
-        policy = MLPActorCritic(obs_dim=obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden,
-                                priv_dim=vec_env.priv_dim).to(device)
+        policy = MLPActorCritic(obs_dim=args.history * obs_dim, act_dim=act_dim, hidden_dims=args.mlp_hidden,
+                                priv_dim=vec_env.priv_dim, est_dim=len(EST_IDX) * (args.estimator_coef > 0)).to(device)
     if args.init_std > 0:     # exploration in rad scales with the action bound: start an absolute policy quieter
         with torch.no_grad():
             policy.log_std.fill_(math.log(args.init_std))
 
     # Resume from existing checkpoint if specified (weights only, or a full ckpt_*.pt with optimizer and obs norm)
-    full_ckpt = None
+    full_ckpt, fresh = None, False
     if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists():
         ckpt_path = Path(args.resume_checkpoint)
         print(f"[*] Resuming weights from checkpoint: {ckpt_path.name}")
@@ -1052,12 +1089,19 @@ def train(args):
             full_ckpt = ckpt if "policy" in ckpt else None
             ckpt = full_ckpt["policy"] if full_ckpt else ckpt
             state_dict = policy.state_dict()
-            bad = [k for k in state_dict if k not in ckpt or ckpt[k].shape != state_dict[k].shape]
+            pad = (args.history - 1) * obs_dim   # a single-frame run's first layers read the newest frame, older 0
+            for k in [k for k in state_dict if pad and k in ckpt and ckpt[k].dim() == 2]:
+                if state_dict[k].shape[1] == ckpt[k].shape[1] + pad:
+                    ckpt[k], fresh = torch.cat([ckpt[k].new_zeros(len(ckpt[k]), pad), ckpt[k]], 1), True
+            fresh |= any(k not in ckpt for k in state_dict if k.startswith("estimator."))   # a new estimator head
+            bad = [k for k in state_dict if (k not in ckpt and not k.startswith("estimator."))
+                   or (k in ckpt and ckpt[k].shape != state_dict[k].shape)]
             if bad:
                 raise ValueError(f"{len(bad)} tensors do not fit this network (e.g. {bad[0]}): give the run's --arch "
                                  "and --mlp-hidden")
-            policy.load_state_dict({k: ckpt[k] for k in state_dict})
-            print(f"[✓] Checkpoint loaded successfully! ({len(state_dict)} tensors)")
+            policy.load_state_dict({k: ckpt[k] for k in state_dict if k in ckpt}, strict=False)
+            print(f"[✓] Checkpoint loaded successfully! ({len(state_dict)} tensors)"
+                  + (" as a warm start: new optimizer, iteration 1" if fresh else ""))
         except Exception as e:      # never train from random weights while believing it resumed
             raise SystemExit(f"[!] Could not load checkpoint weights: {e}")
 
@@ -1077,14 +1121,15 @@ def train(args):
     optimizer = Adam(policy.parameters(), lr=effective_lr, eps=1e-5)
     scheduler = None if args.constant_lr or args.desired_kl > 0.0 else torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=args.iterations, eta_min=1e-5)
-    obs_norm = ObsNorm(full_dim).to(rollout_dev)
+    obs_norm = ObsNorm(full_dim, frame=obs_dim).to(rollout_dev)
     start_iter, total_steps = 1, 0
     if getattr(args, "resume_checkpoint", None) and Path(args.resume_checkpoint).exists() and full_ckpt:
         obs_norm.load_state_dict(full_ckpt["obs_norm"])
-        optimizer.load_state_dict(full_ckpt["optimizer"])
+        if not fresh:
+            optimizer.load_state_dict(full_ckpt["optimizer"])
+            start_iter, total_steps = full_ckpt["iteration"] + 1, full_ckpt["total_steps"]
         for g in optimizer.param_groups:
             g["lr"] = effective_lr
-        start_iter, total_steps = full_ckpt["iteration"] + 1, full_ckpt["total_steps"]
         if args.dr_curriculum and "dr_level" in full_ckpt:
             args.dr_start = full_ckpt["dr_level"]
         print(f"[*] Resumed optimizer + obs normalizer at iteration {start_iter - 1}")
@@ -1120,13 +1165,15 @@ def train(args):
     # --symmetry: a mirror loss on the mirror of each sample the env could produce (Mittal et al. 2024; not batch
     # augmentation, whose mirrored actions sit in the tail of a policy not yet symmetric and blew up the PPO ratio).
     # The normalizer sees both so it stays symmetric. ep_t: each robot's episode time; the walk mirrors once periodic
-    mirror = Mirror(obs_dim, vec_env.priv_dim, act_dim, rollout_dev) if args.symmetry else None
+    mirror = Mirror(obs_dim, vec_env.priv_dim, act_dim, rollout_dev, args.history) if args.symmetry else None
     mirror_act = Mirror(obs_dim, vec_env.priv_dim, act_dim, device).act if args.symmetry else None
-    norm_update = lambda x: obs_norm.update(x if mirror is None else torch.cat([x, mirror.obs(x)]))  # noqa: E731
+    frame_mirror = Mirror(obs_dim, vec_env.priv_dim, act_dim, rollout_dev) if args.symmetry else None
+    norm_update = lambda x: obs_norm.update(x if mirror is None else torch.cat([x, frame_mirror.obs(x)]))  # noqa
     ep_t = torch.zeros(num_envs, device=rollout_dev)
 
-    raw_obs = torch.tensor(vec_env.reset(), dtype=torch.float32, device=rollout_dev)
-    norm_update(raw_obs)
+    hist = env_mod.io.ObsHistory(args.history, obs_dim)     # --history: the last frames, reset with each episode
+    raw_obs = torch.tensor(hist(vec_env.reset()), dtype=torch.float32, device=rollout_dev)
+    norm_update(raw_obs[:, -full_dim:])
     current_obs = obs_norm(raw_obs)
     start_time = time.time()
 
@@ -1142,7 +1189,7 @@ def train(args):
         iter_start = time.time()
 
         # 1. Collect Rollout (fresh buffers: the learner thread may still read the last ones)
-        obs_buf = torch.zeros((rollout_len, num_envs, full_dim), device=rollout_dev)
+        obs_buf = torch.zeros((rollout_len, num_envs, in_dim), device=rollout_dev)
         act_buf = torch.zeros((rollout_len, num_envs, act_dim), device=rollout_dev)
         logp_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
         rew_buf = torch.zeros((rollout_len, num_envs), device=rollout_dev)
@@ -1155,7 +1202,7 @@ def train(args):
             total_steps += num_envs
             obs_buf[step], raw_buf[step], t_buf[step] = current_obs, raw_obs, ep_t
             if distill:     # the teacher's ONNX carries its own normalizer: it takes the raw observation
-                teach_obs = raw_obs[:, :obs_dim].cpu().numpy()
+                teach_obs = raw_obs[:, -full_dim:][:, :obs_dim].cpu().numpy()
                 teach_buf[step] = torch.from_numpy(teacher_sess.run(None, {"obs": teach_obs})[0])
 
             with torch.no_grad():
@@ -1174,14 +1221,14 @@ def train(args):
                 episodes.extend(infos["episodes"])
                 if infos["final_obs"]:          # time limit, not a fall: the episode would go on, bootstrap V
                     idx = list(infos["final_obs"])
-                    fin = torch.tensor(np.stack([infos["final_obs"][i] for i in idx]), dtype=torch.float32,
-                                       device=rollout_dev)
+                    fin = torch.tensor(hist.peek(idx, np.stack([infos["final_obs"][i] for i in idx])),
+                                       dtype=torch.float32, device=rollout_dev)
                     with torch.no_grad():
                         rew_buf[step, idx] += args.gamma * actor.get_value(obs_norm(fin))
             done_buf[step] = torch.tensor(dones_np, dtype=torch.bool, device=rollout_dev)
             ep_t = torch.where(done_buf[step], 0.0, ep_t + env_mod.io.CONTROL_DT)
-            raw_obs = torch.tensor(next_obs_np, dtype=torch.float32, device=rollout_dev)
-            norm_update(raw_obs)
+            raw_obs = torch.tensor(hist(next_obs_np, dones_np), dtype=torch.float32, device=rollout_dev)
+            norm_update(raw_obs[:, -full_dim:])
             current_obs = obs_norm(raw_obs)
 
         # 2. Compute Advantages with GAE
@@ -1247,6 +1294,7 @@ def train(args):
                   f"Clip Frac: {np.mean(clip_fracs):.3f} | "
                   + (f"Mirror loss: {policy.sym_loss:.2e} | " if hasattr(policy, "sym_loss") else "")
                   + (f"LCP GP: {policy.gp_loss:.2e} | " if hasattr(policy, "gp_loss") else "")
+                  + (f"Est MSE: {policy.est_loss:.3f} | " if hasattr(policy, "est_loss") else "")
                   + f"lr: {optimizer.param_groups[0]['lr']:.1e} | " +
                   f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
@@ -1390,6 +1438,10 @@ def parse_args():
     parser.add_argument("--desired-kl", type=float, default=0.0,
                         help="> 0: adaptive lr toward this KL per update (rsl_rl; recommended 0.01), --lr the start")
     parser.add_argument("--max-lr", type=float, default=1e-2, help="Ceiling of the --desired-kl adaptive lr")
+    parser.add_argument("--history", type=int, default=1,
+                        help="Obs frames the actor stacks (--arch mlp); a 1-frame --resume-checkpoint warm-starts")
+    parser.add_argument("--estimator-coef", type=float, default=0.0,
+                        help="> 0 (--privileged-critic): auxiliary actor head regressing EST_NAMES (base vel, push)")
     parser.add_argument("--lcp", type=float, default=0.0,
                         help="> 0: Lipschitz-constrained policy gradient penalty weight (Chen et al. 2024 use 0.002)")
     parser.add_argument("--max-std", type=float, default=0.0,
