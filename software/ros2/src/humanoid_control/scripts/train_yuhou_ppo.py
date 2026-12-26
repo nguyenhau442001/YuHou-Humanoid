@@ -843,7 +843,8 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
     --lcp > 0: Lipschitz-constrained policy (Chen et al. 2024, arXiv 2410.11825, eq. 7): adds --lcp times the gradient
     penalty E[||d log pi(a|o) / d o||^2] on the minibatch's (normalized) observations. The std does not depend on o, so
     this is ||J^T (a - mu) / std^2||^2, an unbiased estimate of sum_j ||d mu_j / d o||^2 / std_j^2: it penalizes the
-    actor mean's slope. The paper uses 0.002. The update's mean penalty is left on the policy for the log."""
+    actor mean's slope. The paper uses 0.002. The update's mean penalty is left on the policy for the log.
+    --max-std > 0: projects every action std onto (0, max_std] after each optimizer step (clamp_std)."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
@@ -891,6 +892,7 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), args.max_grad_norm)
             optimizer.step()
+            clamp_std(policy, getattr(args, "max_std", 0.0))
     if scheduler is not None:
         scheduler.step()
     if sym_losses:
@@ -905,6 +907,17 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         for g in optimizer.param_groups:
             g["lr"] = lr
     return torch.stack(clip_fracs).tolist()     # one sync at the end, not one per minibatch
+
+
+def clamp_std(policy, max_std):
+    """--max-std > 0: clamp the state-independent log_std at log(max_std), a projected-gradient ceiling (the bounded
+    log_std of SAC / skrl, here at the exploration scale). In s21 the entropy bonus (a constant -ent_coef on each
+    log_std) and the LCP penalty (~ |d mu / d o|^2 / std^2, lower for a wider std) push every log_std up; the leg
+    dims' policy gradient holds them (0.10 -> 0.06-0.08), the arm, neck and adaptive dims it barely reaches drift
+    to 0.13-0.39 (iteration 3420). Below the ceiling PPO still lowers the std; max_std 0 leaves it free."""
+    if max_std > 0.0 and hasattr(policy, "log_std"):
+        with torch.no_grad():
+            policy.log_std.clamp_(max=math.log(max_std))
 
 
 def export_policy_onnx(model, save_path, obs_norm=None):
@@ -1073,6 +1086,7 @@ def train(args):
         if args.dr_curriculum and "dr_level" in full_ckpt:
             args.dr_start = full_ckpt["dr_level"]
         print(f"[*] Resumed optimizer + obs normalizer at iteration {start_iter - 1}")
+    clamp_std(policy, args.max_std)     # a resumed std over the ceiling is cut before the first rollout
     run_dir = REPO / "software" / "ai" / "runs" / args.version_tag
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "train_log.csv"
@@ -1370,6 +1384,8 @@ def parse_args():
     parser.add_argument("--max-lr", type=float, default=1e-2, help="Ceiling of the --desired-kl adaptive lr")
     parser.add_argument("--lcp", type=float, default=0.0,
                         help="> 0: Lipschitz-constrained policy gradient penalty weight (Chen et al. 2024 use 0.002)")
+    parser.add_argument("--max-std", type=float, default=0.0,
+                        help="> 0: ceiling of every action std, clamped after each optimizer step (0: no ceiling)")
     return parser.parse_args()
 
 

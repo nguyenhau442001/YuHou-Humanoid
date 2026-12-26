@@ -360,6 +360,43 @@ def test_ppo_update_lcp_flattens_the_actor():
     assert nets[2].gp_loss > 0.0 and slope(nets[2]) < 0.8 * slope(nets[1])
 
 
+def test_ppo_update_max_std_caps_the_creep():
+    """--max-std: a large entropy bonus drives every log_std up; the ceiling holds each std at max_std, a std under it
+    still moves, and --max-std 0 (or no attribute: an old Namespace) leaves the update bit-identical."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import MLPActorCritic, clamp_std, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+    import copy
+
+    torch.manual_seed(0)
+    net = MLPActorCritic(obs_dim=64, act_dim=12)
+    with torch.no_grad():
+        net.log_std.fill_(np.log(0.1))
+        net.log_std[0] = np.log(0.02)       # one std far under the ceiling
+    obs = torch.randn(256, 64)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    batch = (obs, act, logp, torch.randn(256), torch.randn(256))
+    nets = []
+    for max_std in (None, 0.0, 0.1):
+        n = copy.deepcopy(net)
+        args = argparse.Namespace(ppo_epochs=4, minibatch_size=64, clip_coef=0.2, ent_coef=1.0, vf_coef=0.5,
+                                  max_grad_norm=0.5, **({} if max_std is None else {"max_std": max_std}))
+        torch.manual_seed(1)
+        ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-2), None, batch, args)
+        nets.append(n)
+    vec = torch.nn.utils.parameters_to_vector
+    assert torch.equal(vec(nets[0].parameters()), vec(nets[1].parameters()))
+    free, capped = nets[1].log_std.exp(), nets[2].log_std.exp()
+    assert (free[1:] > 0.11).all() and capped.max().item() == pytest.approx(0.1, rel=1e-6)
+    assert 0.02 < capped[0].item() < 0.1
+    clamp_std(nets[1], 0.1)                 # a resumed checkpoint over the ceiling is cut to it
+    assert nets[1].log_std.exp().max().item() == pytest.approx(0.1, rel=1e-6)
+
+
 def test_ppo_update_distills_toward_the_teacher():
     """A sixth batch entry, the teacher's actions, pulls the actor mean toward them (--teacher-onnx)."""
     torch = pytest.importorskip("torch")
