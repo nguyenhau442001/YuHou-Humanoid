@@ -174,11 +174,11 @@ class Reward:
             "feet": tilt + max(0.0, gait.HIP_Y - gap) / gait.HIP_Y,
             "alive": 1.0,
             "upright": np.exp(-(pitch_err ** 2 + roll_err ** 2) / 0.025),
-            "action_rate": np.sum((action - self.action_before) ** 2),
+            "action_rate": ((action - self.action_before) ** 2).sum(),      # ndarray methods: np.sum's numbers
             "feet_slip": self._foot_slip(),
-            "action_smooth": np.sum((action - 2.0 * self.action_before + self.action_before2)[:12] ** 2),
-            "stand_still": float(np.all(np.abs(self.command) / io.speed_scale() < 0.1))
-            * float(np.sum(np.abs(self.data.qpos[self.all_joint_qadr[:12]] - self.action_map.ref[:12]))),
+            "action_smooth": ((action - 2.0 * self.action_before + self.action_before2)[:12] ** 2).sum(),
+            "stand_still": float((np.abs(self.command) / io.speed_scale() < 0.1).all())
+            * float(np.abs(self.data.qpos[self.all_joint_qadr[:12]] - self.action_map.ref[:12]).sum()),
         }
         self.action_before2 = self.action_before
         self.reward_terms = terms
@@ -187,9 +187,9 @@ class Reward:
     def _posture(self):
         """exp(-mean((q - reference command) / std)^2) over the 20 joints, std by the command's regime."""
         c = np.abs(self.command) / io.speed_scale()
-        regime = "stand" if np.all(c < 0.1) else "run" if c[0] > RUN_VX else "walk"
+        regime = "stand" if (c < 0.1).all() else "run" if c[0] > RUN_VX else "walk"
         err = (self.data.qpos[self.all_joint_qadr] - self.action_map.ref) / STD[regime]
-        return float(np.exp(-np.mean(err ** 2)))
+        return float(np.exp(-(err ** 2).mean()))
 
     def _stand_still(self):
         """Under a command ~0 (every component under 0.1 V_REF / W_REF): the share of feet carrying no weight (read

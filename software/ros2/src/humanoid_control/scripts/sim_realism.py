@@ -105,7 +105,10 @@ class Realism:
         self.nominal = {k: getattr(model, k).copy() for k in fields}
         self.kp = model.actuator_gainprm[self.act, 0].copy()
         self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
-        self.zero, self.one, self.half_db = np.zeros(len(self.act)), np.ones(len(self.act)), np.zeros(len(self.act))
+        n = len(self.act)
+        self.zero, self.half_db = np.zeros(n), np.zeros(n)
+        self.one2, self.zero2, self.u, self.stall2 = np.ones((2, n)), np.zeros((2, n)), np.empty((2, n)), None
+        self.live = None      # (model, data, views of this robot's q, qvel, ctrl, torque window): see substep
 
     def randomize(self, model, on=True, level=1.0, stress=1.0):
         """New physics for an episode (on=False: the nominal model; level in [0, 1] shrinks every range toward
@@ -173,22 +176,33 @@ class Realism:
             if k != self.frame_k:
                 self.frame_k, self.target = k, play(self.target, self.reg, self.backlash)
         # force_limits and clip inlined, constants as arrays: a Python scalar costs numpy a conversion per ufunc,
-        # which made up half of this 1 kHz call (same numbers)
+        # which made up half of this 1 kHz call. copysign(m, err) is sign(err) * m, the window's two sides are
+        # clipped in one (2, n) pass, stall2 is (-stall, stall), and with contiguous ids (slices) q, qvel, ctrl and
+        # the window are views kept from the first call into MuJoCo's own arrays (same numbers)
         act, dof, qadr = self.ix
-        z, o = self.zero, self.one
+        z, o, u = self.zero, self.one2, self.u
         if self.half_db[0] != self.deadband / 2:
             self.half_db[:] = self.deadband / 2
-        q = data.qpos[qadr]
+        if self.stall2 is None or self.stall2[0] is not self.stall:
+            self.stall2 = self.stall, np.stack([-self.stall, self.stall])
+        if self.live is None or self.live[0] is not model or self.live[1] is not data:
+            views = all(isinstance(i, slice) for i in self.ix)
+            self.live = model, data, (data.qpos[qadr], data.qvel[dof], data.ctrl[act],
+                                      model.actuator_forcerange[act].T) if views else None
+        q, v, ctrl, fr = self.live[2] or (data.qpos[qadr], data.qvel[dof], np.empty(len(z)), np.empty(u.shape))
         err = self.target - q
-        data.ctrl[act] = q + np.sign(err) * np.maximum(np.abs(err) - self.half_db, z)
-        r, stall, fr = data.qvel[dof] / self.w0, self.stall, model.actuator_forcerange
-        fr[act, 0] = -stall * np.minimum(np.maximum(o + r, z), o)
-        fr[act, 1] = stall * np.minimum(np.maximum(o - r, z), o)
+        np.add(q, np.copysign(np.maximum(np.abs(err) - self.half_db, z), err), out=ctrl)
+        r = v / self.w0
+        np.add(o[0], r, out=u[0])
+        np.subtract(o[0], r, out=u[1])
+        np.multiply(self.stall2[1], np.minimum(np.maximum(u, self.zero2), o), out=fr)
+        if self.live[2] is None:
+            data.ctrl[act], model.actuator_forcerange[act] = ctrl, fr.T
 
     def sense(self, gravity, gyro, q, dt):
         """Measured gravity vector, gyro and pot angles and velocities from the true ones."""
         r = self.rng
-        self.bias += r.normal(0, GYRO_WALK * np.sqrt(dt), 3)
+        self.bias += r.normal(0, GYRO_WALK * math.sqrt(dt), 3)       # math.sqrt, clip: the numpy numbers
         g = self.imu_rot @ gravity + r.normal(0, GRAVITY_NOISE, 3)
         w = self.imu_rot @ gyro + self.bias + r.normal(0, GYRO_NOISE, 3)
         qm = np.round((q + self.offset + r.normal(0, POT_NOISE, len(q))) / POT_LSB) * POT_LSB
@@ -199,10 +213,10 @@ class Realism:
     def sense_contact(self, forces, acc_z, tof_m, tof_max, dt):
         """Measured FSR forces (N; heel, toe, heel, toe), accelerometer z and ToF range from the true ones."""
         r = self.rng
-        self.fsr_drift += r.normal(0, FSR_DRIFT * np.sqrt(dt), 4)
+        self.fsr_drift += r.normal(0, FSR_DRIFT * math.sqrt(dt), 4)
         f = self.fsr_gain * np.asarray(forces, float) + self.fsr_offset + self.fsr_drift + r.normal(0, FSR_NOISE, 4)
         self.fsr = play(self.fsr, f, FSR_HYST)
-        f = np.clip(self.fsr, 0.0, FSR_MAX)
+        f = clip(self.fsr, 0.0, FSR_MAX)
         f[(f < FSR_ON) | self.fsr_dead | (r.uniform(0, 1, 4) < FSR_DROP)] = 0.0
         tof = tof_max if r.uniform() < TOF_DROP else tof_m * self.tof_gain + r.normal(0, TOF_NOISE)
-        return f, acc_z + r.normal(0, ACC_NOISE), float(np.clip(tof, 0.0, tof_max))
+        return f, acc_z + r.normal(0, ACC_NOISE), float(clip(tof, 0.0, tof_max))

@@ -1,7 +1,8 @@
 """The fast env paths give the same numbers as the code they replaced: at the s18 training flags (realism2, terrain,
 perception, privileged critic, minimal reward, dynamic residual gait), YuHouEnv.step() is compared bit for bit with
 the general act / substep() / mj_step / finish loop running the pre-2026-12-25 copies below of Realism.substep,
-foot_forces, tof_range, Terrain.height and the reward's reference FK (uncached).
+foot_forces, tof_range, Terrain.height and the reward's reference FK (uncached); and the substep's indexed path (ids
+not contiguous) gives the same numbers as its views into MuJoCo's arrays.
 
     python3 -m pytest software/ros2/src/humanoid_control/test/test_yuhou_rl_fastenv.py
 """
@@ -88,11 +89,14 @@ def old_planned_lift(ref, roll):
     return abs((gait.Rx(roll) @ (T["l_sole"][1] - T["r_sole"][1]))[2])
 
 
-def run(steps, old):
-    """(obs, reward, terminated, truncated) of each step, auto-reset like the worker; old: the replaced code."""
+def run(steps, old, views=True):
+    """(obs, reward, terminated, truncated) of each step, auto-reset like the worker; old: the replaced code; views
+    False: the substep indexes MuJoCo's arrays every call, as for ids that are not contiguous."""
     np.random.seed(7)
     env = E.YuHouEnv(**KW)
     env.dr_level = 1.0
+    if not views:
+        env.real.ix = (env.real.act, env.real.dof, env.real.qadr)
     if old:
         env.real.substep = types.MethodType(old_substep, env.real)
         env.terrain.height = types.MethodType(old_height, env.terrain)
@@ -118,6 +122,7 @@ def test_fast_step_matches_replaced_code(monkeypatch):
     E.io.set_gait("dynamic")
     try:
         new = run(300, old=False)
+        indexed = run(300, old=False, views=False)
         for mod in (mm, E.mm, reward.mm):
             monkeypatch.setattr(mod, "foot_forces", old_foot_forces)
             monkeypatch.setattr(mod, "tof_range", old_tof_range)
@@ -126,5 +131,7 @@ def test_fast_step_matches_replaced_code(monkeypatch):
     finally:
         E.io.set_gait("quasi")
     assert len(new) == len(ref) and sum(r[2] or r[3] for r in ref) >= 1      # an episode ended and was reset
-    for a, b in zip(new, ref):
+    for a, b, c in zip(new, ref, indexed):
         assert np.array_equal(a[0], b[0]) and a[1:] == b[1:]
+        assert np.array_equal(a[0], c[0]) and a[1:] == c[1:]
+    assert len(indexed) == len(new)

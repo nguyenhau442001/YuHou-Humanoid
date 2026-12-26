@@ -162,15 +162,15 @@ def foot_forces(model, data, prefix=""):
     out = np.zeros(4)
     if data.ncon == 0:
         return out
-    ids = _ids(model, prefix)
-    sides = ids["geom_side"][data.contact.geom]           # (ncon, 2): geom1, geom2 of each contact
+    ids, con = _ids(model, prefix), data.contact
+    sides = ids["geom_side"][con.geom]           # (ncon, 2): geom1, geom2 of each contact
     k, j = np.nonzero(sides >= 0)                         # contact by contact, geom1 before geom2
     if len(k) == 0:
         return out
-    adr, dim = data.contact.efc_address[k], data.contact.dim[k]
-    if model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL and np.all(dim == 3) and np.all(adr >= 0):
+    adr, dim = con.efc_address[k], con.dim[k]
+    if model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL and (dim == 3).all() and (adr >= 0).all():
         e = data.efc_force       # mj_contactForce's normal force: the 4 pyramid edges summed in order
-        force = np.abs(((e[adr] + e[adr + 1]) + e[adr + 2]) + e[adr + 3]).tolist()
+        force = np.abs(((e[adr] + e[adr + 1]) + e[adr + 2]) + e[adr + 3])
     else:
         f6, force = np.zeros(6), []
         for c in k.tolist():
@@ -178,10 +178,8 @@ def foot_forces(model, data, prefix=""):
             force.append(abs(f6[0]))
     side, soles = sides[k, j], ids["soles"]
     x_axis = data.xmat[soles].reshape(2, 3, 3)[side, :, 0]           # each contact's sole x axis in the world
-    ahead = np.einsum("ij,ij->i", x_axis, data.contact.pos[k] - data.xpos[soles][side]) >= 0.0
-    for i, f in zip((2 * side + ahead).tolist(), force):
-        out[i] += f
-    return out
+    ahead = np.einsum("ij,ij->i", x_axis, con.pos[k] - data.xpos[soles][side]) >= 0.0
+    return np.bincount(2 * side + ahead, force, 4)        # summed contact by contact from 0, as out[i] += f
 
 
 def tof_range(model, data, max_range=2.0, prefix=""):

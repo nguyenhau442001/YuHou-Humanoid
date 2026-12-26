@@ -91,6 +91,7 @@ PRIV_NAMES = ["base_vx", "base_vy", "base_vz", "base_height", "floor_mu", "paylo
               "dr_level", "l_sole_z", "r_sole_z", "bus_v", "load_a", "l_hip_roll_temp", "r_hip_roll_temp"]
 assert len(PRIV_NAMES) == PRIV_DIM
 OBS_ARM = [gait.JOINTS.index(j) for j in io.OBS_ARM_JOINTS]
+HIP_ROLL_STALL = io.STALL_NM[[gait.JOINTS.index("l_hip_roll"), gait.JOINTS.index("r_hip_roll")]]
 
 
 class YuHouScene:
@@ -375,9 +376,16 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def step(self, action):
         """Execute one RL control step (decimated physics substeps)."""
         self.act(action)
+        # substep(k) inlined: two method calls and two tests less per 1 ms physics step (the same calls)
+        m, d, step, sub = self.model, self.data, mujoco.mj_step, self.real.substep if self.real else None
+        keep = self.decimation - self.obs_delay if self.obs_delay else None
         for k in range(self.decimation):
-            self.substep(k)
-            mujoco.mj_step(self.model, self.data)
+            if sub:
+                sub(m, d)
+            if k == keep:
+                self.delayed = (d.site_xmat[self.imu_site].copy(), d.sensordata[self.imu_sens["imu_gyro"]].copy(),
+                                d.qpos[self.leg_joint_qadr].copy())
+            step(m, d)
         return self.finish(action)
 
     def substep(self, k=None):
@@ -415,8 +423,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
     def finish(self, action):
         """After the physics: sensors, reward, termination."""
         raw_action = self.raw_action
-        self.thermal.step(self.decimation * self.model.opt.timestep, self.data.actuator_force[self.hip_roll_act],
-                          io.STALL_NM[[gait.JOINTS.index("l_hip_roll"), gait.JOINTS.index("r_hip_roll")]])
+        self.thermal.step(self.control_dt, self.data.actuator_force[self.hip_roll_act], HIP_ROLL_STALL)
 
         self.step_count += 1
         self.action_before = self.prev_action.copy()   # the minimal reward's action rate (the full one reads 0)
