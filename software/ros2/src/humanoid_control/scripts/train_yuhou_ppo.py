@@ -849,7 +849,7 @@ class Mirror:
         return a[..., self.a[0]] * self.a[1]
 
 
-def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None):
+def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None, caps=None):
     """PPO epochs over one rollout batch (obs, act, logp, adv, ret), all on the policy's device; returns clip fractions.
     With --gpu-learner it runs in a thread on the GPU while the CPU collects the next rollout, so the batch comes from
     the weights one update old (stale=True): decoupled PPO (Hilton et al. 2021) then clips around the weights at the
@@ -869,7 +869,13 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
     this is ||J^T (a - mu) / std^2||^2, an unbiased estimate of sum_j ||d mu_j / d o||^2 / std_j^2: it penalizes the
     actor mean's slope. The paper uses 0.002. The update's mean penalty is left on the policy for the log.
     --max-std > 0: projects every action std onto (0, max_std] after each optimizer step (clamp_std).
-    --estimator-coef > 0: adds it times the MSE of policy.estimate() to the normalized privileged labels EST_NAMES."""
+    --estimator-coef > 0: adds it times the MSE of policy.estimate() to the normalized privileged labels EST_NAMES.
+    --caps > 0 with caps = (mask of samples whose two previous steps are the same episode's, envs per step): CAPS
+    temporal smoothness (Mysore et al. 2021, arXiv 2012.06644) in the second-difference form of Humanoid-Gym's
+    action_smoothness: adds --caps times mean ||mu_t - 2 mu_t-1 + mu_t-2||^2 over the 12 leg actions, on the actor
+    mean of each minibatch's sample and the same env's two steps before (flat index - envs). The reward's
+    action_smooth sees the sampled actions, whose noise (6 std^2 x 12 ~ 1.2 at std 0.13) buries the mean's ~0.007;
+    this acts on the mean itself. The update's mean loss is left on the policy for the log."""
     b_obs, b_act, b_logp, b_adv, b_ret = batch[:5]
     b_teach = batch[5] if len(batch) > 5 else None
     b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
@@ -880,8 +886,8 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         b_w, b_logp = (prox_logp - b_logp).exp().clamp(max=1.0), prox_logp
     batch_size = b_obs.shape[0]
     policy.train()
-    clip_fracs, sym_losses, kls, v_losses, gps, est_losses = [], [], [], [], [], []
-    lcp = getattr(args, "lcp", 0.0)
+    clip_fracs, sym_losses, kls, v_losses, gps, est_losses, caps_losses = [], [], [], [], [], [], []
+    lcp, caps_coef = getattr(args, "lcp", 0.0), getattr(args, "caps", 0.0)
     for _ in range(args.ppo_epochs):
         indices = torch.randperm(batch_size, device=b_obs.device)
         for start_idx in range(0, batch_size, args.minibatch_size):
@@ -911,6 +917,13 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
+            i = mb_idx[caps[0][mb_idx]] if caps is not None and caps_coef > 0.0 else ()
+            if len(i):
+                mu = policy(torch.cat((b_obs[i], b_obs[i - caps[1]], b_obs[i - 2 * caps[1]])))[:, :12]
+                m0, m1, m2 = mu.chunk(3)
+                caps_loss = (m0 - 2.0 * m1 + m2).pow(2).sum(dim=-1).mean()
+                caps_losses.append(caps_loss.detach())
+                loss = loss + caps_coef * caps_loss
             ok = mb_idx[sym[1][mb_idx]] if sym is not None else ()
             if len(ok):
                 with torch.no_grad():
@@ -931,6 +944,8 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None)
         policy.gp_loss = torch.stack(gps).mean().item()             # the update's mean LCP gradient penalty
     if est_losses:
         policy.est_loss = torch.stack(est_losses).mean().item()     # the update's mean estimator MSE
+    if caps_losses:
+        policy.caps_loss = torch.stack(caps_losses).mean().item()   # the update's mean CAPS second difference
     policy.approx_kl, policy.v_loss = torch.stack(kls).mean().item(), torch.stack(v_losses).mean().item()
     kl, lr, target = policy.approx_kl, optimizer.param_groups[0]["lr"], getattr(args, "desired_kl", 0.0)
     if target > 0.0:
@@ -1245,10 +1260,15 @@ def train(args):
                 torch.ones_like(t_buf, dtype=torch.bool)
             sym = (obs_norm(mirror.obs(raw_buf)).flatten(0, 1).to(device), ok.flatten().to(device), mirror_act)
         batch = tuple(t.to(device) for t in parts)
+        caps = None
+        if getattr(args, "caps", 0.0) > 0.0:     # steps t >= 2 with no done at t-1, t-2: the same episode
+            live = ~done_buf
+            ok = (torch.arange(rollout_len, device=rollout_dev) >= 2)[:, None] & live.roll(1, 0) & live.roll(2, 0)
+            caps = (ok.flatten().to(device), num_envs)
 
         # 3. PPO Epochs: inline, or wait for the last GPU update, refresh the CPU actor and queue this one at the end
         if learner is None:
-            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, sym=sym)
+            clip_fracs = ppo_update(policy, optimizer, scheduler, batch, args, sym=sym, caps=caps)
         else:
             clip_fracs = pending.result() if pending is not None else [0.0]
             actor.load_state_dict(policy.state_dict())
@@ -1295,12 +1315,13 @@ def train(args):
                   + (f"Mirror loss: {policy.sym_loss:.2e} | " if hasattr(policy, "sym_loss") else "")
                   + (f"LCP GP: {policy.gp_loss:.2e} | " if hasattr(policy, "gp_loss") else "")
                   + (f"Est MSE: {policy.est_loss:.3f} | " if hasattr(policy, "est_loss") else "")
+                  + (f"CAPS: {policy.caps_loss:.2e} | " if hasattr(policy, "caps_loss") else "")
                   + f"lr: {optimizer.param_groups[0]['lr']:.1e} | " +
                   f"Ep len: {ep[:, 1].mean() if len(ep) else 0:5.1f} Fall: {ep[:, 2].mean() if len(ep) else 0:.2f} | "
                   f"Elapsed: {time.time() - start_time:5.1f}s")
 
         if learner is not None:
-            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True, sym)
+            pending = learner.submit(ppo_update, policy, optimizer, scheduler, batch, args, True, sym, caps)
 
     if pending is not None:
         pending.result()
@@ -1446,6 +1467,9 @@ def parse_args():
                         help="> 0: Lipschitz-constrained policy gradient penalty weight (Chen et al. 2024 use 0.002)")
     parser.add_argument("--max-std", type=float, default=0.0,
                         help="> 0: ceiling of every action std, clamped after each optimizer step (0: no ceiling)")
+    parser.add_argument("--caps", type=float, default=0.0,
+                        help="> 0: CAPS temporal smoothness weight on the actor mean's second difference (Mysore et al."
+                             " 2021), the 12 leg actions summed; try 10")
     return parser.parse_args()
 
 

@@ -397,6 +397,51 @@ def test_ppo_update_max_std_caps_the_creep():
     assert nets[1].log_std.exp().max().item() == pytest.approx(0.1, rel=1e-6)
 
 
+def test_ppo_update_caps_smooths_the_actor_in_time():
+    """--caps: CAPS temporal smoothness (Mysore et al. 2021) lowers the actor mean's second difference along each
+    env's rollout (flat index t * envs + env) against plain PPO on the same batch and seed, skips samples whose two
+    previous steps are another episode's, and logs the loss; no mask (or --caps 0) leaves the update bit-identical."""
+    torch = pytest.importorskip("torch")
+    try:
+        from train_yuhou_ppo import MLPActorCritic, ppo_update
+    except ImportError:
+        pytest.skip("train_yuhou_ppo not importable")
+    import argparse
+    import copy
+
+    torch.manual_seed(0)
+    T, N = 16, 16
+    net = MLPActorCritic(obs_dim=64, act_dim=12)
+    with torch.no_grad():
+        net.actor_mean[-2].weight.mul_(30.0)      # a steep actor: white observations give a jerky mean
+    obs = torch.randn(T * N, 64)
+    with torch.no_grad():
+        act, logp, _, _ = net.get_action_and_value(obs)
+    batch = (obs, act, logp, torch.randn(T * N), torch.randn(T * N))
+    done = torch.zeros(T, N, dtype=torch.bool)
+    done[5, :4] = True                            # episodes end: steps 6 and 7 of those envs have no history
+    live = ~done
+    ok = (torch.arange(T) >= 2)[:, None] & live.roll(1, 0) & live.roll(2, 0)
+    assert not ok[:2].any() and not ok[6:8, :4].any() and ok[6:8, 4:].all() and ok[8:].all()
+
+    def d2(n):
+        with torch.no_grad():
+            mu = n(obs).view(T, N, -1)
+        return ((mu[2:] - 2 * mu[1:-1] + mu[:-2]) ** 2).sum(-1)[ok[2:]].mean().item()
+
+    nets = []
+    for coef, caps in ((0.0, None), (10.0, None), (10.0, (ok.flatten(), N))):
+        n = copy.deepcopy(net)
+        args = argparse.Namespace(ppo_epochs=4, minibatch_size=64, clip_coef=0.2, ent_coef=0.0, vf_coef=0.5,
+                                  max_grad_norm=0.5, caps=coef)
+        torch.manual_seed(1)
+        ppo_update(n, torch.optim.Adam(n.parameters(), lr=1e-3), None, batch, args, caps=caps)
+        nets.append(n)
+    vec = torch.nn.utils.parameters_to_vector
+    assert torch.equal(vec(nets[0].parameters()), vec(nets[1].parameters())) and not hasattr(nets[1], "caps_loss")
+    assert nets[2].caps_loss > 0.0 and d2(nets[2]) < 0.8 * d2(nets[0])
+
+
 def test_ppo_update_distills_toward_the_teacher():
     """A sixth batch entry, the teacher's actions, pulls the actor mean toward them (--teacher-onnx)."""
     torch = pytest.importorskip("torch")
