@@ -1216,7 +1216,7 @@ def train(args):
     log = csv.writer(log_file)
     if new_log:
         log.writerow(["iter", "steps", "wall_s", "mean_rew", "ep_return", "ep_len", "fall_rate", "episodes",
-                      "sps", "clip_frac", "action_std", "lr", "dr_level", "approx_kl", "value_loss"])
+                      "sps", "clip_frac", "action_std", "lr", "dr_level", "approx_kl", "value_loss", "fall_flat"])
     episodes = []
     # Domain-randomization curriculum: raise the level by dr_step whenever the robots fell in fewer than dr_fall of
     # the episodes of the last dr_window iterations
@@ -1342,14 +1342,15 @@ def train(args):
         iter_dt = time.time() - iter_start
         sps = batch_size / iter_dt
         avg_rew = rew_buf.mean().item()
-        ep = np.array(episodes, dtype=float).reshape(-1, 3)
+        ep = np.array(episodes, dtype=float).reshape(-1, 4)     # return, length, terminated, on flat terrain
+        flat = ep[ep[:, 3] > 0, 2]
         episodes = []
         log.writerow([iteration, total_steps, round(time.time() - start_time, 1), round(avg_rew, 4),
                       round(ep[:, 0].mean(), 3) if len(ep) else "", round(ep[:, 1].mean(), 1) if len(ep) else "",
                       round(ep[:, 2].mean(), 3) if len(ep) else "", len(ep), round(sps), round(np.mean(clip_fracs), 4),
                       round(policy.log_std.exp().mean().item(), 4) if hasattr(policy, "log_std") else "",
                       optimizer.param_groups[0]["lr"], round(dr_level, 2), f"{getattr(policy, 'approx_kl', 0.0):.2e}",
-                      round(getattr(policy, "v_loss", 0.0), 4)])
+                      round(getattr(policy, "v_loss", 0.0), 4), round(flat.mean(), 3) if len(flat) else ""])
         log_file.flush()
         if args.dr_curriculum and dr_level < top and iteration >= dr_warmup:
             dr_hist += list(ep[:, 2])

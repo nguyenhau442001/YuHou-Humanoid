@@ -607,7 +607,7 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
                 ret[i] += r
                 length[i] += 1
                 if te or tr:
-                    episodes.append((ret[i], length[i], te))
+                    episodes.append((ret[i], length[i], te, e.terrain is None or e.terrain.kind == "flat"))
                     ret[i], length[i] = 0.0, 0
                     if not te:
                         finals[i] = o          # cut by the time limit: the trainer bootstraps from it
@@ -623,7 +623,7 @@ def _worker(conn, n, kwargs, seed, robots_per_env=1, table=None):
 class SubprocVectorYuHouEnv:
     """num_envs robots spread over worker processes, robots_per_env of them to a MuJoCo scene (processes, not
     threads: threads stall on the Python gait and sensor code). Every robot's experience lands in one batch.
-    step() auto-resets finished robots; its info holds the finished episodes' (return, length, terminated) and the
+    step() auto-resets finished robots; its info holds the finished episodes' (return, length, terminated, flat) and the
     last observation of each robot cut by the time limit (final_obs: index -> obs), to bootstrap its value."""
 
     def __init__(self, num_envs=16, num_workers=8, seed=0, robots_per_env=1, **kwargs):

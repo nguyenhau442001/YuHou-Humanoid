@@ -536,8 +536,8 @@ def test_step_async_answers_as_step(check_prerequisites):
                 assert {i: o.tobytes() for i, o in got[w][4]["final_obs"].items()} == \
                     {i: o.tobytes() for i, o in ref[4]["final_obs"].items() if i in idx}
             # float64 returns: two identical envs already differ in the last bit (alignment-dependent SIMD sums)
-            eps = np.array([e for w in range(2) for e in got[w][4]["episodes"]], float).reshape(-1, 3)
-            assert np.allclose(eps, np.array(ref[4]["episodes"], float).reshape(-1, 3), rtol=1e-12)
+            eps = np.array([e for w in range(2) for e in got[w][4]["episodes"]], float).reshape(-1, 4)
+            assert np.allclose(eps, np.array(ref[4]["episodes"], float).reshape(-1, 4), rtol=1e-12)
     finally:
         sync.close()
         part.close()
