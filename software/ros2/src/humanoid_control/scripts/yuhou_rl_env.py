@@ -132,13 +132,17 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  action_filter=io.ACTION_FILTER, obstacle_rand=False,
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
-                 reward_set="full", realism2=False, ref_gait="quasi", terrain=False, sim_dt=0.0):
+                 reward_set="full", realism2=False, ref_gait="quasi", terrain=False, sim_dt=0.0, push_kick=0.0,
+                 push_scale=1.0):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
         "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
         ref_gait: the residual's reference gait, "quasi" or "dynamic" (io.set_gait). terrain: a heightfield floor
         redrawn every episode (yuhou_rl_terrain; single-robot models only). sim_dt > 0: physics step (s) instead of the
-        model's 1 ms, decimation set to keep the 20 ms control step (training speed; 2 ms kept the 1 ms behaviour)."""
+        model's 1 ms, decimation set to keep the 20 ms control step (training speed; 2 ms kept the 1 ms behaviour).
+        push_kick > 0: pushes are base velocity kicks of up to this (m/s) per axis; push_scale: push force multiplier
+        (yuhou_rl_randomize)."""
+        self.push_kick, self.push_scale = float(push_kick), float(push_scale)
         self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
         if terrain:

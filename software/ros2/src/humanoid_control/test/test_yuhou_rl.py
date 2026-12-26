@@ -551,6 +551,37 @@ def test_pushes_every_5_to_6_s_and_feet_in_privileged(check_prerequisites):
     assert np.linalg.norm(env.perturb_force) > 0 and lo <= env.push_at - first <= hi
 
 
+def test_push_kick_adds_base_velocity_every_3_to_5_s(check_prerequisites):
+    """--push-kick: at push_at the base's planar velocity jumps by at most push_kick per axis, no force is applied,
+    and the next kick is kick_interval_s later; the default env keeps the force push."""
+    env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, use_perception=True, push_kick=0.4)
+    env.reset()
+    lo, hi = (round(s / env.control_dt) for s in env_mod.RANDOMIZE["kick_interval_s"])
+    assert lo <= env.push_at <= hi
+    env.step_count = first = env.push_at
+    v0 = env.data.qvel[env.va:env.va + 6].copy()
+    env._disturb()
+    dv = env.data.qvel[env.va:env.va + 6] - v0
+    assert 0 < np.abs(dv[:2]).max() <= 0.4 and not dv[2:].any() and env.perturb_steps_left == 0
+    assert not env.data.xfrc_applied[env.base_id].any() and lo <= env.push_at - first <= hi
+    obs, _, _, _, _ = env.step(np.zeros(env.act_dim))
+    assert np.isfinite(obs).all()
+    assert env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06).push_kick == 0.0
+
+
+def test_push_scale_multiplies_the_push_force_only(check_prerequisites):
+    """--push-scale: the same draws give push_scale times the force, the same duration and interval."""
+    out = []
+    for k in (1.0, 1.5):
+        env = env_mod.YuHouEnv(domain_rand=True, perturb_prob=0.06, push_scale=k)
+        np.random.seed(3)
+        env.reset()
+        env.step_count = env.push_at
+        env._disturb()
+        out.append((env.perturb_force.copy(), env.perturb_steps_left, env.push_at))
+    assert out[1][0] == pytest.approx(1.5 * out[0][0]) and out[1][1:] == out[0][1:]
+
+
 def test_hurdle_only_under_a_walking_command(check_prerequisites):
     """A hurdle clips a swing foot: at command 0 (both soles down) it never lifts the robot; walking, it does."""
     env = env_mod.YuHouEnv(obstacle_rand=True)

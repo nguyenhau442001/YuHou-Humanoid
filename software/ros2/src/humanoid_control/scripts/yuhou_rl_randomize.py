@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Randomization (block 5 of the RL pipeline): per episode, floor friction and slope, drop and tilt at spawn, payload,
 torque sag, obstacles and sim_realism's servo and sensor draws; per step, a push every 5-6 s and hurdles.
+push_kick > 0 (m/s): the push is a base velocity kick instead, legged_gym's push_robots (Rudin 2022): every 3-5 s,
+dvx and dvy each uniform in +-push_kick, added to the floating base (the whole robot, no spin). push_scale (default
+1) multiplies the push force alone (a torso push also tips the robot: 8 N x 0.1 s fell where a 0.43 m/s kick did not).
 Every range is pulled toward nominal by the curriculum level dr_level (0 nominal, 1 full). stress (default 1)
 widens floor friction, link mass, CoM, latency and push ranges further, for the gate-2 stress test (eval_gates).
 A mixin of yuhou_rl_env.YuHouEnv."""
@@ -33,7 +36,8 @@ class Randomize:
 
     def push_interval(self):
         """Control steps to the next push."""
-        return int(round(np.random.uniform(*R["push_interval_s"]) / self.control_dt))
+        key = "kick_interval_s" if getattr(self, "push_kick", 0.0) > 0 else "push_interval_s"
+        return int(round(np.random.uniform(*R[key]) / self.control_dt))
 
     def _randomize_episode(self, height_offset, tilt_angle):
         """The episode's draws at reset; returns the (possibly drawn) spawn drop and tilt."""
@@ -90,9 +94,13 @@ class Randomize:
     def _disturb(self):
         """Before each control step's physics: pushes, terrain jitter and hurdles."""
         # Random kick disturbance during training
-        if self.domain_rand and self.perturb_prob > 0.0 and self.step_count >= self.push_at:
+        kick = getattr(self, "push_kick", 0.0)
+        if self.domain_rand and self.perturb_prob > 0.0 and kick > 0 and self.step_count >= self.push_at:
+            self.data.qvel[self.va:self.va + 2] += np.random.uniform(-kick, kick, 2) * self.dr_level * self.stress
+            self.push_at = self.step_count + self.push_interval()
+        elif self.domain_rand and self.perturb_prob > 0.0 and self.step_count >= self.push_at:
             angle = np.random.uniform(0, 2 * np.pi)
-            mag = np.random.uniform(*R["push_n"]) * self.dr_level * self.stress
+            mag = np.random.uniform(*R["push_n"]) * self.dr_level * self.stress * getattr(self, "push_scale", 1.0)
             self.perturb_force = np.array([mag * np.cos(angle), mag * np.sin(angle), 0.0])
             self.perturb_steps_left = np.random.randint(*R["push_steps"])
             self.push_at = self.step_count + self.push_interval()

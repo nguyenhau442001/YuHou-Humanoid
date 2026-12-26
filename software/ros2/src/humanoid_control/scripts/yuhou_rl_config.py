@@ -98,6 +98,7 @@ RANDOMIZE = {
     "push_interval_s": (5.0, 6.0),      # one push every so often (the trainer's --perturb-prob > 0 turns it on)
     "push_n": (1.0, 7.5),
     "push_steps": (2, 5),               # duration, control steps (upper bound excluded)
+    "kick_interval_s": (3.0, 5.0),      # --push-kick: one base velocity kick every so often instead of the push
 }
 
 # Terrain (--terrain, yuhou_rl_terrain): the floor a heightfield redrawn every episode, kinds by probability. Ranges

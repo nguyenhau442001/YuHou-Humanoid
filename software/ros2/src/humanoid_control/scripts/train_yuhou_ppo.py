@@ -991,6 +991,8 @@ def train(args):
         ref_gait=args.gait,
         **({"terrain": True} if getattr(args, "terrain", False) else {}),
         **({"sim_dt": args.sim_dt} if getattr(args, "sim_dt", 0.0) > 0 else {}),
+        **({"push_kick": args.push_kick} if getattr(args, "push_kick", 0.0) > 0 else {}),
+        **({"push_scale": args.push_scale} if getattr(args, "push_scale", 1.0) != 1.0 else {}),
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1318,6 +1320,12 @@ def parse_args():
     parser.add_argument("--domain-rand", action="store_true", help="Enable push disturbances and friction shock")
     parser.add_argument("--perturb-prob", type=float, default=0.06,
                         help="> 0: push the base every 5-6 s (yuhou_rl_config)")
+    parser.add_argument("--push-kick", type=float, default=0.0,
+                        help="> 0: the push is a base velocity kick, dvx and dvy each up to this (m/s), every "
+                             "3-5 s (legged_gym push_robots); needs --workers > 0")
+    parser.add_argument("--push-scale", type=float, default=1.0,
+                        help="push force multiplier (RANDOMIZE push_n 1-7.5 N; eval pushes 4-10 N x 0.1 s); "
+                             "!= 1 needs --workers > 0")
     parser.add_argument("--obstacle-rand", action="store_true", help="Enable obstacle hurdle domain randomization")
     parser.add_argument("--resume-checkpoint", type=str, default=None,
                         help="Path to existing PyTorch .pt checkpoint to resume fine-tuning from")
