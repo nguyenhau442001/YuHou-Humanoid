@@ -4,7 +4,8 @@
 Gate 1: each command of COMMANDS, EPISODES episodes of 10 s at randomization level 1 with the training pushes
 (every 5-6 s), fixed seeds; each episode starts standing on the floor (no spawn drop: the robot starts from
 FixStand, as in gate 3). Pass: falls < 1 %, tracking error < 0.1 m/s and < 0.3 V_REF (turns: < 0.3 W_REF), and
-at command 0 no sole rises more than LIFT_MM above where it stood after the first second. Tracking compares the
+at command 0 no sole rises more than LIFT_MM above where it stood after the first second, outside a push and the
+PUSH_CLEAR_S after it (owner, 2026-12-26: a 6-7 N push rocks the robot onto a foot edge). Tracking compares the
 episode's mean body-frame velocity with the command, RMS over episodes; the mean is taken over whole gait cycles
 from the first second on: the quasi-static gait surges and stops within each 2.7 s step, and its pelvis sways
 +-3.5 cm sideways once a 5.4 s cycle, so a window ending mid-cycle reads ~0.4 V_REF of sideways speed.
@@ -34,7 +35,7 @@ COMMANDS = {   # (vx, vy, wz) in the policy's gait's V_REF, V_REF, W_REF, clippe
     "back_1": (-1.0, 0.0, 0.0), "side_l": (0.0, 0.4, 0.0), "side_r": (0.0, -0.4, 0.0),
     "turn_l": (0.0, 0.0, 0.8), "turn_r": (0.0, 0.0, -0.8), "walk_turn": (0.8, 0.0, 0.3),
 }
-EPISODES, STEPS, SETTLE_S, CHUNK = 100, 500, 1.0, 25
+EPISODES, STEPS, SETTLE_S, CHUNK, PUSH_CLEAR_S = 100, 500, 1.0, 25, 1.0
 FALL_MAX, TRACK_MS, TRACK_REF, LIFT_MM = 0.01, 0.1, 0.3, 5.0
 STRESS, STRESS_FALL_MAX, CLIFF_PTS = (1.0, 1.25, 1.5), 0.10, 3.0
 PEAK_MAX, MEAN_MAX, HF_HZ = 0.70, 0.30, 5.0     # servo health: |torque| / stall, peak and mean; chatter above 5 Hz
@@ -80,7 +81,7 @@ def policy(onnx):
 def episodes(task):
     """Worker: run seeds of one command; return falls, the summed squared error of each episode's mean velocity
     (m/s, m/s, rad/s) and the episode count, the largest sole lift (mm) after the first second of an episode that
-    did not fall; servo health:
+    did not fall, outside pushes (PUSH_CLEAR_S); servo health:
     per joint the peak and summed |torque| / stall at 1 kHz with the sample count, the 99.9th percentile of the
     worst joint's load, and the commands' high-frequency share of each episode."""
     onnx, name, seeds, steps, stress = task
@@ -96,11 +97,14 @@ def episodes(task):
     for seed in seeds:
         np.random.seed(seed)
         obs, base, v, targets, resid, up = env.reset(command=cmd, tilt_angle=(0.0, 0.0)), None, [], [], [], 0.0
+        pushed = -STEPS
         hist.reset()
         for t in range(steps):
             act = np.zeros(env.act_dim) if sess is None else \
                 sess.run(None, {sess.get_inputs()[0].name: hist(obs[:env.obs_dim]).astype(np.float32)})[0][0]
             env.act(act)
+            if env.data.xfrc_applied[env.base_id, :3].any():
+                pushed = t
             for _ in range(env.decimation):
                 env.substep()
                 mujoco.mj_step(env.model, env.data)
@@ -113,7 +117,8 @@ def episodes(task):
             if (t + 1) * env.control_dt > SETTLE_S:
                 soles = env.data.xpos[env.sole_ids, 2].copy()
                 base = soles if base is None else base
-                up = max(up, 1000.0 * float(np.max(soles - base)))
+                if (t - pushed) * env.control_dt > PUSH_CLEAR_S:
+                    up = max(up, 1000.0 * float(np.max(soles - base)))
                 R = env.data.xmat[env.base_id].reshape(3, 3)
                 v.append(np.append((R.T @ env.data.qvel[env.va:env.va + 3])[:2],
                                    (R.T @ env.data.qvel[env.va + 3:env.va + 6])[2]))

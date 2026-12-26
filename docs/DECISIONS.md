@@ -708,3 +708,11 @@ Template:
 - **Checks:** `check.py` all OK (39/39 screws reachable, legs clear), pytest 127 passed.
 - **Files:** `joint.py`, `leg.py`, `body.py`, `audit.py`, `gen_urdf.py`, `gen_manual.py`, `gen_docs.py`, `render.py`,
   `blender_render.py`, `drawings_parts.py`, URDF/MJCF, docs, drawings, manual steps.
+
+## 2026-12-26 — Gate 1 stand sole lift measured outside pushes
+- **Chose:** the stand check (no sole above `LIFT_MM` 5 mm) skips each push and the `PUSH_CLEAR_S` 1.0 s after it
+  (owner: "chỉ tính lúc không bị đẩy thôi"). The 5 mm limit is unchanged.
+- **Why:** s22 gen 0 lifted 6.1-6.6 mm only 0.1-0.5 s after a 6-7 N gate push (rocking onto a foot edge); with pushes
+  off the largest lift was 0.13 mm, and the reference stand (action 0) lifts 6.65 mm under the same pushes.
+- **Dropped:** keeping pushes in the window (it scored push recovery, which push and fall already score).
+- **Files:** `eval_gates.py`.
