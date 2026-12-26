@@ -917,18 +917,22 @@ def ppo_update(policy, optimizer, scheduler, batch, args, stale=False, sym=None,
             if b_teach is not None:
                 loss = loss + args.distill_coef * nn.functional.mse_loss(policy(b_obs[mb_idx]),
                                                                          b_teach[mb_idx])
-            i = mb_idx[caps[0][mb_idx]] if caps is not None and caps_coef > 0.0 else ()
-            if len(i):
-                mu = policy(torch.cat((b_obs[i], b_obs[i - caps[1]], b_obs[i - 2 * caps[1]])))[:, :12]
+            # CAPS and mirror losses over the whole minibatch, weighted by their masks: a masked index (mb_idx[mask])
+            # changes length every minibatch, so MPS compiled a new graph each time and synced on len()
+            if caps is not None and caps_coef > 0.0:
+                w = caps[0][mb_idx].float()
+                prev = (mb_idx - caps[1]).clamp(min=0)          # masked out where t < 2: any valid row
+                mu = policy(torch.cat((b_obs[mb_idx], b_obs[prev], b_obs[(prev - caps[1]).clamp(min=0)])))[:, :12]
                 m0, m1, m2 = mu.chunk(3)
-                caps_loss = (m0 - 2.0 * m1 + m2).pow(2).sum(dim=-1).mean()
+                caps_loss = ((m0 - 2.0 * m1 + m2).pow(2).sum(dim=-1) * w).sum() / w.sum().clamp(min=1.0)
                 caps_losses.append(caps_loss.detach())
                 loss = loss + caps_coef * caps_loss
-            ok = mb_idx[sym[1][mb_idx]] if sym is not None else ()
-            if len(ok):
+            if sym is not None:
+                w = sym[1][mb_idx].float()
                 with torch.no_grad():
-                    target = sym[2](policy(b_obs[ok]))
-                sym_loss = nn.functional.mse_loss(policy(sym[0][ok]), target)
+                    target = sym[2](policy(b_obs[mb_idx]))
+                sq = (policy(sym[0][mb_idx]) - target).pow(2).mean(dim=-1)
+                sym_loss = (sq * w).sum() / w.sum().clamp(min=1.0)
                 sym_losses.append(sym_loss.detach())
                 loss = loss + args.symmetry_coef * sym_loss
             optimizer.zero_grad()
