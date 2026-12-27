@@ -716,3 +716,14 @@ Template:
   off the largest lift was 0.13 mm, and the reference stand (action 0) lifts 6.65 mm under the same pushes.
 - **Dropped:** keeping pushes in the window (it scored push recovery, which push and fall already score).
 - **Files:** `eval_gates.py`.
+
+## 2026-12-27 — Hip yaw servo MG92B → DS3218
+- **Chose:** the DS3218 in the existing standard pocket for both hip yaw joints (owner: "chọn DS3218 đi", "ok, commit
+  DS3218 đi"); stall 0.343 → 1.961 N.m at 6 V, yaw bearing 6705ZZ → 6706ZZ, leg-to-pelvis screws moved.
+- **Why:** s22 and s23 hit 1.00 stall on l_hip_yaw in stance (the body yaws on the planted foot, the gait needs about
+  1 N.m); the torque_limits reward in s23 did not remove the peak (mean 0.145 → 0.133), so it is a hardware limit.
+- **Cost:** +122 g (1925 → 2047 g), +14 mm (570 → 584 mm), BOM +397k VND (11.37M). No new collision; the pose-17
+  defect adds a 79 mm³ foot-to-pelvis contact.
+- **Dropped:** FT9015M (1.18 N.m, compact, +3.15M VND); keeping the MG92B with only a reward penalty.
+- **Files:** `hardware/mechanical/` (hardware.py, leg, joint, servo_fit, shell, body), generated drawings and docs,
+  `yuhou_policy_io.py` STALL_A, `power_calc.md`.
