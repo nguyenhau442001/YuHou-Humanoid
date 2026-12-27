@@ -96,7 +96,7 @@ def sim(conn, meta, jobs, policy_s, out):
             if policy_at is not None:
                 if env.data.time - policy_at > G.SETTLE_S:
                     v.append(np.append((R.T @ env.data.qvel[env.va:env.va + 3])[:2],
-                                       (R.T @ env.data.qvel[env.va + 3:env.va + 6])[2]))
+                                       env.data.qvel[env.va + 5]))
                 if env.data.time - policy_at > policy_s:
                     break
             if env.data.time > policy_s + 10.0:                         # never reached POLICY

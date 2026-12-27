@@ -65,7 +65,7 @@ class Reward:
         r_mat = self.data.xmat[self.base_id].reshape(3, 3)
         v_world = self.data.qvel[self.va:self.va + 3]
         v_base = r_mat.T @ v_world
-        omega_base = r_mat.T @ self.data.qvel[self.va + 3:self.va + 6]
+        omega_base = self.data.qvel[self.va + 3:self.va + 6]     # free-joint qvel: body frame
         # Tracking scores the velocity averaged over about one step (time constant T_STEP): the quasi-static gait's
         # pelvis surges and stops within each step, so the instantaneous speed says little about the walk
         self.v_avg += (np.array([v_base[0], v_base[1], omega_base[2]]) - self.v_avg) * \

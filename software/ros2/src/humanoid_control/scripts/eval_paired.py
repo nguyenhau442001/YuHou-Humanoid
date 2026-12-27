@@ -81,7 +81,7 @@ def episodes(task):
             if (t + 1) * env.control_dt > G.SETTLE_S:
                 Rm = env.data.xmat[env.base_id].reshape(3, 3)
                 v.append(np.append((Rm.T @ env.data.qvel[env.va:env.va + 3])[:2],
-                                   (Rm.T @ env.data.qvel[env.va + 3:env.va + 6])[2]))
+                                   env.data.qvel[env.va + 5]))
             if term or trunc:
                 break
         err = None if term or not v else float(np.sum((G.cycle_mean(v, env.control_dt) - env.command) ** 2))

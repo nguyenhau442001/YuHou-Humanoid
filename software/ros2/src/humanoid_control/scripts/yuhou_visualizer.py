@@ -416,7 +416,7 @@ def main():
                 if time.time() - last_status_print >= 2.0:
                     r_mat = env.data.xmat[env.base_id].reshape(3, 3)
                     v_base = r_mat.T @ env.data.qvel[:3]
-                    w_base = r_mat.T @ env.data.qvel[3:6]
+                    w_base = env.data.qvel[3:6]     # free-joint qvel: body frame
                     base_z = env.data.xpos[env.base_id][2]
                     print(
                         f"  [Tele] Height: {base_z:.3f}m | "

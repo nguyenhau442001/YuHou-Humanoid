@@ -121,7 +121,7 @@ def episodes(task):
                     up = max(up, 1000.0 * float(np.max(soles - base)))
                 R = env.data.xmat[env.base_id].reshape(3, 3)
                 v.append(np.append((R.T @ env.data.qvel[env.va:env.va + 3])[:2],
-                                   (R.T @ env.data.qvel[env.va + 3:env.va + 6])[2]))
+                                   env.data.qvel[env.va + 5]))
             if term or trunc:
                 falls += int(term)
                 break

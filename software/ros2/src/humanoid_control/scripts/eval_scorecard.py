@@ -86,7 +86,7 @@ def rollout(env, sess, hist, cmd, steps, schedule=None):
         pads, low = fast[-1][-4:], [min(d.geom_xpos[g, 2] - np.abs(d.geom_xmat[g, 6:]) @ m.geom_size[g] for g in gb)
                                     for gb in boxes]      # lowest point of each sole (flat floor)
         slow.append(np.concatenate([b, d.qvel[env.va:env.va + 3], R.T @ d.qvel[env.va:env.va + 3],
-                                    R.T @ d.qvel[env.va + 3:env.va + 6], [np.arctan2(R[2, 1], R[2, 2]),
+                                    d.qvel[env.va + 3:env.va + 6], [np.arctan2(R[2, 1], R[2, 2]),
                                     -np.arcsin(np.clip(R[2, 0], -1, 1)), np.arctan2(R[1, 0], R[0, 0])],
                                     d.xpos[env.sole_ids, :2].ravel(), low, [pads[:2].sum() > CONTACT_N,
                                     pads[2:].sum() > CONTACT_N], planned_swing(env.action_map.ref,

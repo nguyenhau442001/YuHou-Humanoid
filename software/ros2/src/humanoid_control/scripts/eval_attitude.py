@@ -77,7 +77,7 @@ def run(task):
             out["obs_err"].append(A.tilt_error_deg(fed, R_imu @ env._imu_gravity()))
             if (t + 1) * env.control_dt > G.SETTLE_S:
                 R = d.xmat[env.base_id].reshape(3, 3)
-                v.append(np.append((R.T @ d.qvel[env.va:env.va + 3])[:2], (R.T @ d.qvel[env.va + 3:env.va + 6])[2]))
+                v.append(np.append((R.T @ d.qvel[env.va:env.va + 3])[:2], d.qvel[env.va + 5]))
             if term or trunc:
                 out["falls"] += int(term)
                 break

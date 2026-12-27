@@ -383,7 +383,7 @@ def main():
 
         r_mat = env.data.xmat[env.base_id].reshape(3, 3)
         proj_g = r_mat.T @ np.array([0.0, 0.0, -1.0])
-        omega_base = r_mat.T @ env.data.qvel[3:6]
+        omega_base = env.data.qvel[3:6]     # free-joint qvel: body frame
 
         roll_corr = kp_roll * proj_g[1] - kd_roll * omega_base[0]
         pitch_corr = -kp_pitch * proj_g[0] - kd_pitch * omega_base[1]
