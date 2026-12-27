@@ -313,9 +313,9 @@ if AVAILABLE:
 
     @numba.njit(cache=True)
     def _row(xmat_b, p0, p1, y0, y1, cmd, full, g0, g2, roll, lift, ref_roll, chains, m0, m1, gap, slip, f12, s12, soft,
-             q, ref, a, a1, a2, row):
+             q, ref, a, a1, a2, w, row):
         """yuhou_rl_reward.Reward._minimal_row's row (layout: minimal_rewards), its planned lift (_planned_lift) and
-        torque over (_torque_over: f12 the leg servo torques, s12 their stall) included."""
+        torque over (_torque_over: f12 the leg servo torques, s12 their stall) included; w: base roll, pitch rate."""
         parent, axis, has_axis, xyz, qi, left, right = chains
         head = (g0, g2, roll, lift, _planned_lift(parent, axis, has_axis, xyz, qi, left, right, ref, ref_roll),
                 m0[6], m0[7], m1[6], m1[7], gap, slip, _pairwise(np.maximum(np.abs(f12) / s12 - soft, 0.0)))
@@ -326,7 +326,7 @@ if AVAILABLE:
         n = len(q)
         row[31:31 + n], row[31 + n:31 + 2 * n] = q, ref
         k, m = 31 + 2 * n, len(a)
-        row[k:k + m], row[k + m:k + 2 * m], row[k + 2 * m:k + 3 * m] = a, a1, a2
+        row[k:k + m], row[k + m:k + 2 * m], row[k + 2 * m:k + 3 * m], row[k + 3 * m:] = a, a1, a2, w
 
 
 _OFF = None     # mjContact stride and field offsets (bytes) of this MuJoCo build: geom, efc_address, dim, pos

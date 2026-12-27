@@ -169,7 +169,7 @@ class Reward:
         return pitch_err, theta_roll - (self.action_map.ref_roll if self.use_residual else 0.0)
 
     def _minimal_reward(self, action):
-        """REWARD_MINIMAL: 12 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
+        """REWARD_MINIMAL: 13 terms (+ FALL), after Seo et al. 2025. Tracking (lin_vel, ang_vel) pays from the first
         whole gait cycle on, as gate 1 scores (eval_gates.cycle_mean): over the cycle still filling, travel / cycle
         paid a head start, so the policy leaned into the command early (s13b: 2026-12-24)."""
         total, terms = minimal_rewards(self._minimal_row(action)[None])
@@ -191,7 +191,8 @@ class Reward:
             0.0, abs(soles[0][2] - self.ground(soles[0]) - soles[1][2] + self.ground(soles[1])),     # above the floor
             planned_lift(self.action_map.ref, self.action_map.ref_roll), m0[6], m0[7], m1[6], m1[7],
             float((soles[0] - soles[1]) @ r_mat[:, 1]), self._foot_slip(), self._torque_over()],   # gap: base y
-            d.qpos[self.all_joint_qadr], self.action_map.ref, action, self.action_before, self.action_before2))
+            d.qpos[self.all_joint_qadr], self.action_map.ref, action, self.action_before, self.action_before2,
+            d.qvel[self.va + 3:self.va + 5]))       # base roll and pitch rate (free-joint qvel: body frame)
         self.action_before2 = self.action_before
         return row
 
@@ -234,7 +235,8 @@ def minimal_rewards(X):
     xmat (9), trail start and end xy (2 + 2) and yaw (2), command (3), trail full, gravity x and z, reference roll,
     sole lift, planned lift, soles' xmat[6:8] (4), feet gap, slip and torque over (31 values), then the 20 joints, their
     reference,
-    and the action, the previous one and the one before (n each). Many robots in one call: [robots] numpy ops."""
+    and the action, the previous one and the one before (n each), then the base roll and pitch rate (2, rad/s, body
+    frame). Many robots in one call: [robots] numpy ops."""
     R, (y0, y1), cmd, ss = X[:, :9].reshape(-1, 3, 3), X[:, 13:15].T, X[:, 15:18], io.speed_scale()
     full, gx, gz, roll, lift, planned, t0, t1, t2, t3, gap, slip, over = X[:, 18:31].T
     d, c, s = X[:, 11:13] - X[:, 9:11], np.cos(y1), np.sin(y1)
@@ -243,7 +245,7 @@ def minimal_rewards(X):
     p2 = np.float_power      # x ** 2 of a Python or numpy scalar is libm's pow, not always x * x as an array's
     pitch = np.arctan2(-R[:, 2, 0], np.sqrt(p2(R[:, 2, 1], 2) + p2(R[:, 2, 2], 2))) - np.arctan2(-gx, -gz)
     roll = np.arctan2(R[:, 2, 1], R[:, 2, 2]) - roll
-    q, ref, (a, a1, a2) = X[:, 31:51], X[:, 51:71], np.split(X[:, 71:], 3, axis=1)
+    q, ref, (a, a1, a2), w = X[:, 31:51], X[:, 51:71], np.split(X[:, 71:-2], 3, axis=1), X[:, -2:]
     c = np.abs(cmd) / ss
     stand = (c < 0.1).all(axis=1)
     std = np.where(stand[:, None], STD["stand"], np.where((c[:, 0] > RUN_VX)[:, None], STD["run"], STD["walk"]))
@@ -260,6 +262,7 @@ def minimal_rewards(X):
         "action_smooth": ((a - 2.0 * a1 + a2)[:, :12] ** 2).sum(axis=1),
         "stand_still": stand * np.abs(q[:, :12] - ref[:, :12]).sum(axis=1),
         "torque_limits": over,
+        "ang_vel_xy": p2(w[:, 0], 2) + p2(w[:, 1], 2),
     }
     total = 0
     for k, x in terms.items():

@@ -529,14 +529,14 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
             s0, s1 = d.xpos[self.sole_ids[0]], d.xpos[self.sole_ids[1]]
             g, am = m.opt.gravity, self.action_map
             lift = abs(s0[2] - self.ground(s0) - s1[2] + self.ground(s1))
-            reward_ = np.empty(31 + 2 * len(self.all_joint_qadr) + 3 * len(action_arr))
+            reward_ = np.empty(31 + 2 * len(self.all_joint_qadr) + 3 * len(action_arr) + 2)
             sim_compiled._row(d.xmat[b], p0, p1, y0, y1, self.command, float(len(self.trail) == self.trail.maxlen),
                               float(g[0]), float(g[2]), am.ref_roll if self.use_residual else 0.0, float(lift),
                               float(am.ref_roll), reward._chains(), d.xmat[self.sole_ids[0]], d.xmat[self.sole_ids[1]],
                               float((s0 - s1) @ r_mat[:, 1]), self._foot_slip(),
                               d.actuator_force[self.all_act_ids[:12]], self.real.stall[:12], reward.TORQUE_SOFT,
                               d.qpos[self.all_joint_qadr], am.ref, action_arr, self.action_before, self.action_before2,
-                              reward_)
+                              d.qvel[self.va + 3:self.va + 5], reward_)
             self.action_before2 = self.action_before
         self.contact_forces = None
         self.prev_action = action.copy()

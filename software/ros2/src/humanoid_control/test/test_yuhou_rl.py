@@ -815,7 +815,7 @@ def test_every_sensor_channel_of_the_actor_is_noisy(check_prerequisites, monkeyp
 
 
 def test_minimal_reward_set(check_prerequisites):
-    """--reward minimal: 12 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
+    """--reward minimal: 13 weighted terms (+ FALL); tracking reads the base's mean velocity over the last gait cycle
     and pays nothing before one whole cycle (a lunge then is unpaid); the action rate sees the previous action, the
     smoothness the two before (a constant action costs 0), the slip the stance feet's speed. Full set by default."""
     import yuhou_policy_io as io
@@ -826,7 +826,9 @@ def test_minimal_reward_set(check_prerequisites):
     a = np.full(env.act_dim, 0.1)
     env.step(np.zeros(env.act_dim))
     r = env.step(a)[1]
-    assert len(env.reward_terms) <= 12 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
+    assert len(env.reward_terms) <= 13 and r == pytest.approx(sum(M[k] * v for k, v in env.reward_terms.items()))
+    w = env.data.qvel[env.va + 3:env.va + 6]                          # free-joint angular qvel is in the body frame
+    assert M["ang_vel_xy"] < 0 and env.reward_terms["ang_vel_xy"] == pytest.approx(w[0] ** 2 + w[1] ** 2)
     u = np.abs(env.data.actuator_force[env.all_act_ids[:12]]) / io.STALL_NM[:12]       # torque over 0.8 of stall
     assert M["torque_limits"] < 0 and env.reward_terms["torque_limits"] == pytest.approx(np.maximum(u - 0.8, 0).sum())
     assert env.reward_terms["action_rate"] == pytest.approx(np.sum(a ** 2))
@@ -856,6 +858,9 @@ def test_minimal_reward_set(check_prerequisites):
     env._compute_reward(a)
     q = env.data.qpos[env.all_joint_qadr[:12]] - env.action_map.ref[:12]
     assert M["stand_still"] < 0 and env.reward_terms["stand_still"] == pytest.approx(np.sum(np.abs(q)))
+    env.data.qvel[env.va + 3:env.va + 6] = [1.0, -2.0, 7.0]           # roll and pitch rate charged, yaw rate not
+    env._compute_reward(a)
+    assert env.reward_terms["ang_vel_xy"] == pytest.approx(5.0)
     assert env._compute_reward(a, terminated=True) == FALL
 
 

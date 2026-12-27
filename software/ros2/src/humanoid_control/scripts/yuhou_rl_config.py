@@ -61,6 +61,12 @@ REWARD_MINIMAL = {
     # walking, half of it the stance hip yaw (MG92B, 3.3 deg off target is its stall), the reference gait 0.001; x 10
     # = 0.35, 5 % of the step's 6.6. Judged by gate 1's servo p99.9 and the hip yaw's share of time at stall.
     "torque_limits": -10.0,
+    # legged_gym _reward_ang_vel_xy (Rudin et al. 2022): base roll rate^2 + pitch rate^2 (rad^2/s^2, body frame).
+    # s23 gen 0 (realism2, eval_paired seeds): 0.11-0.26 walking, < 0.01 standing; 1.5-2.8 over the ~2 s from a
+    # 4.5-5.4 N push toward the stance foot to the fall (fwd_1 seeds 11, 12: a roll rocking that grows +6, -13, +14,
+    # -58 deg; seed 11 falls with every servo twice as strong, no servo at stall). x 0.5: 1-2 % of a walking step's ~7,
+    # ~1 a step on the way to such a fall (~75 steps, 15 x FALL): a dense credit for damping the rocking.
+    "ang_vel_xy": -0.5,
     "lin_sigma": 0.5,          # standing keeps 2 % of lin_vel under a 1 V_REF command, 53 % under 0.4
 }
 
