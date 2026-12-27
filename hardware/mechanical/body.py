@@ -159,7 +159,7 @@ class Body:
     # ------------------------------------------------------------------ deck 0: the pelvis plate
     BATT_C = (0.0, 0.0)
     PCA_C = (0.0, 36.5)
-    HIP_SCREWS = [(x, s * (HIP_Y + d)) for s in (1, -1) for x in (-20.0, 10.0) for d in (-10.0, 10.0)]
+    HIP_SCREWS = [(x, s * (HIP_Y + d)) for s in (1, -1) for x, d in sorted(LEG.PELVIS_SCREWS)]
 
     def _pelvis(self):
         p = "pelvis_plate"

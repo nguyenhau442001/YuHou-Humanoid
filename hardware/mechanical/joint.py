@@ -26,7 +26,7 @@ class Pocket:
     (shaft = 0) and the joint's printed sizes. One pocket per servo size class (hardware.Servo.size): every
     9 g servo (MG92B, MG90S, SG90) shares the MG92B pocket, every standard servo the DS3218 pocket."""
 
-    def __init__(self, s: hw.Servo, horn: hw.Horn):
+    def __init__(self, s: hw.Servo, horn: hw.Horn, hp: tuple = ()):
         self.S, self.horn = s, horn
         self.CB = s.length - s.shaft_off                          # case far end along b
         self.CB0 = -s.shaft_off                                   # case near end along b
@@ -44,7 +44,7 @@ class Pocket:
         hp0 = s.tower_h + 0.6                                     # horn plate starts 0.6 above the tower
         self.HORN_TOP = horn.disc_low + horn.disc_t               # case top to the top face of the horn disc
         self.HEAD_TOP = self.HORN_TOP + 1.6                       # horn centre-screw head
-        self.HP = (hp0, self.HEAD_TOP + 0.2 + CAP_T)
+        self.HP = hp or (hp0, self.HEAD_TOP + 0.2 + CAP_T)    # hp: a joint's own plate (leg.YAW_HP)
         brg0 = self.IW[0] - GAP - LIP - 2.5                       # MR63ZZ, default gap
         self.IP = (brg0 - WASHER - BUTTON_H - 0.15 - CAP_T, self.IW[0] - GAP)   # idler plate, default gap
         self.CENTER = (self.HP[1] + self.IP[0]) / 2               # middle of the stack: the link's centre plane
@@ -85,12 +85,12 @@ BOSS = (BRG[1], IW[0])                              # spacer tube on the inner r
 POCKETS = {}
 
 
-def pocket(servo: hw.Servo) -> Pocket:
-    """The pocket a servo goes into: the one built for its size class."""
+def pocket(servo: hw.Servo, hp: tuple = ()) -> Pocket:
+    """The pocket a servo goes into: the one built for its size class (hp: horn plate moved off the horn)."""
     base = hw.POCKET_SERVO[servo.size]
-    if base.name not in POCKETS:
-        POCKETS[base.name] = Pocket(base, hw.HORNS[base.name])
-    return POCKETS[base.name]
+    if (base.name, hp) not in POCKETS:
+        POCKETS[base.name, hp] = Pocket(base, hw.HORNS[base.name], hp)
+    return POCKETS[base.name, hp]
 
 
 P9 = pocket(S)
@@ -189,9 +189,10 @@ class Joint:
     gap: float = GAP         # holder wall to idler plate; ≥ the horn's travel off the spline to take the link off
     keep_idler: bool = False  # a wider gap moves the servo and horn plate out instead of the idler plate in
     holes: list = field(default_factory=list)
+    hp: tuple = ()           # horn plate along a when not the pocket's own (hip yaw: room for its bearing)
 
     def __post_init__(self):
-        self.P = P = pocket(self.servo)
+        self.P = P = pocket(self.servo, self.hp)
         IW = P.IW
         # idler stack of this joint (the horn side and the servo do not depend on the gap)
         self.IP_IN = IW[0] - self.gap

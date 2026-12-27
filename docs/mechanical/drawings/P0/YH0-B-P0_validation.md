@@ -7,9 +7,9 @@ Sinh bởi `hardware/mechanical/drawings_parts.py P0`. Lỗi: **0**.
 | tờ 1 [front] 108 = giá trị trên CAD | đạt | 108.000 |
 | tờ 1 [front] 12.5 = giá trị trên CAD | đạt | 12.500 |
 | tờ 1 [left] 80 = giá trị trên CAD | đạt | 80.000 |
-| tờ 1 [top] 85.9 = giá trị trên CAD | đạt | 85.900 |
-| tờ 1 [top] 11.05 = giá trị trên CAD | đạt | 11.050 |
-| tờ 1 [top] 30 = giá trị trên CAD | đạt | 30.000 |
+| tờ 1 [top] 93.9 = giá trị trên CAD | đạt | 93.900 |
+| tờ 1 [top] 7.05 = giá trị trên CAD | đạt | 7.050 |
+| tờ 1 [top] 35 = giá trị trên CAD | đạt | 35.000 |
 | tờ 1 [top] 20 = giá trị trên CAD | đạt | 20.000 |
 | tờ 1 [top] 96 = giá trị trên CAD | đạt | 96.000 |
 | tờ 1 [top] 6 = giá trị trên CAD | đạt | 6.000 |
@@ -32,7 +32,7 @@ Sinh bởi `hardware/mechanical/drawings_parts.py P0`. Lỗi: **0**.
 | tờ 1 hình front: trong khung, không chạm khung tên | đạt | [60, 242, 168, 255] |
 | tờ 1 hình top: trong khung, không chạm khung tên | đạt | [60, 120, 168, 200] |
 | tờ 1 hình left: trong khung, không chạm khung tên | đạt | [220, 242, 300, 255] |
-| tờ 1 hình iso: trong khung, không chạm khung tên | đạt | [305, 66, 405, 126] |
+| tờ 1 hình iso: trong khung, không chạm khung tên | đạt | [307, 67, 403, 126] |
 | tỉ lệ tờ 1 hình front là tỉ lệ ISO 5455 | đạt | 1:1 |
 | tỉ lệ tờ 1 hình top là tỉ lệ ISO 5455 | đạt | 1:1 |
 | tỉ lệ tờ 1 hình left là tỉ lệ ISO 5455 | đạt | 1:1 |

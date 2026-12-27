@@ -209,8 +209,8 @@ def markdown(leg, holes_by_part):
             cnt[re.search(r"M3x\d+", f)[0] + "B"] += 1
         elif f.startswith("ST2x3"):
             cnt["ST2x3"] += 1
-        elif f.startswith("6705ZZ"):
-            cnt["6705ZZ"] += 1
+        elif f.startswith("6706ZZ"):
+            cnt["6706ZZ"] += 1
     a("Bought parts (servos: " + ", ".join(f"{n} × {t}" for t, n in sorted(servos.items()))
       + f" and the hip-yaw {hw.JOINT_SERVO['hip_yaw']}, which sits in `hip_mount`):")
     a("")
@@ -296,7 +296,7 @@ def markdown(leg, holes_by_part):
 MODULE = """## The leg is a module
 
 `hip_mount` carries the hip-yaw servo and bolts to the pelvis floor with 4 × M2×6 from inside the pelvis into
-its heat-set inserts. The `thrust_ring` under it holds a 6705ZZ bearing whose inner race sits on the yaw
+its heat-set inserts. The `thrust_ring` under it holds a 6706ZZ bearing whose inner race sits on the yaw
 bracket's hub: the robot's weight, the swinging leg's pull and every side load and bending moment go through the
 bearing, so the yaw servo's spline only turns the leg and never holds the robot up. To take a whole leg off: open
 the pelvis, unplug the six leads at their extensions, undo the 4 screws. The other leg, the torso and the
@@ -321,7 +321,7 @@ centre of every servo.
 4. **Servos into pockets.** Feed the plug flat through the window at the far end of the pocket (it is cut for the
    3-pin plug), then slide the servo in from the shaft side while drawing the lead through, and fix the ears with
    2 × M2×6: ankle roll and ankle pitch into `ankle_block`, knee into `thigh`, hip roll and hip pitch into
-   `hip_block`, hip yaw (MG92B) into `hip_mount` from below.
+   `hip_block`, hip yaw (DS3218, 4 × M3×8) into `hip_mount` from below.
 
    ![pockets](images/step_03_pockets.jpg)
 5. **Foot.** Screw the TPU `sole` under `foot` with 4 × M2×6 from below.
@@ -344,7 +344,7 @@ centre of every servo.
 10. **Hip roll.** Same with `yaw_bracket` on the hip-roll servo (block level).
 
     ![hip roll](images/step_09_hip_roll.jpg)
-11. **Hip yaw.** Drop the 6705ZZ into the `thrust_ring` seat from the top (onto the lip), screw the ring under
+11. **Hip yaw.** Drop the 6706ZZ into the `thrust_ring` seat from the top (onto the lip), screw the ring under
     `hip_mount` with 2 × M2×6 from below. A drop of CA on the yaw bracket's hub, then push the bracket up: the hub
     into the bearing's inner race and the top plate onto the hip-yaw servo's spline at once (leg pointing straight
     ahead), horn centre screw from below. The bracket must turn freely, 0.5 mm under the ring.

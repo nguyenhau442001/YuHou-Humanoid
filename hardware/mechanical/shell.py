@@ -46,22 +46,23 @@ T_RING = 3.0
 T_SPLIT = (B.DX[0] + B.DX[1]) / 2                       # chest / back seam at the deck middle
 BOT_INSERTS = B.PELVIS_SHELL_INSERTS
 TOP_INSERTS = B.DECK2_SHELL_INSERTS
-BADGE_Z = 138.0               # flag badge: 24 x 16 pocket, 0.6 deep, in a frame 1.0 proud
+DZ = round(B.Z0 - 89.577, 3)  # heights below drawn for the pelvis floor 89.577; DS3218 hip yaw raised it
+BADGE_Z = 138.0 + DZ          # flag badge: 24 x 16 pocket, 0.6 deep, in a frame 1.0 proud
 
 # head (zero pose, moves with head_frame)
 H_X = (-34.0, 45.2)           # back: the head deck corners (-27, ±24) clear the 14.8 inner corner fillet
 H_Y = (-29.2, 29.2)
-H_BOT, H_TOP = 199.0, 270.0
+H_BOT, H_TOP = 199.0 + DZ, 270.0 + DZ
 H_RV, H_RT, H_RB = 16.0, 14.0, 6.0
 H_SPLIT = -12.0
 HD3 = B.HEAD_DECK + 3.0
 HEAD_INSERTS = [(-23.0, 20.0), (-23.0, -20.0), (2.0, 20.0), (2.0, -20.0)]
 TUBE_R = (2.2, 3.4)           # guide tube: an M2 head (3.8) passes, 1.2 wall
 NECK_R, NECK_Y = 30.0, 20.0   # notch around the pitch axis: the neck parts stay inside this radius
-EAR = (8.0, 246.0, 8.0)       # x, z, radius
+EAR = (8.0, 246.0 + DZ, 8.0)  # x, z, radius
 CHIN = 28.5                   # raked chin: at head pitch +32 its face is level CHIN below the pitch axis (z 179),
 #                               above the shoulder pockets when the head is also turned 90°
-WINDOW = ((-22.0, 22.0), (205.0, 260.0), 8.0)
+WINDOW = ((-22.0, 22.0), (205.0 + DZ, 260.0 + DZ), 8.0)
 LIP = 2.5
 CAM_HOLE, TOF_HOLE = 6.5, 5.0
 TILT = np.radians(15.0)
@@ -156,7 +157,7 @@ class YuHouShell:
         keep = slab(z=(B.Z0 + 1.0, B.Z2T - 1.0)).cut(slab(y=(-50.0, 50.0)))
         chest = chest.fuse(seam_tongue(skin, T_SPLIT, keep))
         back = s.intersect(slab(x=(-BIG, T_SPLIT - GAP / 2)))
-        for z in np.arange(124.0, 141.0, 4.0):          # vents behind the UBEC and the Black Pill
+        for z in np.arange(124.0, 141.0, 4.0) + DZ:     # vents behind the UBEC and the Black Pill
             back = back.cut(prism((T_X[0] - 1.0, T_X[0] + WALL + 1.0), (-15.0, 15.0), (z, z + 2.0), 0.9, "X"))
         self.parts["chest_shell"] = chest.clean()
         self.parts["back_shell"] = back.clean()

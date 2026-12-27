@@ -5,9 +5,9 @@
   "detail": "42.000"
  },
  {
-  "check": "tờ 1 [front] 44.58 = giá trị trên CAD",
+  "check": "tờ 1 [front] 48.68 = giá trị trên CAD",
   "ok": true,
-  "detail": "44.577"
+  "detail": "48.677"
  },
  {
   "check": "tờ 1 [left] 58.5 = giá trị trên CAD",
@@ -45,19 +45,19 @@
   "detail": "5.500"
  },
  {
-  "check": "tờ 1 [top] 14 = giá trị trên CAD",
+  "check": "tờ 1 [top] 18 = giá trị trên CAD",
   "ok": true,
-  "detail": "14.000"
+  "detail": "18.000"
  },
  {
-  "check": "tờ 1 [top] 14 = giá trị trên CAD",
+  "check": "tờ 1 [top] 12 = giá trị trên CAD",
   "ok": true,
-  "detail": "14.000"
+  "detail": "12.000"
  },
  {
   "check": "kích thước bao = hộp bao chính xác của khối đặc",
   "ok": true,
-  "detail": "CAD [58.5  42.   44.58], ghi [42.0, 44.58, 58.5]"
+  "detail": "CAD [58.5  42.   48.68], ghi [42.0, 48.68, 58.5]"
  },
  {
   "check": "mỗi đặc tính trong bảng là một lỗ có thật trên khối đặc",
@@ -87,22 +87,22 @@
  {
   "check": "góc thứ nhất: hình bằng nằm dưới, hình cạnh nằm phải hình đứng, không chạm nhau",
   "ok": true,
-  "detail": "bằng y1 168 < đứng y0 210; cạnh x0 154 > đứng x1 102"
+  "detail": "bằng y1 164 < đứng y0 206; cạnh x0 154 > đứng x1 102"
  },
  {
   "check": "tờ 1 hình front: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[60, 210, 102, 255]"
+  "detail": "[60, 206, 102, 255]"
  },
  {
   "check": "tờ 1 hình top: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[60, 110, 102, 168]"
+  "detail": "[60, 106, 102, 164]"
  },
  {
   "check": "tờ 1 hình left: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[154, 210, 212, 255]"
+  "detail": "[154, 206, 212, 255]"
  },
  {
   "check": "tờ 1 hình iso: trong khung, không chạm khung tên",
@@ -137,12 +137,12 @@
  {
   "check": "tờ 2 hình A: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[55, 221, 97, 259]"
+  "detail": "[55, 217, 97, 259]"
  },
  {
   "check": "tờ 2 hình B: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[147, 214, 206, 259]"
+  "detail": "[147, 210, 206, 259]"
  },
  {
   "check": "tỉ lệ tờ 2 hình A là tỉ lệ ISO 5455",

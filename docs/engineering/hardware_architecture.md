@@ -5,7 +5,7 @@ servos, and position, current and temperature monitoring added around them. Part
 `python docs/engineering/gen_docs.py` from the CAD mass budget (`cad_mass.json`) and `hardware.py`.
 
 <!-- gen:stamp -->
-Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `a0f98c6700b4`
+Generated from `docs/engineering/cad_mass.json`, `software/ros2/src/humanoid_description/urdf/yuhou_cad.urdf`, `software/ai/sim/mujoco/servo_loads.csv`, `software/ros2/src/humanoid_control/scripts/yuhou_gait.py`, `hardware/mechanical/hardware.py`, `docs/engineering/bom_aplus.csv` · source hash `e89a04c015db`
 <!-- /gen:stamp -->
 
 ## Rule
@@ -161,12 +161,11 @@ the F411 stays unless a Renesas part becomes a hard requirement.
 <!-- gen:servos -->
 | Servo | Count | Stall kg·cm | g each | g total | Joints |
 | --- | ---: | ---: | ---: | ---: | --- |
-| MG92B | 2 | 3.50 | 14 | 28.0 | hip_yaw |
+| DS3218 | 8 | 20.00 | 60 | 480.0 | ankle_pitch, ankle_roll, hip_pitch, hip_yaw |
 | HPS-4518SG | 4 | 39.20 | 60 | 240.0 | hip_roll, knee |
-| DS3218 | 6 | 20.00 | 60 | 360.0 | ankle_pitch, ankle_roll, hip_pitch |
 | MG90S | 2 | 2.20 | 13.4 | 26.8 | shoulder_pitch |
 | SG90 | 6 | 1.80 | 9 | 54.0 | elbow, head_pitch, neck_yaw, shoulder_roll |
-| **Total** | 20 |  |  | **708.8** | 37% of 1925 g |
+| **Total** | 20 |  |  | **800.8** | 39% of 2047 g |
 <!-- /gen:servos -->
 
 Leg v4 (2026-11-21): the ten leg pitch and roll joints moved from the MG92B to standard-size PWM servos, DS3218
@@ -256,7 +255,7 @@ was confirmed. Call the shop before going.
 | LMV358 dual op-amp SOIC-8 | 6 | 7,000 | 42,000 | [icdayroi](https://icdayroi.com/lmv358idr) | 12 wiper buffers; MCP6002 (rail-to-rail input, Thế Giới IC) if P0 shows wipers near the supply |
 | Perfboard, headers, series resistors, clamp diodes | 1 | 40,000 (est.) | 40,000 | Nhật Tảo | monitoring board for P0 and P1 |
 | **A+ total** |  |  | **233,000** |  |  |
-| **Robot total** (BOM + A+) |  |  | **11,201,000** |  |  |
+| **Robot total** (BOM + A+) |  |  | **11,598,000** |  |  |
 
 Prices checked 2026-11-07.
 <!-- /gen:bom -->

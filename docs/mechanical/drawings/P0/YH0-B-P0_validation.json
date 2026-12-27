@@ -15,19 +15,19 @@
   "detail": "80.000"
  },
  {
-  "check": "tờ 1 [top] 85.9 = giá trị trên CAD",
+  "check": "tờ 1 [top] 93.9 = giá trị trên CAD",
   "ok": true,
-  "detail": "85.900"
+  "detail": "93.900"
  },
  {
-  "check": "tờ 1 [top] 11.05 = giá trị trên CAD",
+  "check": "tờ 1 [top] 7.05 = giá trị trên CAD",
   "ok": true,
-  "detail": "11.050"
+  "detail": "7.050"
  },
  {
-  "check": "tờ 1 [top] 30 = giá trị trên CAD",
+  "check": "tờ 1 [top] 35 = giá trị trên CAD",
   "ok": true,
-  "detail": "30.000"
+  "detail": "35.000"
  },
  {
   "check": "tờ 1 [top] 20 = giá trị trên CAD",
@@ -142,7 +142,7 @@
  {
   "check": "tờ 1 hình iso: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[305, 66, 405, 126]"
+  "detail": "[307, 67, 403, 126]"
  },
  {
   "check": "tỉ lệ tờ 1 hình front là tỉ lệ ISO 5455",

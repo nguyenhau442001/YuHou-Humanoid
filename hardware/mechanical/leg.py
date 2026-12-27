@@ -88,9 +88,13 @@ SPINE = 3.6              # structural spine thickness
 HIP_Y = round(LP.HALF + 5.6, 2)   # leg centre lines at y = ±HIP_Y on the pelvis (v3 28.0): legs 11 mm apart
 YAW_MAX = 45.0
 RING_R = 21.0            # yaw thrust ring outer radius: carries the robot's weight past the yaw servo
-YB = hw.YAW_BEARING      # 6705ZZ in thrust_ring round the yaw horn: the bracket hangs on it, not on the spline
-RING_SCREW = (-4.0, 18.8)   # thrust_ring to hip_mount, ±y: outside the bearing seat, in the skirts
-SKIRT_Y = (9.0, 22.0)       # hip_mount and thrust_ring skirts, |y|
+YB = hw.YAW_BEARING      # 6706ZZ in thrust_ring round the yaw horn: the bracket hangs on it, not on the spline
+RING_SCREW = (-13.0, 18.0)  # thrust_ring to hip_mount, ±y: outside the bearing seat, in the skirts
+SKIRT_X, SKIRT_Y = (-17.0, -7.0), (9.0, 22.0)   # hip_mount and thrust_ring skirts, x and |y|
+YAW_SERVO = hw.SERVOS[hw.JOINT_SERVO["hip_yaw"]]
+YAW_HP = J.HP            # hip yaw horn plate: the 9 g stack, the 6706ZZ fits between the case top and the plate
+YP = J.pocket(YAW_SERVO, YAW_HP)
+PELVIS_SCREWS = [(-20.0, -14.0), (-20.0, 14.0), (15.0, -8.0), (15.0, 8.0)]   # hip_mount to pelvis, off the yaw case
 RING_GAP, LIP_T = 0.5, 0.8   # ring above the bracket's top face; seat lip under the outer race, in a groove
 # idler gap wide enough to take the driven link off the spline; the servo side moves out, the idler stays
 WIDE = dict(gap=J.LEG_GAP, keep_idler=True, servo=LEG_SERVO)
@@ -206,8 +210,8 @@ def pelvis_floor():
         leg = Leg.__new__(Leg)
         leg.joints = _leg_joints()
         yaw_bottom = Leg._swept_top(leg._hip_block_body(0.0), (0, 0, HIP_ROLL_UP), X, HIP_ROLL_MAX) + hw.GAP_MOVING
-        case_top = yaw_bottom + J.HP[1]          # yaw pocket case top: the yaw horn plate sits on the yaw plate
-        _PELVIS_FLOOR.append(round(case_top - J.IW[0], 3))
+        case_top = yaw_bottom + YP.HP[1]          # yaw pocket case top: the yaw horn plate sits on the yaw plate
+        _PELVIS_FLOOR.append(round(case_top - YP.IW[0], 3))
     return _PELVIS_FLOOR[0]
 
 
@@ -222,8 +226,9 @@ class Leg:
             hw.GAP_MOVING
         hb = self._hip_block_body()
         # yaw: the bracket's top plate is the yaw horn plate, its outer (cap) face looking down at the hip block
-        oz = self.yaw_bottom + J.HP[1] - J.CENTER
-        self.joints["hip_yaw"] = J.Joint("hip_yaw", "hip_mount", "yaw_bracket", (0, 0, oz), NZ, NX, idler=False)
+        oz = self.yaw_bottom + YP.HP[1] - YP.CENTER
+        self.joints["hip_yaw"] = J.Joint("hip_yaw", "hip_mount", "yaw_bracket", (0, 0, oz), NZ, NX, servo=YAW_SERVO,
+                                         idler=False, hp=YAW_HP)
         self.sole_top = self._swept_bottom(self._ankle_block_body(0.0), (0, 0, AR), X, ANKLE_ROLL_MAX) - hw.GAP_MOVING
         ab = self._ankle_block_body()
         self.floor = self.sole_top - SOLE_PLATE - TPU_SOLE
@@ -295,7 +300,7 @@ class Leg:
         zb = self.yaw_bottom
         hp_x = sorted(p[0] for p in jr.a_range(LP.HP))          # horn plate (front) x range
         ip_x = sorted(p[0] for p in jr.a_range(jr.IP))           # idler plate (back) x range
-        top_t = J.HP[1] - J.HP[0]
+        top_t = YP.HP[1] - YP.HP[0]
         top = fuse(bx((ip_x[0], hp_x[1]), (-9.0, 9.0), (zb, zb + top_t)),
                    cq.Solid.makeCylinder(RING_R, top_t, cq.Vector(0, 0, zb)))     # thrust face for the ring
         # arms: corners seen from the front ARM_R; only the front arm's top corners stand out past the top plate
@@ -304,7 +309,7 @@ class Leg:
         zt = zb + top_t                                          # hub: inner race on Ø d, land under it
         hub = fuse(cq.Solid.makeCylinder(YB["d"] / 2, self.yaw_case_top() - 0.5 - zt, cq.Vector(0, 0, zt)),
                    cq.Solid.makeCylinder(YB["d1"] / 2, RING_GAP, cq.Vector(0, 0, zt)))
-        hub = hub.cut(cq.Solid.makeCylinder(hw.HORN.disc_d / 2 + 0.4, 20, cq.Vector(0, 0, zt - 1)))   # recess + 0.2
+        hub = hub.cut(cq.Solid.makeCylinder(YP.horn.disc_d / 2 + 0.4, 20, cq.Vector(0, 0, zt - 1)))   # recess + 0.2
         groove = cq.Solid.makeCylinder(YB["D1"] / 2 + 1.7, 1.0 + LIP_T, cq.Vector(0, 0, zt + RING_GAP - LIP_T - 0.5))
         groove = groove.cut(cq.Solid.makeCylinder(YB["D1"] / 2 - 0.6, 5, cq.Vector(0, 0, zt - 3)))
         return fuse(top, front, back, jy.horn_disc(), jr.horn_disc(), jr.idler_disc(), hub).cut(groove)
@@ -467,12 +472,13 @@ class Leg:
     def _hip_mount_body(self):
         jy = self.joints["hip_yaw"]
         ct = self.yaw_case_top()
-        top = ct - J.IW[0]                              # idler wall of the yaw pocket is the top face
-        flange = bx((-24.0, 14.0), (-13.0, 13.0), (top - 3.0, top))
-        skirts = [bx((-9.0, 1.0), tuple(sorted(sy * v for v in SKIRT_Y)), (ct - 0.1, top)) for sy in (1, -1)]
+        top = ct - YP.IW[0]                             # idler wall of the yaw pocket is the top face
+        flange = fuse(bx((-24.0, 18.6), (-13.0, 13.0), (top - 3.0, top)),       # rear pelvis screws at |y| 14
+                      bx((-24.0, -16.0), (-17.6, 17.6), (top - 3.0, top)))
+        skirts = [bx(SKIRT_X, tuple(sorted(sy * v for v in SKIRT_Y)), (ct - 0.1, top)) for sy in (1, -1)]
         body = fuse(jy.holder_add(seat=[Z]), flange, *skirts)
         spec = hw.HOLES["ins_m2"]
-        for i, (px, py) in enumerate([(-20.0, -10.0), (-20.0, 10.0), (10.0, -10.0), (10.0, 10.0)]):
+        for i, (px, py) in enumerate(PELVIS_SCREWS):
             body = body.cut(cq.Solid.makeCylinder(spec.d / 2, spec.depth, cq.Vector(px, py, top - spec.depth)))
             self.extra_holes.append(J.Hole("hip_mount", f"pelvis.ins{i + 1}", "ins_m2",
                                            "INS-M2 + M2x6 from the pelvis floor (leg module)", (px, py, round(top, 3)),
@@ -482,22 +488,20 @@ class Leg:
             body = body.cut(cq.Solid.makeCylinder(spec.d / 2, spec.depth, cq.Vector(px, py, ct - 0.1)))
             self.extra_holes.append(J.Hole("hip_mount", f"ring.ins{i + 1}", "ins_m2", "INS-M2 + M2x6 (thrust ring)",
                                            (px, py, round(ct - 0.1, 3)), (0, 0, 1), spec.d, spec.depth, "thrust_ring"))
-        # cable window at the back for the yaw lead, kept below the far ear's insert (J.TAB_A, 1.6 of wall under it)
-        body = body.cut(bx((-25.0, -19.5), (-6.0, 6.0), (ct - J.TAB_A[0] + hw.HOLES["ins_m2"].depth + 1.6, top - 3.5)))
         return body
 
     def _thrust_ring(self):
         """Holds the yaw bearing's outer race: seat from the top, lip under it, the hip mount's face over it."""
         ct = self.yaw_case_top()
-        z0 = self.yaw_bottom + (J.HP[1] - J.HP[0]) + RING_GAP   # above the bracket's top face
+        z0 = self.yaw_bottom + (YP.HP[1] - YP.HP[0]) + RING_GAP   # above the bracket's top face
         zt, seat = ct - 0.1, hw.HOLES["bearing_yaw"]
         r = fuse(cq.Solid.makeCylinder(RING_R, zt - z0, cq.Vector(0, 0, z0)),
                  cq.Solid.makeCylinder(YB["D1"] / 2 + 1.2, LIP_T + 0.1, cq.Vector(0, 0, z0 - LIP_T)))
         r = r.cut(cq.Solid.makeCylinder(YB["D1"] / 2, 40, cq.Vector(0, 0, z0 - 2)))
         for sy in (-1, 1):
-            r = r.fuse(bx((-9.0, 1.0), tuple(sorted(sy * v for v in SKIRT_Y)), (z0, zt)))
+            r = r.fuse(bx(SKIRT_X, tuple(sorted(sy * v for v in SKIRT_Y)), (z0, zt)))
         r = r.cut(cq.Solid.makeCylinder(seat.d / 2, 40, cq.Vector(0, 0, zt - YB["B"])))
-        self.extra_holes.append(J.Hole("thrust_ring", "ring.bearing", "bearing_yaw", "6705ZZ (hip yaw), from the top",
+        self.extra_holes.append(J.Hole("thrust_ring", "ring.bearing", "bearing_yaw", "6706ZZ (hip yaw), from the top",
                                        (0, 0, round(zt, 3)), (0, 0, -1), seat.d, YB["B"], "thrust_ring"))
         for i, sy in enumerate((-1, 1)):
             px, py = RING_SCREW[0], sy * RING_SCREW[1]
@@ -610,7 +614,7 @@ class Leg:
     def summary(self):
         return dict(hip_roll_up=HIP_ROLL_UP, ankle_roll_down=ANKLE_ROLL_DOWN, L1=L1, L2=L2, hip_y=HIP_Y,
                     yaw_case_top=round(self.yaw_case_top(), 2),
-                    pelvis_floor=round(self.yaw_case_top() - J.IW[0], 2),
+                    pelvis_floor=round(self.yaw_case_top() - YP.IW[0], 2),
                     yaw_plate_bottom=round(self.yaw_bottom, 2), sole_top=round(self.sole_top, 2),
                     floor=round(self.floor, 2), H_above_floor=round(-self.floor, 2),
                     A_above_floor=round(A - self.floor, 2), stack_width=round(2 * LP.HALF, 2))

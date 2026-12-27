@@ -2,12 +2,12 @@
  {
   "check": "tờ 1 hình front: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[55, 143, 96, 257]"
+  "detail": "[55, 140, 100, 257]"
  },
  {
   "check": "tờ 1 hình left: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[171, 143, 190, 257]"
+  "detail": "[165, 140, 201, 257]"
  },
  {
   "check": "tỉ lệ tờ 1 hình front là tỉ lệ ISO 5455",
@@ -32,7 +32,7 @@
  {
   "check": "tờ 2 hình xiso: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[136, 93, 184, 218]"
+  "detail": "[129, 85, 191, 219]"
  },
  {
   "check": "tờ 2: chữ nằm trong khung",
@@ -62,6 +62,6 @@
  {
   "check": "trình tự lắp nằm trên khổ giấy",
   "ok": true,
-  "detail": "đáy 146"
+  "detail": "đáy 141"
  }
 ]

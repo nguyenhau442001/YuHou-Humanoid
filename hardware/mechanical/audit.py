@@ -355,7 +355,7 @@ def fits(leg, body, sh):
         out["engagement"][k] = dict(in_thread=round(e, 2), hole=round(r, 2), ok=not flag)
         print(f"  {k:48s} {e:.1f} mm in the thread, hole {r:.1f}{flag}")
     const = {
-        "body.Z0 = leg pelvis_floor": (B.Z0, leg.yaw_case_top() - J.IW[0]),
+        "body.Z0 = leg pelvis_floor": (B.Z0, leg.yaw_case_top() - LEG.YP.IW[0]),
         "pelvis leg screws = hip_mount inserts": (sorted((x, round(y - LEG.HIP_Y, 3)) for x, y in B.Body.HIP_SCREWS
                                                          if y > 0),
                                                   sorted((h.pos[0], h.pos[1]) for h in leg.extra_holes

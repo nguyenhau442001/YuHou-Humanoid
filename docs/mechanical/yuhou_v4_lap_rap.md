@@ -8,15 +8,15 @@ Sinh tự động bởi `mechanical/gen_manual.py` từ `leg.py` + `body.py` —
 
 | Đại lượng | Giá trị |
 | --- | --- |
-| Chiều cao (sàn → đỉnh giá camera, chưa vỏ) | 570.1 |
+| Chiều cao (sàn → đỉnh giá camera, chưa vỏ) | 583.9 |
 | Điểm hông H trên sàn | 290.18 |
-| Mặt dưới tấm hông P0 (= đỉnh đế gắn chân) trên H | 89.58 |
-| Mặt trên P0 / tầng 1 / tầng 2 trên H | 94.08 / 137.08 / 175.08 |
+| Mặt dưới tấm hông P0 (= đỉnh đế gắn chân) trên H | 103.38 |
+| Mặt trên P0 / tầng 1 / tầng 2 trên H | 107.88 / 150.88 / 188.88 |
 | Tầng (cả 3 tầng) x × y | 80 × 108 (x -40…+40) |
 | Trụ đứng: lưới 4 trụ | x −44 / +35, y ±49 |
-| Trục vai (pitch) trên H | 186.38 (y ±60.5 = mặt đầu servo) |
-| Trục roll vai / khuỷu trên H | 172.38 / 116.88 |
-| Trục cổ (yaw) x / trục gật đầu trên H | -3.0 / 224.08 |
+| Trục vai (pitch) trên H | 200.18 (y ±60.5 = mặt đầu servo) |
+| Trục roll vai / khuỷu trên H | 186.18 / 130.68 |
+| Trục cổ (yaw) x / trục gật đầu trên H | -3.0 / 237.88 |
 | Bề rộng qua 2 khuỷu (ngoài tấm idler) | 226.2 |
 | Chân: L1, L2, khoảng cách 2 chân | 115, 115, y ±33 |
 
@@ -49,8 +49,8 @@ In FDM, đầu 0.4, PLA. Kích thước lỗ trong file in đã cộng sẵn dun
 | Đĩa horn trong hốc | Ø20.0 | Ø20.4 | lỏng 0.2 | horn nằm phẳng đáy hốc |
 | Khe giữa 2 chi tiết chuyển động | — | ≥ 1.0 | khe hở | quay hết hành trình không cọ |
 | Đĩa horn ↔ tháp servo | — | 0.6 | khe hở |  |
-| Ổ bạc đạn 6705ZZ (vòng chặn tải) | OD 32.00 | Ø32.05 sâu 4 | trượt | thả vào bằng tay, nằm phẳng gờ |
-| Cổ giá yaw ↔ vòng trong 6705ZZ | ID 25.00 | Ø25.0 | ép + keo CA | giá yaw xoay nhẹ, không rơ |
+| Ổ bạc đạn 6706ZZ (vòng chặn tải) | OD 37.00 | Ø37.05 sâu 4 | trượt | thả vào bằng tay, nằm phẳng gờ |
+| Cổ giá yaw ↔ vòng trong 6706ZZ | ID 30.00 | Ø30.0 | ép + keo CA | giá yaw xoay nhẹ, không rơ |
 | Trụ nhựa M3 lục giác | 5.5 AF | — | — | vặn tay vừa chặt (≤ 0.4 N·m) |
 
 Độ sâu ốc (đã kiểm cho từng loại): ốc M2×6 qua tai servo dày 2.5 → ăn 3.5 vào lỗ tán sâu 4.0; qua đế board/mặt bích dày 3 → ăn 3.0 (tán dài 3); qua đế sled dày 4 khoét 2.2 → ăn 4.2 (tầng 1, 2 dày 3: mũi ốc lòi 1.2 mm dưới tầng, không chạm gì); qua PCB 1.6 vào trụ board → ăn 4.4 vào lỗ sâu 5.0; qua lỗ khoét P0 vào đế gắn chân → ăn 3.7 vào lỗ sâu 4.0. M3×6 qua tầng 2 dày 3 → ăn 3.0 vào trụ.
@@ -73,15 +73,15 @@ SG90 hẹp hơn MG92B 0.4 mm: nếu servo lắc trong ổ, dán 1 lớp băng ke
 | --- | ---: | ---: | ---: | --- |
 | M2x4 | 8 | 8 | 0 | ốc lục giác chìm M2×4 inox (đế TPU) |
 | M2x5 | 16 | 0 | 16 | ốc lục giác chìm M2×5 inox (đế mạch) |
-| M2x6 | 70 | 8 | 62 | ốc lục giác chìm M2×6 inox |
+| M2x6 | 66 | 4 | 62 | ốc lục giác chìm M2×6 inox |
 | M3x6 | 4 | 0 | 4 | ốc lục giác chìm M3×6 inox |
 | M3x6B | 1 | 0 | 1 | ốc đầu dù M3×6 inox (trục idler đầu) |
 | M3x10B | 12 | 10 | 2 | ốc đầu dù M3×10 inox (trục idler chân) |
 | ST2x3 | 40 | 24 | 16 | vít tự ren đầu tròn 2×3 (bắt horn) |
-| INS-M2 | 110 | 24 | 86 | tán cấy nhiệt M2, dài 3, gai Ø3.6 (lỗ Ø3.2) |
-| INS-M3 | 57 | 50 | 7 | tán cấy nhiệt M3, dài 3, gai Ø4.6 (lỗ Ø4.0) |
+| INS-M2 | 106 | 20 | 86 | tán cấy nhiệt M2, dài 3, gai Ø3.6 (lỗ Ø3.2) |
+| INS-M3 | 65 | 58 | 7 | tán cấy nhiệt M3, dài 3, gai Ø4.6 (lỗ Ø4.0) |
 | MR63ZZ | 13 | 10 | 3 | bạc đạn MR63ZZ 3×6×2.5 |
-| 6705ZZ | 2 | 2 | 0 | bạc đạn mỏng 6705ZZ 25×32×4 (hip yaw) |
+| 6706ZZ | 2 | 2 | 0 | bạc đạn mỏng 6706ZZ 30×37×4 (hip yaw) |
 | W3 | 13 | 10 | 3 | long đền thép mỏng M3 3.2×5×0.5 |
 | TUBE4 | 13 | 10 | 3 | ống đồng Ø4 dày 0.45 (cắt 1.3 / 5.1 mm) |
 | SO40 | 4 | 0 | 4 | trụ nhựa M3 đực-cái 40 mm (+6 ren) |
@@ -135,12 +135,12 @@ Cộng thêm cho vỏ (Design C, bắt sau): 16 × M2×6 vào các tán vỏ đ�
 | L4 | `L_shin` + `R_shin` | Shin | 2 | PLA trắng | 37.6 | xem leg_v3.md | [bản vẽ](drawings/shin.png) |
 | L5 | `L_thigh` + `R_thigh` | Thigh | 2 | PLA trắng | 56.6 | xem leg_v3.md | [bản vẽ](drawings/thigh.png) |
 | L6 | `L_hip_block` + `R_hip_block` | Hip Block | 2 | PLA navy | 39.2 | xem leg_v3.md | [bản vẽ](drawings/hip_block.png) |
-| L7 | `L_yaw_bracket` + `R_yaw_bracket` | Yaw Bracket | 2 | PLA trắng | 20.0 | xem leg_v3.md | [bản vẽ](drawings/yaw_bracket.png) |
-| L8 | `L_thrust_ring` + `R_thrust_ring` | Thrust Ring | 2 | PLA trắng | 3.1 | xem leg_v3.md | [bản vẽ](drawings/thrust_ring.png) |
-| L9 | `L_hip_mount` + `R_hip_mount` | Hip Mount | 2 | PLA trắng | 15.5 | xem leg_v3.md | [bản vẽ](drawings/hip_mount.png) |
+| L7 | `L_yaw_bracket` + `R_yaw_bracket` | Yaw Bracket | 2 | PLA trắng | 21.6 | xem leg_v3.md | [bản vẽ](drawings/yaw_bracket.png) |
+| L8 | `L_thrust_ring` + `R_thrust_ring` | Thrust Ring | 2 | PLA trắng | 2.1 | xem leg_v3.md | [bản vẽ](drawings/thrust_ring.png) |
+| L9 | `L_hip_mount` + `R_hip_mount` | Hip Mount | 2 | PLA trắng | 30.7 | xem leg_v3.md | [bản vẽ](drawings/hip_mount.png) |
 | CAP | (in theo Ø trong bản vẽ khớp) | Nắp che trục horn và idler | 33 | PLA cam | 4.0 (tổng) | phẳng, 100 % | — |
 
-Nhựa (khối lượng đặc, cả robot): PLA trắng 716 g, PLA navy 187 g, PLA cam 4 g, TPU 95A đen 121 g. Màu: khối mang servo (L3, L6, A2, N2) navy, nắp khớp cam, còn lại trắng.
+Nhựa (khối lượng đặc, cả robot): PLA trắng 748 g, PLA navy 187 g, PLA cam 4 g, TPU 95A đen 121 g. Màu: khối mang servo (L3, L6, A2, N2) navy, nắp khớp cam, còn lại trắng.
 
 Cài đặt in đề xuất: lớp 0.2, 4 viền cho chi tiết khớp (A2–A4, N2–N3, L1–L9), 2 viền + 15 % gyroid cho 3 tầng và đế mạch, 40 % infill cho chi tiết khớp. Khối lượng in thực tế ≈ 60–70 % cột "đặc".
 
@@ -196,7 +196,7 @@ Giá yaw (L7) lên trục hip roll (khối hông nằm ngang): horn + vít giữ
 
 ![leg_07](v4/steps/leg_07.png)
 
-Servo hip yaw MG92B vào đế gắn chân (L9) từ dưới, 2 × M2×6 qua tai. Thả bạc đạn 6705ZZ vào ổ của vòng chặn tải (L8) từ trên (nằm trên gờ), bắt vòng dưới đế: 2 × M2×6 từ dưới. 1 giọt keo CA lên cổ giá yaw, đẩy giá lên: cổ vào vòng trong bạc đạn, mặt trên vào trục servo cùng lúc (chân hướng thẳng ra trước), vít giữa horn từ dưới. Giá yaw xoay nhẹ, cách vòng 0.5 mm.
+Servo hip yaw DS3218 vào đế gắn chân (L9) từ dưới, 4 × M3×8 qua tai. Thả bạc đạn 6706ZZ vào ổ của vòng chặn tải (L8) từ trên (nằm trên gờ), bắt vòng dưới đế: 2 × M2×6 từ dưới. 1 giọt keo CA lên cổ giá yaw, đẩy giá lên: cổ vào vòng trong bạc đạn, mặt trên vào trục servo cùng lúc (chân hướng thẳng ra trước), vít giữa horn từ dưới. Giá yaw xoay nhẹ, cách vòng 0.5 mm.
 
 ### Step 8. Torso 1: Heat-Set Inserts in Pelvis Plate P0
 
@@ -288,7 +288,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N4 · `cam_mount` — Camera + ToF Mount (15° Tilt)
 
-Điểm tham chiếu: mặt sàn đầu, tâm bay camera = robot (+12.0, +0.0, +247.1).
+Điểm tham chiếu: mặt sàn đầu, tâm bay camera = robot (+12.0, +0.0, +260.9).
 
 ![cam_mount](v4/drawings/cam_mount.png)
 
@@ -305,7 +305,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### P1 · `deck_1` — Deck 1
 
-Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +137.1).
+Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +150.9).
 
 ![deck_1](v4/drawings/deck_1.png)
 
@@ -324,7 +324,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### P2 · `deck_2` — Deck 2
 
-Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +175.1).
+Điểm tham chiếu: tâm robot trên mặt trên tầng = robot (+0.0, +0.0, +188.9).
 
 ![deck_2](v4/drawings/deck_2.png)
 
@@ -361,7 +361,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### A4 · `forearm` — Forearm and Mitten (L/R)
 
-Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +116.9).
+Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +130.7).
 
 ![forearm](v4/drawings/forearm.png)
 
@@ -374,7 +374,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N3 · `head_frame` — Head Frame
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +237.9).
 
 ![head_frame](v4/drawings/head_frame.png)
 
@@ -396,7 +396,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N3i · `head_idler` — Head Idler Bracket
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +237.9).
 
 ![head_idler](v4/drawings/head_idler.png)
 
@@ -408,7 +408,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N2 · `neck_link` — Neck Link
 
-Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +224.1).
+Điểm tham chiếu: tâm trục gật đầu (giữa ổ) = robot (-3.0, +0.0, +237.9).
 
 ![neck_link](v4/drawings/neck_link.png)
 
@@ -424,7 +424,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### N1 · `neck_mount` — Neck Mount
 
-Điểm tham chiếu: điểm trục cổ trên mặt đầu servo = robot (-3.0, +0.0, +204.6).
+Điểm tham chiếu: điểm trục cổ trên mặt đầu servo = robot (-3.0, +0.0, +218.4).
 
 ![neck_mount](v4/drawings/neck_mount.png)
 
@@ -439,7 +439,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### P0 · `pelvis_plate` — Pelvis Plate (Deck 0)
 
-Điểm tham chiếu: tâm robot (x=0, y=0) trên mặt TRÊN của tấm = robot (+0.0, +0.0, +94.1).
+Điểm tham chiếu: tâm robot (x=0, y=0) trên mặt TRÊN của tấm = robot (+0.0, +0.0, +107.9).
 
 ![pelvis_plate](v4/drawings/pelvis_plate.png)
 
@@ -449,14 +449,14 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 | H2 | `bay_pcaL2` | ins_m2_thru | 3.20 | xuyên | (+20.0, +30.0, +0.0) | −z | INS-M2 for sled_pca_L (M2x6) |
 | H3 | `bay_pcaR1` | ins_m2_thru | 3.20 | xuyên | (-20.0, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
 | H4 | `bay_pcaR2` | ins_m2_thru | 3.20 | xuyên | (+20.0, -30.0, +0.0) | −z | INS-M2 for sled_pca_R (M2x6) |
-| H5 | `legL1` | cb_m2 | 2.30 | xuyên | (-20.0, +22.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H6 | `legL2` | cb_m2 | 2.30 | xuyên | (-20.0, +43.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H7 | `legL3` | cb_m2 | 2.30 | xuyên | (+10.0, +22.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H8 | `legL4` | cb_m2 | 2.30 | xuyên | (+10.0, +43.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
-| H9 | `legR1` | cb_m2 | 2.30 | xuyên | (-20.0, -22.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H10 | `legR2` | cb_m2 | 2.30 | xuyên | (-20.0, -43.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H11 | `legR3` | cb_m2 | 2.30 | xuyên | (+10.0, -22.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
-| H12 | `legR4` | cb_m2 | 2.30 | xuyên | (+10.0, -43.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H5 | `legL1` | cb_m2 | 2.30 | xuyên | (-20.0, +18.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H6 | `legL2` | cb_m2 | 2.30 | xuyên | (-20.0, +47.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H7 | `legL3` | cb_m2 | 2.30 | xuyên | (+15.0, +24.9, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H8 | `legL4` | cb_m2 | 2.30 | xuyên | (+15.0, +41.0, +0.0) | −z | M2x6 into the L hip_mount insert (head flush) |
+| H9 | `legR1` | cb_m2 | 2.30 | xuyên | (-20.0, -18.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H10 | `legR2` | cb_m2 | 2.30 | xuyên | (-20.0, -47.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H11 | `legR3` | cb_m2 | 2.30 | xuyên | (+15.0, -24.9, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
+| H12 | `legR4` | cb_m2 | 2.30 | xuyên | (+15.0, -41.0, +0.0) | −z | M2x6 into the R hip_mount insert (head flush) |
 | H13 | `shell1` | ins_m2 | 3.20 | 4.0 | (+26.0, +48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
 | H14 | `shell2` | ins_m2 | 3.20 | 4.0 | (+26.0, -48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
 | H15 | `shell3` | ins_m2 | 3.20 | 4.0 | (-30.0, +48.0, -4.5) | +z | INS-M2 from below, shell bottom ring (M2x6) |
@@ -470,7 +470,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### A2 · `shoulder_link` — Shoulder Link (L/R)
 
-Điểm tham chiếu: điểm trục roll trên mặt đầu servo = robot (+9.5, +86.0, +172.4).
+Điểm tham chiếu: điểm trục roll trên mặt đầu servo = robot (+9.5, +86.0, +186.2).
 
 ![shoulder_link](v4/drawings/shoulder_link.png)
 
@@ -485,7 +485,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### A1 · `shoulder_mount` — Shoulder Mount (L/R)
 
-Điểm tham chiếu: điểm trục vai trên mặt đầu servo = robot (+0.0, +60.5, +186.4).
+Điểm tham chiếu: điểm trục vai trên mặt đầu servo = robot (+0.0, +60.5, +200.2).
 
 ![shoulder_mount](v4/drawings/shoulder_mount.png)
 
@@ -495,12 +495,12 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 | H2 | `flange2` | clr_m2 | 2.30 | xuyên | (-25.0, -10.5, -8.3) | −z | M2x6 into deck_2 (head on the flange) |
 | H3 | `flange3` | clr_m2 | 2.30 | xuyên | (+15.5, -23.5, -8.3) | −z | M2x6 into deck_2 (head on the flange) |
 | H4 | `flange4` | clr_m2 | 2.30 | xuyên | (+15.5, -10.5, -8.3) | −z | M2x6 into deck_2 (head on the flange) |
-| H5 | `shoulder_pitch.ear1` | ins_m2 | 3.20 | 4.0 | (+8.4, -6.8, +0.0) | −y | INS-M2 + M2x6 (servo ear) |
-| H6 | `shoulder_pitch.ear2` | ins_m2 | 3.20 | 4.0 | (-19.4, -6.8, +0.0) | −y | INS-M2 + M2x6 (servo ear) |
+| H5 | `shoulder_pitch.ear1` | ins_m2 | 3.20 | 4.0 | (+8.4, -6.8, -0.0) | −y | INS-M2 + M2x6 (servo ear) |
+| H6 | `shoulder_pitch.ear2` | ins_m2 | 3.20 | 4.0 | (-19.4, -6.8, -0.0) | −y | INS-M2 + M2x6 (servo ear) |
 
 #### S5 · `sled_buck` — 5 V Buck Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, +32.5, +137.1).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, +32.5, +150.9).
 
 ![sled_buck](v4/drawings/sled_buck.png)
 
@@ -513,7 +513,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S6 · `sled_ina` — INA226 Sled (L/R)
 
-Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (-6.0, +25.0, +175.1).
+Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (-6.0, +25.0, +188.9).
 
 ![sled_ina](v4/drawings/sled_ina.png)
 
@@ -528,7 +528,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S1 · `sled_pca` — PCA9685 Sled (L/R)
 
-Điểm tham chiếu: tâm bay trên mặt deck 0 = robot (+0.0, +36.5, +94.1).
+Điểm tham chiếu: tâm bay trên mặt deck 0 = robot (+0.0, +36.5, +107.9).
 
 ![sled_pca](v4/drawings/sled_pca.png)
 
@@ -543,7 +543,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S2 · `sled_perf` — A+ Board Sled (Black Pill)
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (+13.0, +0.0, +137.1).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (+13.0, +0.0, +150.9).
 
 ![sled_perf](v4/drawings/sled_perf.png)
 
@@ -558,7 +558,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S3 · `sled_radxa` — Radxa Zero 3W Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (+24.5, -1.0, +175.1).
+Điểm tham chiếu: tâm bay trên mặt deck 2 = robot (+24.5, -1.0, +188.9).
 
 ![sled_radxa](v4/drawings/sled_radxa.png)
 
@@ -573,7 +573,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### S4 · `sled_ubec` — UBEC Sled
 
-Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, -12.0, +137.1).
+Điểm tham chiếu: tâm bay trên mặt deck 1 = robot (-31.0, -12.0, +150.9).
 
 ![sled_ubec](v4/drawings/sled_ubec.png)
 
@@ -586,7 +586,7 @@ Toạ độ = điểm vào của lỗ, so với điểm tham chiếu của chi t
 
 #### A3 · `upper_arm` — Upper Arm (L/R)
 
-Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +116.9).
+Điểm tham chiếu: điểm trục khuỷu trên mặt đầu servo = robot (+0.0, +75.7, +130.7).
 
 ![upper_arm](v4/drawings/upper_arm.png)
 

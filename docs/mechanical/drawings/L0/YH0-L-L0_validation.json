@@ -2,12 +2,12 @@
  {
   "check": "tờ 1 hình front: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[55, 181, 68, 257]"
+  "detail": "[55, 178, 75, 257]"
  },
  {
   "check": "tờ 1 hình left: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[157, 181, 176, 257]"
+  "detail": "[152, 178, 188, 257]"
  },
  {
   "check": "tỉ lệ tờ 1 hình front là tỉ lệ ISO 5455",
@@ -32,7 +32,7 @@
  {
   "check": "tờ 2 hình xiso: trong khung, không chạm khung tên",
   "ok": true,
-  "detail": "[149, 106, 171, 210]"
+  "detail": "[146, 103, 181, 212]"
  },
  {
   "check": "tờ 2: chữ nằm trong khung",
@@ -62,7 +62,7 @@
  {
   "check": "trình tự lắp nằm trên khổ giấy",
   "ok": true,
-  "detail": "đáy 163"
+  "detail": "đáy 158"
  },
  {
   "check": "số servo trên chân = 6",

@@ -14,7 +14,7 @@
   <material name="battery"><color rgba="0.95 0.5 0.15 1"/></material>
   <material name="sole"><color rgba="0.22 0.22 0.22 1"/></material>
   <link name="base_link">
-    <inertial><origin xyz="-0.00180 -0.00052 0.13000" rpy="0 0 0"/><mass value="0.45926"/><inertia ixx="1.1288e-03" iyy="8.9916e-04" izz="5.3699e-04" ixy="-5.1449e-06" ixz="-3.6913e-06" iyz="7.2050e-06"/></inertial>
+    <inertial><origin xyz="-0.00415 -0.00041 0.13054" rpy="0 0 0"/><mass value="0.57794"/><inertia ixx="1.6742e-03" iyy="1.3459e-03" izz="7.1054e-04" ixy="-4.5882e-06" ixz="-6.9678e-05" iyz="1.0347e-05"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__cyan.stl"/></geometry><material name="cyan"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__grey.stl"/></geometry><material name="grey"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__navy.stl"/></geometry><material name="navy"/></visual>
@@ -22,15 +22,15 @@
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__visor.stl"/></geometry><material name="visor"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__white.stl"/></geometry><material name="white"/></visual>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/base_link__yellow.stl"/></geometry><material name="yellow"/></visual>
-    <collision><origin xyz="0.00000 -0.00000 0.13383"/><geometry><box size="0.08000 0.13760 0.15810"/></geometry></collision>
+    <collision><origin xyz="0.00000 -0.00000 0.14243"/><geometry><box size="0.08000 0.13760 0.16850"/></geometry></collision>
   </link>
   <link name="l_hip_yaw_link">
-    <inertial><origin xyz="0.00370 0.00000 0.02340" rpy="0 0 0"/><mass value="0.02683"/><inertia ixx="5.7472e-06" iyy="1.2005e-05" izz="1.1128e-05" ixy="1.2418e-21" ixz="1.2626e-06" iyz="7.2293e-22"/></inertial>
+    <inertial><origin xyz="0.00334 0.00000 0.02409" rpy="0 0 0"/><mass value="0.02847"/><inertia ixx="6.1508e-06" iyy="1.2179e-05" izz="1.1704e-05" ixy="1.1248e-21" ixz="1.2742e-06" iyz="1.8586e-22"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/l_hip_yaw_link__white.stl"/></geometry><material name="white"/></visual>
     <collision><origin xyz="0.00190 0.00000 0.01004"/><geometry><box size="0.05850 0.04200 0.04908"/></geometry></collision>
   </link>
   <link name="r_hip_yaw_link">
-    <inertial><origin xyz="0.00370 -0.00000 0.02340" rpy="0 0 0"/><mass value="0.02683"/><inertia ixx="5.7472e-06" iyy="1.2005e-05" izz="1.1128e-05" ixy="-1.2418e-21" ixz="1.2626e-06" iyz="-7.2293e-22"/></inertial>
+    <inertial><origin xyz="0.00334 0.00000 0.02409" rpy="0 0 0"/><mass value="0.02847"/><inertia ixx="6.1508e-06" iyy="1.2179e-05" izz="1.1704e-05" ixy="-1.1248e-21" ixz="1.2742e-06" iyz="-1.8586e-22"/></inertial>
     <visual><geometry><mesh filename="package://humanoid_description/meshes/r_hip_yaw_link__white.stl"/></geometry><material name="white"/></visual>
     <collision><origin xyz="0.00190 0.00000 0.01004"/><geometry><box size="0.05850 0.04200 0.04908"/></geometry></collision>
   </link>
@@ -139,11 +139,11 @@
     <visual><geometry><mesh filename="package://humanoid_description/meshes/head_pitch_link__white.stl"/></geometry><material name="white"/></visual>
     <collision><origin xyz="0.00739 -0.00042 0.02192"/><geometry><box size="0.06279 0.05400 0.06784"/></geometry></collision>
   </link>
-  <joint name="l_hip_yaw" type="revolute"><parent link="base_link"/><child link="l_hip_yaw_link"/><origin xyz="0.00000 0.03295 0.02840"/><axis xyz="0 0 1"/><limit lower="-0.7854" upper="0.7854" effort="0.343" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
-  <joint name="r_hip_yaw" type="revolute"><parent link="base_link"/><child link="r_hip_yaw_link"/><origin xyz="0.00000 -0.03295 0.02840"/><axis xyz="0 0 1"/><limit lower="-0.7854" upper="0.7854" effort="0.343" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
-  <joint name="l_shoulder_pitch" type="revolute"><parent link="base_link"/><child link="l_shoulder_pitch_link"/><origin xyz="0.00000 0.08600 0.18638"/><axis xyz="0 1 0"/><limit lower="-3.1416" upper="1.0472" effort="0.216" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
-  <joint name="r_shoulder_pitch" type="revolute"><parent link="base_link"/><child link="r_shoulder_pitch_link"/><origin xyz="0.00000 -0.08600 0.18638"/><axis xyz="0 1 0"/><limit lower="-3.1416" upper="1.0472" effort="0.216" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
-  <joint name="neck_yaw" type="revolute"><parent link="base_link"/><child link="neck_yaw_link"/><origin xyz="-0.00300 0.00000 0.22408"/><axis xyz="0 0 1"/><limit lower="-1.5708" upper="1.5708" effort="0.177" velocity="10.47"/><dynamics damping="0.02" friction="0"/></joint>
+  <joint name="l_hip_yaw" type="revolute"><parent link="base_link"/><child link="l_hip_yaw_link"/><origin xyz="0.00000 0.03295 0.02840"/><axis xyz="0 0 1"/><limit lower="-0.7854" upper="0.7854" effort="1.961" velocity="6.98"/><dynamics damping="0.02" friction="0"/></joint>
+  <joint name="r_hip_yaw" type="revolute"><parent link="base_link"/><child link="r_hip_yaw_link"/><origin xyz="0.00000 -0.03295 0.02840"/><axis xyz="0 0 1"/><limit lower="-0.7854" upper="0.7854" effort="1.961" velocity="6.98"/><dynamics damping="0.02" friction="0"/></joint>
+  <joint name="l_shoulder_pitch" type="revolute"><parent link="base_link"/><child link="l_shoulder_pitch_link"/><origin xyz="0.00000 0.08600 0.20018"/><axis xyz="0 1 0"/><limit lower="-3.1416" upper="1.0472" effort="0.216" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
+  <joint name="r_shoulder_pitch" type="revolute"><parent link="base_link"/><child link="r_shoulder_pitch_link"/><origin xyz="0.00000 -0.08600 0.20018"/><axis xyz="0 1 0"/><limit lower="-3.1416" upper="1.0472" effort="0.216" velocity="13.09"/><dynamics damping="0.02" friction="0"/></joint>
+  <joint name="neck_yaw" type="revolute"><parent link="base_link"/><child link="neck_yaw_link"/><origin xyz="-0.00300 0.00000 0.23788"/><axis xyz="0 0 1"/><limit lower="-1.5708" upper="1.5708" effort="0.177" velocity="10.47"/><dynamics damping="0.02" friction="0"/></joint>
   <joint name="l_hip_roll" type="revolute"><parent link="l_hip_yaw_link"/><child link="l_hip_roll_link"/><origin xyz="0.00000 0.00000 0.00000"/><axis xyz="1 0 0"/><limit lower="-0.3491" upper="0.3491" effort="3.844" velocity="6.54"/><dynamics damping="0.02" friction="0"/></joint>
   <joint name="l_hip_pitch" type="revolute"><parent link="l_hip_roll_link"/><child link="l_hip_pitch_link"/><origin xyz="0.00000 0.00000 -0.02840"/><axis xyz="0 1 0"/><limit lower="-1.3963" upper="0.6981" effort="1.961" velocity="6.98"/><dynamics damping="0.02" friction="0"/></joint>
   <joint name="l_knee" type="revolute"><parent link="l_hip_pitch_link"/><child link="l_knee_link"/><origin xyz="0.00000 0.00000 -0.11500"/><axis xyz="0 1 0"/><limit lower="0.0000" upper="2.0944" effort="3.844" velocity="6.54"/><dynamics damping="0.02" friction="0"/></joint>
@@ -161,7 +161,7 @@
   <joint name="head_pitch" type="revolute"><parent link="neck_yaw_link"/><child link="head_pitch_link"/><origin xyz="0.00000 0.00042 0.00000"/><axis xyz="0 1 0"/><limit lower="-0.5236" upper="0.5585" effort="0.177" velocity="10.47"/><dynamics damping="0.02" friction="0"/></joint>
   <link name="l_sole"/><joint name="l_sole_joint" type="fixed"><parent link="l_ankle_roll_link"/><child link="l_sole"/><origin xyz="0 0 -0.02948" rpy="0 0 0"/></joint>
   <link name="r_sole"/><joint name="r_sole_joint" type="fixed"><parent link="r_ankle_roll_link"/><child link="r_sole"/><origin xyz="0 0 -0.02948" rpy="0 0 0"/></joint>
-  <link name="imu_link"/><joint name="imu_link_joint" type="fixed"><parent link="base_link"/><child link="imu_link"/><origin xyz="0.01300 0.00000 0.14848" rpy="0 0 0"/></joint>
+  <link name="imu_link"/><joint name="imu_link_joint" type="fixed"><parent link="base_link"/><child link="imu_link"/><origin xyz="0.01300 0.00000 0.16228" rpy="0 0 0"/></joint>
   <link name="camera_link"/><joint name="camera_link_joint" type="fixed"><parent link="head_pitch_link"/><child link="camera_link"/><origin xyz="0.03411 -0.00042 0.04541" rpy="0.00000 0.26180 0.00000"/></joint>
   <link name="tof_link"/><joint name="tof_link_joint" type="fixed"><parent link="head_pitch_link"/><child link="tof_link"/><origin xyz="0.02971 -0.00042 0.02899" rpy="0.00000 0.26180 0.00000"/></joint>
   <link name="camera_optical_frame"/><joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="-1.57080 0.00000 -1.57080"/></joint>

@@ -9,6 +9,13 @@ yet and is not checked against the frame or the joint sweeps: shell.py stays the
 import cadquery as cq
 import numpy as np
 
+import leg as LEG
+
+# Drawn round the pelvis floor 89.577 (MG92B hip yaw). Torso, arms and head ride on the pelvis floor: they move up by
+# DZ and the belly band stretches over the taller hip mounts (DS3218 hip yaw, 2026-12-26)
+DZ = round(LEG.pelvis_floor() - 89.577, 3)
+UPPER = ("l_shoulder_pitch_link", "l_shoulder_roll_link", "l_elbow_link")
+
 COLOURS = {"white": (0.93, 0.94, 0.95, 1), "navy": (0.20, 0.30, 0.48, 1), "orange": (0.95, 0.47, 0.30, 1),
            "visor": (0.06, 0.11, 0.22, 1), "cyan": (0.45, 0.80, 0.97, 1), "red": (0.85, 0.13, 0.13, 1),
            "yellow": (1.00, 0.85, 0.10, 1), "grey": (0.74, 0.77, 0.81, 1)}
@@ -72,7 +79,7 @@ def torso_and_head():
     return {
         "base_link": [("white", rbox((-45, 46), (-58, 58), (124, 210), 18)),
                       ("navy", rbox((-41, 42), (-53, 53), (110, 124), 6)),
-                      ("white", rbox((-43, 44), (-55, 55), (62, 110), 14)),
+                      ("white", rbox((-43, 44), (-55, 55), (62 - DZ, 110), 14)),
                       ("red", rbox((45, 47.5), (-44, -24), (185, 199), 1)),
                       ("yellow", star((47.2, flag[1], flag[2]), 5, 0.8)),
                       ("grey", rbox((45, 47.5), (-16, 16), (158, 176), 2.5)),
@@ -100,9 +107,10 @@ def mirror(s):
 
 def skin():
     """{link: [(colour, solid)]} of the whole robot, robot frame at the zero pose."""
-    out = torso_and_head()
+    up = cq.Location(cq.Vector(0, 0, DZ))
+    out = {link: [(c, s.moved(up)) for c, s in pieces] for link, pieces in torso_and_head().items()}
     for link, pieces in left_pieces().items():
-        out[link] = pieces
+        out[link] = pieces = [(c, s.moved(up)) for c, s in pieces] if link in UPPER else pieces
         out["r_" + link[2:]] = [(c, mirror(s)) for c, s in pieces]
     return out
 
