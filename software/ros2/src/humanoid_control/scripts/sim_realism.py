@@ -18,6 +18,11 @@ and calibration offset; joint velocity is the difference of the measured pot ang
 gain and offset per pad and episode, drift, noise, hysteresis, a 0.2 N activation threshold, saturation, a pad
 dead for the episode or dropping out for a sample (reads 0). Accelerometer z noise; ToF gain, noise and dropouts.
 Randomization per episode: link mass and inertia, CoM offset, servo gain, friction, damping, backlash, latency.
+emf (realism3, default off): the DC motor's back-EMF damping, a share f of stall / w0 in the servo's linear range, the
+drive share saturating at stall first (tau = stall (clip(kp e / stall, -1, 1) - f v / w0): it brakes past w0), Tan
+2018 (Minitaur actuator model); and the leg servos' reflected rotor inertia J_m N^2 as armature, identified as a
+first-class servo parameter by Duclusaud 2025 (BAM) and Grandia 2024. Both from servo_gap_yuhou (software/ai/sim/
+sim2real), drawn per episode: f in BACKEMF, armature x log-uniform RAND["armature"].
 """
 import math
 import re
@@ -52,10 +57,12 @@ ACC_NOISE = 0.3              # m/s^2, accelerometer z with walking vibration    
 TOF_GAIN = (0.97, 1.03)      # per episode, VL53L0X ranging error                                        MEASURE
 TOF_NOISE = 0.01             # m per sample                                                              MEASURE
 TOF_DROP = 0.02              # chance per sample of no return (reads the maximum range)                  MEASURE
+BACKEMF = (0.5, 1.0)         # emf: back-EMF damping, share of stall / w0 (1: brakes in its deadband)    MEASURE: E4
+ARMATURE = 3e-3              # emf: J_m N^2 of a leg servo, DS3218 hip yaw included (130 rotor, N ~ 180), kg m^2 MEASURE
 
 # randomization ranges (uniform): scale factors, except CoM offset (m) and latency (s)
 RAND = {"mass": (0.8, 1.2), "com": 0.003, "kp": (0.8, 1.2), "friction": (0.5, 1.5), "damping": (0.5, 1.5),
-        "backlash": (0.5, 1.5), "deadband": (0.5, 1.5)}
+        "backlash": (0.5, 1.5), "deadband": (0.5, 1.5), "armature": (0.5, 2.0)}
 
 
 def urdf_velocity(urdf_path, joints):
@@ -92,10 +99,10 @@ def play(prev, cmd, width):
 class Realism:
     """Servo, latency and sensor models of one environment. joints: names in actuator order (act_ids)."""
 
-    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None, frame=0.0):
+    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None, frame=0.0, emf=False):
         """bodies: the robot's body ids in a multi-robot scene (default: every body). frame: servo PWM frame
-        period (s) that samples and holds the arrived command, 0: applied on arrival."""
-        self.frame = float(frame)
+        period (s) that samples and holds the arrived command, 0: applied on arrival. emf: see the docstring."""
+        self.frame, self.emf = float(frame), bool(emf)
         self.act, self.rng, self.w0 = np.asarray(act_ids), rng, np.asarray(w0, dtype=float)
         self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
@@ -103,12 +110,16 @@ class Realism:
         self.ix = tuple(as_index(i) for i in (self.act, self.dof, self.qadr))     # for substep
         self.stall = model.actuator_forcerange[self.act, 1].copy()
         model.dof_frictionloss[self.dof] = FRICTION * self.stall
-        fields = ("body_mass", "body_inertia", "body_ipos", "dof_frictionloss", "dof_damping")
+        fields = ("body_mass", "body_inertia", "body_ipos", "dof_frictionloss", "dof_damping") + \
+            (("dof_armature",) if self.emf else ())
+        self.kv, self.kv_emf = -model.actuator_biasprm[self.act, 2].copy(), self.stall / self.w0
+        legs = [j.endswith(("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_pitch", "ankle_roll")) for j in joints]
+        self.arm = np.where(legs, ARMATURE, 0.0)
         self.nominal = {k: getattr(model, k).copy() for k in fields}
         self.kp = model.actuator_gainprm[self.act, 0].copy()
         self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
         n = len(self.act)
-        self.zero, self.half_db = np.zeros(n), np.zeros(n)
+        self.zero, self.half_db, self.lim = np.zeros(n), np.zeros(n), np.full(n, np.inf)
         self.one2, self.zero2, self.u, self.stall2 = np.ones((2, n)), np.zeros((2, n)), np.empty((2, n)), None
         self.live = None      # (model, data, views of this robot's q, qvel, ctrl, torque window): see substep
         self.noise = deque()  # this step's sensor draws, taken ahead by draw()
@@ -123,6 +134,13 @@ class Realism:
             getattr(model, k)[idx] = v[idx]
         kp = self.kp.copy()
         self.backlash, self.latency, self.deadband = BACKLASH, float(np.mean(LATENCY)), DEADBAND
+        f, s = float(np.mean(BACKEMF)), 1.0
+        if on and self.emf:
+            f += (r.uniform(*BACKEMF) - f) * level
+            s = math.exp(r.uniform(*np.log(RAND["armature"])) * level)
+        if self.emf:
+            model.actuator_biasprm[self.act, 2] = -np.maximum(self.kv, f * self.kv_emf)
+            model.dof_armature[self.dof] = np.where(self.arm > 0, self.arm * s, self.nominal["dof_armature"][self.dof])
         if on:
             b, L = self.body, level
 
@@ -144,6 +162,8 @@ class Realism:
     def reset(self, model, q_target, n_pots):
         """Episode start, after the environment set its torque limits (sag) and the standing pose."""
         self.stall = model.actuator_forcerange[self.act, 1].copy()
+        if self.emf:          # the drive share saturates at stall before the back-EMF term (see drive)
+            self.lim = self.stall / model.actuator_gainprm[self.act, 0]
         self.target = np.asarray(q_target, dtype=float).copy()
         self.queue, self.noise = deque(), deque()
         self.reg, self.frame_k = self.target.copy(), None     # PCA9685 register, frame index of the last edge
@@ -202,7 +222,7 @@ class Realism:
                                       model.actuator_forcerange[act].T) if views else None
         q, v, ctrl, fr = self.live[2] or (data.qpos[qadr], data.qvel[dof], np.empty(len(z)), np.empty(u.shape))
         err = self.target - q
-        np.add(q, np.copysign(np.maximum(np.abs(err) - self.half_db, z), err), out=ctrl)
+        np.add(q, np.copysign(np.minimum(np.maximum(np.abs(err) - self.half_db, z), self.lim), err), out=ctrl)
         r = v / self.w0
         np.add(o[0], r, out=u[0])
         np.subtract(o[0], r, out=u[1])
@@ -291,6 +311,7 @@ class RealismBatch:
         """Before a control step's physics: the episode's deadband and stall torque of each robot."""
         self.half = np.array([r.deadband / 2 for r in self.reals])[:, None]
         s = self.stall = np.stack([r.stall for r in self.reals])
+        self.lim = np.stack([r.lim for r in self.reals])
         self.stall2 = np.stack([-s, s], axis=1)
 
     def physics(self, dec, keep):
@@ -303,14 +324,15 @@ class RealismBatch:
                 r.deliver(t)
                 T[i, k] = r.target
                 t += dt
-        return sim_compiled.physics(*self.fast[0], T, self.half[:, 0], self.stall, self.w0, keep, self.fast[1])
+        return sim_compiled.physics(*self.fast[0], T, self.half[:, 0], self.stall, self.w0, keep, self.fast[1],
+                                    self.lim)
 
     def substep(self):
         for r, d in zip(self.reals, self.datas):
             r.deliver(d.time)
         q, v = np.concatenate(self.q).reshape(self.shape), np.concatenate(self.v).reshape(self.shape)
         err = np.stack([r.target for r in self.reals]) - q
-        ctrl = q + np.copysign(np.maximum(np.abs(err) - self.half, 0.0), err)
+        ctrl = q + np.copysign(np.minimum(np.maximum(np.abs(err) - self.half, 0.0), self.lim), err)
         r = v / self.w0
         fr = self.stall2 * np.minimum(np.maximum(np.stack([1.0 + r, 1.0 - r], axis=1), 0.0), 1.0)
         for (c, f), ci, fi in zip(self.out, ctrl, fr):

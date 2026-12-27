@@ -187,11 +187,13 @@ class Conn:
 
 
 @needs_mujoco
-@pytest.mark.parametrize("compiled, sim_dt", [(False, 0.002), (True, 0.002), (True, 0.004)])
-def test_batched_worker_matches_robot_by_robot(monkeypatch, compiled, sim_dt):
+@pytest.mark.parametrize("compiled, sim_dt, emf", [(False, 0.002, False), (True, 0.002, False), (True, 0.004, False),
+                                                   (False, 0.004, True), (True, 0.004, True)])
+def test_batched_worker_matches_robot_by_robot(monkeypatch, compiled, sim_dt, emf):
     """step_batch (3 robots at a time: realism substep and minimal reward as [robots, ...] numpy ops; compiled: the
     physics, servo law, foot forces, ToF and sensor models + observation in numba, sim_compiled) sends the same obs,
-    rewards, dones, episodes and final observations as stepping each robot on its own: 8 robots, 300 steps."""
+    rewards, dones, episodes and final observations as stepping each robot on its own: 8 robots, 300 steps. emf: with
+    servo_emf (the drive share's bound in all three servo laws)."""
     import sim_compiled as sc
     if compiled and not sc.AVAILABLE:
         pytest.skip("numba not installed")
@@ -205,7 +207,8 @@ def test_batched_worker_matches_robot_by_robot(monkeypatch, compiled, sim_dt):
     try:
         new, ref = Conn(300, 8), Conn(300, 8)
         for conn, batched in ((new, True), (ref, False)):
-            E._worker(conn, 8, dict(KW, sim_dt=sim_dt, push_scale=1.5), 11, batched=batched, compiled=compiled)
+            E._worker(conn, 8, dict(KW, sim_dt=sim_dt, push_scale=1.5, servo_emf=emf), 11, batched=batched,
+                      compiled=compiled)
     finally:
         E.io.set_gait("quasi")
     steps = 300 * 3                                                 # 300 steps of 3 batches

@@ -1101,6 +1101,7 @@ def train(args):
         **({"sim_dt": args.sim_dt} if getattr(args, "sim_dt", 0.0) > 0 else {}),
         **({"push_kick": args.push_kick} if getattr(args, "push_kick", 0.0) > 0 else {}),
         **({"push_scale": args.push_scale} if getattr(args, "push_scale", 1.0) != 1.0 else {}),
+        **({"servo_emf": True} if getattr(args, "servo_emf", False) else {}),
     )
     obs_dim = vec_env.obs_dim
     full_dim = obs_dim + vec_env.priv_dim       # what the env returns; the actor reads the first obs_dim
@@ -1481,6 +1482,9 @@ def parse_args():
     parser.add_argument("--realism2", action="store_true",
                         help="Servo path of the electrical review: 20 ms PWM frame hold, 5-15 ms old IMU and pot "
                              "readings, per-joint stall scale 0.75-1.05 every episode")
+    parser.add_argument("--servo-emf", action="store_true",
+                        help="Servo back-EMF damping (share 0.5-1 of stall / w0) and leg rotor inertia (3e-3 kg m^2 "
+                             "x 0.5-2) every episode (sim_realism emf, Tan 2018, BAM 2025)")
     parser.add_argument("--gait", choices=("quasi", "dynamic"), default="quasi",
                         help="Reference gait of --residual: quasi (yuhou_gait, 0.02 m/s) or dynamic (LIPM / ZMP, "
                              "software/ai/sim/dyngait, up to 0.24 m/s); sets V_REF, the clock and the command ranges, "

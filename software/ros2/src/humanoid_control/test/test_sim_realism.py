@@ -151,6 +151,61 @@ def test_long_step_armature():
 
 
 @needs_mujoco
+def test_servo_emf_ranges_nominal_and_off():
+    """servo_emf: back-EMF damping f x stall / w0 with f in BACKEMF (never below the model's kv), leg armature
+    3e-3 (hip yaw included) times one log-uniform 0.5-2 draw, arms and neck the model's, the drive share bounded at
+    stall / kp;
+    level 0 or on=False the midpoint f 0.75 and x1. Without it the model's kv and armature and no bound."""
+    np.random.seed(4)
+    env = E.YuHouEnv(domain_rand=True, servo_emf=True, sim_dt=0.004)
+    r, m = env.real, env.model
+    legs = np.array([E.gait.JOINTS.index(j) for j in E.LEG_JOINTS])
+    rest = np.setdiff1d(np.arange(len(r.dof)), legs)
+    for _ in range(20):
+        env.reset(command=[0, 0, 0])
+        kv, arm = -m.actuator_biasprm[r.act, 2], m.dof_armature[r.dof]
+        f = kv / r.kv_emf
+        assert np.all(kv >= r.kv) and np.allclose(f[kv > r.kv], f[np.argmax(kv > r.kv)])
+        assert np.all((f[kv > r.kv] >= 0.5 - 1e-12) & (f[kv > r.kv] <= 1.0 + 1e-12))
+        s = arm[legs] / 3e-3
+        assert np.allclose(s, s[0]) and 0.5 - 1e-12 <= s[0] <= 2.0 + 1e-12
+        assert np.all(arm[rest] == 1e-3) and np.allclose(r.lim, r.stall / m.actuator_gainprm[r.act, 0])
+    for on, level in ((False, 1.0), (True, 0.0)):
+        r.randomize(m, on, level)
+        assert np.allclose(-m.actuator_biasprm[r.act, 2], np.maximum(r.kv, 0.75 * r.kv_emf))
+        assert np.allclose(m.dof_armature[r.dof[legs]], 3e-3)
+    off = E.YuHouEnv(domain_rand=True, sim_dt=0.004)
+    kv, arm = off.model.actuator_biasprm[:, 2].copy(), off.model.dof_armature.copy()
+    off.reset(command=[0, 0, 0])
+    assert np.array_equal(off.model.actuator_biasprm[:, 2], kv) and np.array_equal(off.model.dof_armature, arm)
+    assert np.all(np.isinf(off.real.lim))
+
+
+@needs_mujoco
+@pytest.mark.parametrize("sim_dt", [0.004, 0.0])
+def test_servo_emf_caps_the_lifted_knee_below_no_load_speed(sim_dt):
+    """The lifted knee stepped 1 rad (as test_long_step_armature): 1.07 w0 (1 ms: 1.05) without the back-EMF, 0.89 with
+    it at the nominal f 0.75, at 4 ms and 1 ms."""
+    k, peaks = E.gait.JOINTS.index("l_knee"), []
+    for emf in (False, True):
+        np.random.seed(0)
+        env = E.YuHouEnv(realism=True, sim_dt=sim_dt, servo_emf=emf)
+        r, m, d = env.real, env.model, env.data
+        m.opt.gravity[:], r.latency = 0.0, 0.0
+        env.reset(command=[0, 0, 0])
+        d.qpos[env.qa + 2] += 0.5
+        r.target = d.qpos[r.qadr].copy()
+        r.target[k] += 1.0
+        peak = 0.0
+        for _ in range(int(0.4 / m.opt.timestep)):
+            r.substep(m, d)
+            mujoco.mj_step(m, d)
+            peak = max(peak, abs(d.qvel[r.dof[k]]) / r.w0[k])
+        peaks.append(peak)
+    assert peaks[0] > 1.0 and 0.8 < peaks[1] < 0.95, peaks
+
+
+@needs_mujoco
 def test_env_stands_with_realism():
     np.random.seed(3)
     env = E.YuHouEnv(realism=True, max_episode_steps=150)

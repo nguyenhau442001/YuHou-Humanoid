@@ -119,8 +119,9 @@ if AVAILABLE:
         return abs(X[2, 0] * d[0] + X[2, 1] * d[1] + X[2, 2] * d[2])
 
     @numba.njit(cache=True)
-    def _physics(M, D, A, T, half, stall, w0, keep, kq, K):
-        """Robot i: decimation steps k, each the servo law on targets T[i, k] then mj_step(M[i], D[i]). A[i]:
+    def _physics(M, D, A, T, half, stall, w0, keep, kq, K, lim):
+        """Robot i: decimation steps k, each the servo law on targets T[i, k] (lim: the drive share's error bound,
+        Realism.reset) then mj_step(M[i], D[i]). A[i]:
         addresses of its servo qpos, qvel, ctrl, forcerange rows (n x 2), IMU site xmat (9), gyro (3), qpos[0].
         keep[i] >= 0: before step keep[i], K[i] = xmat, gyro, qpos[kq] (YuHouEnv._keep)."""
         B, dec, n = T.shape
@@ -131,7 +132,7 @@ if AVAILABLE:
             for k in range(dec):
                 for j in range(n):          # numpy's ops, one by one (no fastmath: the same roundings)
                     e = T[i, k, j] - q[j]
-                    c[j] = q[j] + np.copysign(np.maximum(np.abs(e) - h, 0.0), e)
+                    c[j] = q[j] + np.copysign(np.minimum(np.maximum(np.abs(e) - h, 0.0), lim[i, j]), e)
                     r = v[j] / w0[i, j]
                     f[j, 0] = -stall[i, j] * np.minimum(np.maximum(1.0 + r, 0.0), 1.0)
                     f[j, 1] = stall[i, j] * np.minimum(np.maximum(1.0 - r, 0.0), 1.0)
@@ -371,8 +372,8 @@ def addresses(models, datas, ix, site, gyro):
     return M, D, A, X
 
 
-def physics(M, D, A, X, T, half, stall, w0, keep, kq):
+def physics(M, D, A, X, T, half, stall, w0, keep, kq, lim):
     """Run _physics; returns K (rows the robots with keep >= 0 filled)."""
     K = np.empty((len(T), 12 + len(kq)))
-    _physics(M, D, A, T, half, stall, w0, keep, kq, K)
+    _physics(M, D, A, T, half, stall, w0, keep, kq, K, lim)
     return K

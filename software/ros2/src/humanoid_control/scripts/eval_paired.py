@@ -53,12 +53,12 @@ class CrnEnv(E.YuHouEnv):
 def episodes(task):
     """Worker: one policy, one command, its seeds; per episode (seed, fell, fall step, squared tracking error of
     the cycle-mean velocity, the soles' heights and push log)."""
-    onnx, name, seeds, steps, real2 = task
+    onnx, name, seeds, steps, real2, emf = task
     sess, meta = G.policy(onnx)
     env = CrnEnv(domain_rand=True, perturb_prob=0.06, use_residual=meta["residual"], max_episode_steps=steps,
                  straight_line=meta["straight_line"], use_perception=meta["perception"],
                  action_scale=meta["action_scale"], action_bound=meta["action_bound"], ref_gait=meta["gait"],
-                 realism2=real2)
+                 realism2=real2, servo_emf=emf)
     hist = io.ObsHistory(sess.get_inputs()[0].shape[-1] // env.obs_dim, env.obs_dim)
     cmd, out = G.command(name), []
     for seed in seeds:
@@ -101,10 +101,10 @@ def distinct_commands():
     return names
 
 
-def compare(a, b, n, steps, workers, seed0=0, chunk=10, real2=False):
+def compare(a, b, n, steps, workers, seed0=0, chunk=10, real2=False, emf=False):
     G.policy(a)
     names = distinct_commands()
-    tasks = [(p, k, list(range(seed0 + s, seed0 + min(s + chunk, n))), steps, real2)
+    tasks = [(p, k, list(range(seed0 + s, seed0 + min(s + chunk, n))), steps, real2, emf)
              for k in names for s in range(0, n, chunk) for p in (a, b)]
     with Pool(workers) as pool:
         res = pool.map(episodes, tasks)
@@ -149,9 +149,11 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--realism2", action="store_true", help="the training's servo path (PWM frame, sensor delay)")
+    ap.add_argument("--servo-emf", action="store_true", help="servo back-EMF and rotor inertia (sim_realism emf)")
     ap.add_argument("--json")
     args = ap.parse_args()
-    r = compare(args.a, args.b, args.episodes, args.steps, args.workers, args.seed, real2=args.realism2)
+    r = compare(args.a, args.b, args.episodes, args.steps, args.workers, args.seed, real2=args.realism2,
+                emf=args.servo_emf)
     print(f"{'command':<10} {'A':>4} {'B':>4} {'both':>5} {'A only':>7} {'B only':>7}")
     for k, x in r["rows"].items():
         print(f"{k:<10} {x['falls_a']:>4} {x['falls_b']:>4} {x['both']:>5} {x['a_only']:>7} {x['b_only']:>7}")
