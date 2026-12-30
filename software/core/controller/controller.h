@@ -26,7 +26,7 @@ struct Inputs {
   float batt_a;               // battery lead current, positive = discharge (A)
   bool batt_v_valid;          // battery voltage read (INA226 or the VBAT divider)
   bool batt_i_valid;          // battery current read (INA226 on the battery lead)
-  int16_t imu[6];             // MPU6050 raw: ax, ay, az, gx, gy, gz
+  int16_t imu[6];             // MPU6050 raw: ax, ay, az (4096 / g), gx, gy, gz (32.8 / (deg/s))
   bool pwm_ok;                // last PCA9685 writes succeeded
   bool sensors_ok;            // last INA226 / MPU6050 reads succeeded
   bool supervisor_healthy;    // the supervisor sees the control task on time (a fault cannot be cleared otherwise)

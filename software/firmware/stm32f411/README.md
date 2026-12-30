@@ -72,7 +72,7 @@ rebuild. CI fails if the generated files are stale.
 | Signal | Pin | Notes |
 | --- | --- | --- |
 | I²C1 SDA / SCL | PB7 / PB6 | 400 kHz. PCA9685 #1 legs (0x40), PCA9685 #2 arms + neck (0x41: solder A0) |
-| I²C2 SDA / SCL | PB3 / PB10 | 400 kHz. INA226 left 0x44 (A1 to VS), right 0x45 (A1, A0 to VS), MPU6050 0x68 |
+| I²C2 SDA / SCL | PB3 / PB10 | 400 kHz. INA226 left 0x44 (A1 to VS), right 0x45 (A1, A0 to VS), MPU6050 0x68 (±8 g, ±1000 °/s) |
 | OE legs / arms | PB0 / PB1 | To each PCA9685 OE, **10 kΩ pull-up to 3.3 V**: outputs stay off through reset |
 | Mux S0..S3 | PB12..PB15 | CD74HC4067, EN to GND |
 | Mux SIG | PA0 | Channels 0..11 leg pots (wire order below), 12..15 FSR l_heel, l_toe, r_heel, r_toe |

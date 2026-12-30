@@ -118,9 +118,21 @@ bool read_batt(float& v, float& a) {
   return true;
 }
 
+// Every write must land: a missed range would leave the default and scale the readings 4x.
+bool imu_init() {
+  uint8_t wake = 0x00, dlpf = 0x03, gyro = 0x10, accel = 0x10;   // clock on, 44 Hz low-pass, +-1000 deg/s, +-8 g
+  return reg_write(&hi2c2, MPU_ADDR, 0x6B, &wake, 1) && reg_write(&hi2c2, MPU_ADDR, 0x1A, &dlpf, 1) &&
+         reg_write(&hi2c2, MPU_ADDR, 0x1B, &gyro, 1) && reg_write(&hi2c2, MPU_ADDR, 0x1C, &accel, 1);
+}
+
+bool imu_ready = false;
+
 bool read_imu(Inputs& in) {
+  if (!imu_ready) imu_ready = imu_init();                  // retry an IMU that failed to start
+  if (!imu_ready) return false;
   uint8_t d[14];
-  if (!reg_read(&hi2c2, MPU_ADDR, 0x3B, d, 14)) return false;
+  imu_ready = reg_read(&hi2c2, MPU_ADDR, 0x3B, d, 14);     // a failed read may be a reset IMU: set it up again
+  if (!imu_ready) return false;
   const int idx[6] = {0, 2, 4, 8, 10, 12};                // skip the temperature word
   for (int k = 0; k < 6; ++k) in.imu[k] = static_cast<int16_t>((d[idx[k]] << 8) | d[idx[k] + 1]);
   return true;
@@ -132,11 +144,7 @@ void sensors_init() {
   if (YUHOU_HAS_INA226)  // AVG 4, bus and shunt conversion 1.1 ms, continuous: a new value every 8.8 ms
     for (int k = 0; k < 2; ++k) reg_write16(&hi2c2, INA_ADDR[k], 0x00, 0x4327);
   if (YUHOU_HAS_BATT_INA226) reg_write16(&hi2c2, BATT_INA_ADDR, 0x00, 0x4327);
-  if (YUHOU_HAS_IMU) {
-    uint8_t wake = 0x00, dlpf = 0x03;                      // clock on, 44 Hz low-pass
-    reg_write(&hi2c2, MPU_ADDR, 0x6B, &wake, 1);
-    reg_write(&hi2c2, MPU_ADDR, 0x1A, &dlpf, 1);
-  }
+  if (YUHOU_HAS_IMU) imu_ready = imu_init();
 }
 
 // ---------------------------------------------------------------- USART1 DMA

@@ -23,8 +23,8 @@ import numpy as np
 G0 = 9.80665
 KP, KI = 1.0, 0.05           # rad/s per unit error: kp sets the crossover (~0.16 Hz), ki the bias tracking
 GATE = np.inf                # |f| more than this share away from 1 g: the accelerometer weight falls to 0 (off)
-ACC_RANGE = 2 * G0           # MPU6050 FS_SEL defaults the firmware leaves set (registers 0x1B, 0x1C never written)
-GYRO_RANGE = np.radians(250.0)
+ACC_RANGE = 8 * G0           # the ranges board_stm32.cpp imu_init sets
+GYRO_RANGE = np.radians(1000.0)
 
 
 class GravityFilter:

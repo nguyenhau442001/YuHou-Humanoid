@@ -727,3 +727,12 @@ Template:
 - **Dropped:** FT9015M (1.18 N.m, compact, +3.15M VND); keeping the MG92B with only a reward penalty.
 - **Files:** `hardware/mechanical/` (hardware.py, leg, joint, servo_fit, shell, body), generated drawings and docs,
   `yuhou_policy_io.py` STALL_A, `power_calc.md`.
+
+## 2026-12-30 — MPU6050 ranges ±8 g and ±1000 °/s
+- **Chose:** the firmware sets both ranges (raw 4096 / g and 32.8 / (deg/s)) and sets the IMU up again after a failed
+  start or read; `GravityFilter` clips at the same ranges (owner: "ok đổi thang đo đi").
+- **Why:** headroom in impacts and falls: at ±2 g only 1 g is left above gravity, and a clipped gyro loses tilt.
+- **Measured:** no gain in normal walking in sim (tilt error RMS 1.91 vs 1.90 deg forward, 1.78 vs 1.77 walk and turn,
+  6 episodes each, no fall); the fall case is not measured. Not built for ARM locally, not run on hardware.
+- **Open:** a power dip too short to fail a read leaves the IMU asleep at the default ranges, undetected.
+- **Files:** `board_stm32.cpp`, `controller.h`, firmware README, `yuhou_attitude.py`, `eval_attitude.py`.

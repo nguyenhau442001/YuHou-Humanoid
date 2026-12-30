@@ -26,7 +26,7 @@ import yuhou_rl_env as E
 ACC_NOISE, ACC_BIAS = 0.05, 0.05            # m/s^2: MPU6050 white noise at 44 Hz, residual offset after calibration
 DLPF_HZ, IMU_EVERY = 44.0, 5                # firmware DLPF_CFG 3; one sample per 5 ms control-task cycle
 SHADOW = {"default": {}, "kp0.3": {"kp": 0.3}, "kp3": {"kp": 3.0}, "ki0": {"ki": 0.0}, "gate15": {"gate": 0.15},
-          "gate40": {"gate": 0.4}, "range8g": {"acc_range": 8 * A.G0, "gyro_range": np.radians(1000.0)}}
+          "gate40": {"gate": 0.4}, "range2g": {"acc_range": 2 * A.G0, "gyro_range": np.radians(250.0)}}
 FED = "default"                             # the filter arm's estimate
 
 
