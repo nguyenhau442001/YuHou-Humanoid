@@ -289,3 +289,17 @@ def test_fast_index_and_clip_match_numpy():
     x = np.random.default_rng(0).normal(0, 2, 1000)
     assert np.array_equal(sr.clip(x, -1.0, 0.5), np.clip(x, -1.0, 0.5))
     assert np.array_equal(sr.play(x, x[::-1], 0.3), np.clip(x, x[::-1] - 0.15, x[::-1] + 0.15))
+
+
+def test_kp_scale_is_shared_and_off_by_default():
+    """kp_scale: one factor on every servo's stiffness, inside its range with the per-joint +-20 %; level 0 and the
+    default leave the model's draws alone."""
+    env = E.YuHouEnv(domain_rand=True, kp_scale=(0.5, 0.5))
+    m, r = env.model, env.real
+    r.randomize(m)
+    k = m.actuator_gainprm[r.act, 0] / r.kp
+    assert np.all((k >= 0.4) & (k <= 0.6)) and np.ptp(k) > 0
+    assert np.allclose(m.actuator_biasprm[r.act, 1], -m.actuator_gainprm[r.act, 0])
+    r.randomize(m, level=0.0)
+    assert np.allclose(m.actuator_gainprm[r.act, 0], r.kp)
+    assert E.YuHouEnv(domain_rand=True).real.kp_scale is None

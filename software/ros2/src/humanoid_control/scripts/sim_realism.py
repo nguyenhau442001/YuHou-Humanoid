@@ -99,10 +99,11 @@ def play(prev, cmd, width):
 class Realism:
     """Servo, latency and sensor models of one environment. joints: names in actuator order (act_ids)."""
 
-    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None, frame=0.0, emf=False):
+    def __init__(self, model, joints, act_ids, w0, rng=np.random, bodies=None, frame=0.0, emf=False, kp_scale=None):
         """bodies: the robot's body ids in a multi-robot scene (default: every body). frame: servo PWM frame
-        period (s) that samples and holds the arrived command, 0: applied on arrival. emf: see the docstring."""
-        self.frame, self.emf = float(frame), bool(emf)
+        period (s) that samples and holds the arrived command, 0: applied on arrival. emf: see the docstring.
+        kp_scale: (lo, hi) of one log-uniform servo stiffness factor per episode, shared by every joint."""
+        self.frame, self.emf, self.kp_scale = float(frame), bool(emf), kp_scale
         self.act, self.rng, self.w0 = np.asarray(act_ids), rng, np.asarray(w0, dtype=float)
         self.body = np.arange(model.nbody) if bodies is None else np.asarray(bodies)
         self.dof = np.array([model.jnt_dofadr[model.joint(j).id] for j in joints])
@@ -151,6 +152,8 @@ class Realism:
             model.body_inertia[b] *= s[:, None]
             model.body_ipos[b] += r.uniform(-RAND["com"], RAND["com"], (len(b), 3)) * L * stress
             kp *= u("kp", n)
+            if self.kp_scale:
+                kp *= math.exp(r.uniform(*np.log(self.kp_scale)) * L)
             model.dof_frictionloss[self.dof] *= u("friction", n)
             model.dof_damping[self.dof] *= u("damping", n)
             self.backlash = BACKLASH * u("backlash")

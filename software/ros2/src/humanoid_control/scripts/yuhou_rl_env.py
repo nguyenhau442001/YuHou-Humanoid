@@ -141,7 +141,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
                  straight_line=False, target_speed=None, use_perception=False, use_fsr=None, realism=None,
                  prefix="", data=None, privileged=False, action_bound=0.0,
                  reward_set="full", realism2=False, ref_gait="quasi", terrain=False, sim_dt=0.0, push_kick=0.0,
-                 push_scale=1.0, servo_emf=False):
+                 push_scale=1.0, servo_emf=False, kp_scale=None):
         """prefix, data: one robot of a YuHouScene (names r<k>_..., the scene's shared MjData). privileged: append
         PRIV_DIM values no sensor measures to the observation, for the critic only (see _privileged). reward_set:
         "full" (REWARD_TASK + REWARD_STYLE) or "minimal" (REWARD_MINIMAL). realism2: see the module docstring.
@@ -151,7 +151,8 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         with LONG_STEP_ARMATURE).
         push_kick > 0: pushes are base velocity kicks of up to this (m/s) per axis; push_scale: push force multiplier
         (yuhou_rl_randomize). servo_emf: back-EMF damping and rotor inertia of the servos, randomized (sim_realism emf;
-        the armature replaces the 4 ms floor on the legs)."""
+        the armature replaces the 4 ms floor on the legs). kp_scale: (lo, hi), one servo
+        stiffness factor per episode."""
         self.push_kick, self.push_scale = float(push_kick), float(push_scale)
         self.reward_set, self.realism2 = reward_set, bool(realism2)
         self.prefix, self.shared = prefix, data is not None
@@ -215,7 +216,7 @@ class YuHouEnv(robot.RobotModel, randomize.Randomize, reward.Reward):
         self.real = None if not (domain_rand if realism is None else realism) else sim_realism.Realism(
             m, [P + j for j in gait.JOINTS], self.all_act_ids, sim_realism.urdf_velocity(gait.URDF, gait.JOINTS),
             bodies=[b for b in range(m.nbody) if m.body(b).name.startswith(P)] if P else None,
-            frame=sim_realism.FRAME if self.realism2 else 0.0, emf=servo_emf)
+            frame=sim_realism.FRAME if self.realism2 else 0.0, emf=servo_emf, kp_scale=kp_scale)
         self.obs_delay, self.past = 0, deque(maxlen=decimation)    # physics steps; (IMU xmat, gyro, leg q) each
         self.delayed = None       # step()'s one reading obs_delay old, in place of past (see substep)
         self.contact_forces = None   # foot_forces of this step's observation, for the reward
